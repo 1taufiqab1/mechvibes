@@ -19,18 +19,6 @@ fn determine_soundpack_type(soundpack_id: &str) -> crate::state::soundpack::Soun
     }
 }
 
-/// Requests both keyboard and mouse soundpacks be (re)loaded from config.
-/// Loading happens asynchronously on the engine thread - callers that need
-/// to know the outcome should watch `UiEvent::PackLoaded` (see `ui.rs`)
-/// rather than this function's return value, which only reflects whether
-/// the request was sent.
-pub fn load_soundpack(context: &AudioContext) -> Result<(), String> {
-    let config = crate::state::config_writer::current();
-    load_keyboard_soundpack(context, &config.keyboard_soundpack)?;
-    load_mouse_soundpack(context, &config.mouse_soundpack)?;
-    Ok(())
-}
-
 pub fn load_keyboard_soundpack(context: &AudioContext, soundpack_id: &str) -> Result<(), String> {
     load_keyboard_soundpack_with_cache_control(context, soundpack_id, true)
 }
