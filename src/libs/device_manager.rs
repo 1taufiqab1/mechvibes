@@ -11,7 +11,6 @@ pub struct DeviceInfo {
 
 // Global device cache to avoid repeated enumeration
 static CACHED_OUTPUT_DEVICES: OnceLock<Mutex<Vec<DeviceInfo>>> = OnceLock::new();
-static CACHED_INPUT_DEVICES: OnceLock<Mutex<Vec<DeviceInfo>>> = OnceLock::new();
 
 // ALSA error suppressor for Linux to silence expected enumeration errors
 #[cfg(target_os = "linux")]
@@ -423,17 +422,7 @@ impl DeviceManager {
             }
         }
 
-        // Load input devices
-        match manager.get_input_devices() {
-            Ok(devices) => {
-                crate::always_print!("✅ [DeviceCache] Cached {} input devices", devices.len());
-                CACHED_INPUT_DEVICES.get_or_init(|| Mutex::new(devices));
-            }
-            Err(e) => {
-                crate::always_print!("❌ [DeviceCache] Failed to cache input devices: {}", e);
-                CACHED_INPUT_DEVICES.get_or_init(|| Mutex::new(Vec::new()));
-            }
-        }
+
     }
 
     /// Get cached output devices (no enumeration - instant)
@@ -482,21 +471,6 @@ impl DeviceManager {
             }
         }
 
-        // Refresh input devices
-        match manager.get_input_devices() {
-            Ok(devices) => {
-                if let Some(cache) = CACHED_INPUT_DEVICES.get() {
-                    if let Ok(mut cached) = cache.lock() {
-                        *cached = devices;
-                        crate::always_print!("✅ [DeviceCache] Refreshed input devices cache");
-                    }
-                }
-            }
-            Err(e) => {
-                crate::always_print!("❌ [DeviceCache] Failed to refresh input devices: {}", e);
-                return Err(e);
-            }
-        }
 
         Ok(())
     }
