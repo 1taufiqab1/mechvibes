@@ -309,9 +309,7 @@ pub fn export_header() -> String {
 
 /// Full export body: header followed by every buffered line.
 pub fn export_contents() -> String {
-    // Masking happens here, the single door every export goes through, for the
-    // same reason `push_verbose` masks key identities at its own door: a call
-    // site cannot forget what it never has to remember.
+    // Every export passes through this path mask before any content is returned.
     let mut out = mask_user_paths(&export_header());
     for line in snapshot() {
         out.push_str(&mask_user_paths(&line));
