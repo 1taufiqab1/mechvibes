@@ -952,16 +952,18 @@ mod tests {
         let marker = "verbose-off-flow-pack";
 
         set_verbose(true);
-        push_verbose(&format!(
-            "TRACE pack={} key=KeyA total=12.0ms",
-            marker
-        ));
+        push_verbose(&format!("TRACE pack={} key=KeyA total=12.0ms", marker));
 
         let lines = snapshot();
         let ours = lines
             .iter()
             .find(|line| line.contains(marker))
-            .unwrap_or_else(|| panic!("with verbose on, a verbose line must reach the buffer: {:?}", lines));
+            .unwrap_or_else(|| {
+                panic!(
+                    "with verbose on, a verbose line must reach the buffer: {:?}",
+                    lines
+                )
+            });
 
         assert!(
             ours.contains("key=***"),
@@ -979,10 +981,7 @@ mod tests {
         buffer().lock().unwrap().clear();
 
         for _ in 0..200 {
-            push_verbose(&format!(
-                "TRACE pack={} key=KeyA total=12.0ms",
-                marker
-            ));
+            push_verbose(&format!("TRACE pack={} key=KeyA total=12.0ms", marker));
         }
 
         assert!(
