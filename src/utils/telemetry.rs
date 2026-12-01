@@ -184,6 +184,19 @@ fn send_blocking(url: &str, launch: &Launch) -> Result<u16, String> {
     Ok(response.status().as_u16())
 }
 
+/// Starts a detached report task only when the caller's setting permits it.
+/// The task is injectable so the non-blocking guarantee can be tested without
+/// sending a real telemetry request.
+fn spawn_report_if_enabled(telemetry_enabled: bool, task: impl FnOnce() + Send + 'static) {
+    if !telemetry_enabled {
+        return;
+    }
+
+    let _ = std::thread::Builder::new()
+        .name("telemetry".to_string())
+        .spawn(task);
+}
+
 /// Reports a single app launch, if telemetry is enabled. Returns
 /// immediately: the caller's thread does no config read, no DNS, and no I/O.
 ///
@@ -191,28 +204,18 @@ fn send_blocking(url: &str, launch: &Launch) -> Result<u16, String> {
 /// decided by the caller's already-loaded config and this module never
 /// touches config state or the filesystem.
 pub fn report_app_started(telemetry_enabled: bool) {
-    if !telemetry_enabled {
-        return;
-    }
-
-    // Detached on purpose. Nothing joins this thread: if the app exits first
-    // the request is abandoned, which is the correct trade for a metric that
-    // must never delay shutdown.
-    std::thread::Builder::new()
-        .name("telemetry".to_string())
-        .spawn(|| {
-            match send_blocking(&launch_url(), &build_launch()) {
-                Ok(status) => {
-                    crate::debug_print!("📊 Telemetry launch -> HTTP {}", status);
-                }
-                Err(e) => {
-                    // Offline, DNS failure, blocked by a firewall: all
-                    // expected and all silent outside debug logging.
-                    crate::debug_print!("📊 Telemetry skipped: {}", e);
-                }
+    spawn_report_if_enabled(telemetry_enabled, || {
+        match send_blocking(&launch_url(), &build_launch()) {
+            Ok(status) => {
+                crate::debug_print!("📊 Telemetry launch -> HTTP {}", status);
             }
-        })
-        .ok();
+            Err(e) => {
+                // Offline, DNS failure, blocked by a firewall: all
+                // expected and all silent outside debug logging.
+                crate::debug_print!("📊 Telemetry skipped: {}", e);
+            }
+        }
+    });
 }
 
 #[cfg(test)]
@@ -286,13 +289,14 @@ mod live_tests {
     use super::*;
 
     /// Sends a real ping through the real code path. Ignored by default so
-    /// the normal suite never touches the network; run explicitly with
-    /// `cargo test -- --ignored live_launch_pings_are_accepted`. A test build
-    /// sends `debug: true`, so the site answers without counting it.
+    /// the normal suite never touches the network. This test forces `debug: true`
+    /// even under `--release`, so the site answers without counting it.
     #[test]
     #[ignore = "requires network; posts a real ping to mechvibes.com"]
     fn live_launch_pings_are_accepted() {
-        let launch = build_launch();
+        let mut launch = build_launch();
+        // Test pings must remain uncounted even when running cargo test --release.
+        launch.debug = true;
         println!(
             "payload: {}",
             serde_json::to_string_pretty(&launch).unwrap()
@@ -380,7 +384,9 @@ mod off_path_tests {
     #[test]
     fn reporting_never_blocks_the_calling_thread() {
         let start = std::time::Instant::now();
-        report_app_started(true);
+        spawn_report_if_enabled(true, || {
+            std::thread::sleep(Duration::from_millis(250));
+        });
         let elapsed = start.elapsed();
 
         assert!(
