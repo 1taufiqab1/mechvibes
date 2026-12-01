@@ -3,13 +3,9 @@ use std::sync::Mutex;
 
 use super::engine::{AudioCommand, AudioEngineHandle, engine_handle};
 
-static AUDIO_VOLUME: std::sync::OnceLock<Mutex<f32>> = std::sync::OnceLock::new();
-static MOUSE_AUDIO_VOLUME: std::sync::OnceLock<Mutex<f32>> = std::sync::OnceLock::new();
 
 // Cached config flags to avoid loading config on every keypress
 static ENABLE_SOUND: std::sync::OnceLock<Mutex<bool>> = std::sync::OnceLock::new();
-static ENABLE_KEYBOARD_SOUND: std::sync::OnceLock<Mutex<bool>> = std::sync::OnceLock::new();
-static ENABLE_MOUSE_SOUND: std::sync::OnceLock<Mutex<bool>> = std::sync::OnceLock::new();
 
 /// Submits a field-level mutation to the single config writer.
 ///
@@ -41,8 +37,8 @@ pub(super) fn sync_sound_enabled_cache(enabled: bool) {
 /// Thin facade over the audio engine thread (see `engine.rs`). Playback,
 /// device switching and soundpack loading all live in the engine's owned
 /// state now - this struct only forwards `AudioCommand`s through the
-/// engine handle and keeps the cached volume/enabled flags that hot paths
-/// (e.g. `is_sound_enabled`) read without going through the channel.
+/// engine handle and keeps the cached app-wide sound-enabled flag used by
+/// the tray toggle without going through the channel.
 ///
 /// Kept as a distinct type (rather than exposing `AudioEngineHandle`
 /// directly) so the ~8 `use_context::<Arc<AudioContext>>()` call sites
@@ -66,11 +62,7 @@ impl AudioContext {
     /// Dioxus UI is built).
     pub fn new() -> Self {
         let config = crate::state::config_writer::current();
-        AUDIO_VOLUME.get_or_init(|| Mutex::new(config.volume));
-        MOUSE_AUDIO_VOLUME.get_or_init(|| Mutex::new(config.mouse_volume));
         ENABLE_SOUND.get_or_init(|| Mutex::new(config.enable_sound));
-        ENABLE_KEYBOARD_SOUND.get_or_init(|| Mutex::new(config.enable_keyboard_sound));
-        ENABLE_MOUSE_SOUND.get_or_init(|| Mutex::new(config.enable_mouse_sound));
 
         Self {
             handle: engine_handle(),
@@ -82,9 +74,6 @@ impl AudioContext {
     }
 
     pub fn set_volume(&self, volume: f32) {
-        if let Some(global) = AUDIO_VOLUME.get() {
-            *global.lock().unwrap() = volume;
-        }
         // Always tell the engine (cheap, and makes the call idempotent). The
         // writer only touches the file when the value actually moved, which
         // matters because mount effects re-assert the current volume on every
@@ -95,51 +84,16 @@ impl AudioContext {
         self.send(AudioCommand::SetVolume(volume));
     }
 
-    pub fn get_volume(&self) -> f32 {
-        AUDIO_VOLUME
-            .get()
-            .and_then(|v| v.lock().ok())
-            .map(|v| *v)
-            .unwrap_or(1.0)
-    }
-
     pub fn set_mouse_volume(&self, volume: f32) {
-        if let Some(global) = MOUSE_AUDIO_VOLUME.get() {
-            *global.lock().unwrap() = volume;
-        }
         persist(|config| {
             config.mouse_volume = volume;
         });
         self.send(AudioCommand::SetMouseVolume(volume));
     }
 
-    pub fn get_mouse_volume(&self) -> f32 {
-        MOUSE_AUDIO_VOLUME
-            .get()
-            .and_then(|v| v.lock().ok())
-            .map(|v| *v)
-            .unwrap_or(1.0)
-    }
-
     // Cached config flag getters (no file I/O, safe to call in hot path)
     pub fn is_sound_enabled(&self) -> bool {
         ENABLE_SOUND
-            .get()
-            .and_then(|v| v.lock().ok())
-            .map(|v| *v)
-            .unwrap_or(true)
-    }
-
-    pub fn is_keyboard_sound_enabled(&self) -> bool {
-        ENABLE_KEYBOARD_SOUND
-            .get()
-            .and_then(|v| v.lock().ok())
-            .map(|v| *v)
-            .unwrap_or(true)
-    }
-
-    pub fn is_mouse_sound_enabled(&self) -> bool {
-        ENABLE_MOUSE_SOUND
             .get()
             .and_then(|v| v.lock().ok())
             .map(|v| *v)
@@ -157,9 +111,6 @@ impl AudioContext {
     }
 
     pub fn set_keyboard_sound_enabled(&self, enabled: bool) {
-        if let Some(global) = ENABLE_KEYBOARD_SOUND.get() {
-            *global.lock().unwrap() = enabled;
-        }
         persist(|config| {
             config.enable_keyboard_sound = enabled;
         });
@@ -167,9 +118,6 @@ impl AudioContext {
     }
 
     pub fn set_mouse_sound_enabled(&self, enabled: bool) {
-        if let Some(global) = ENABLE_MOUSE_SOUND.get() {
-            *global.lock().unwrap() = enabled;
-        }
         persist(|config| {
             config.enable_mouse_sound = enabled;
         });
