@@ -332,6 +332,7 @@ mod tests {
                 .nth(1)
                 .unwrap_or_else(|| panic!("the {platform} branch must exist"));
 
+            let arguments = call_arguments(block, "start_unified_input_listener");
             let last_argument = arguments
                 .trim()
                 .trim_end_matches(',')
