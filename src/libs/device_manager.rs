@@ -461,31 +461,6 @@ impl DeviceManager {
         Err("Failed to access device cache".to_string())
     }
 
-    /// Get cached input devices (no enumeration - instant)
-    pub fn get_cached_input_devices() -> Result<Vec<DeviceInfo>, String> {
-        crate::always_print!("📋 [DeviceCache] Returning cached input devices...");
-        if let Some(cache) = CACHED_INPUT_DEVICES.get() {
-            if let Ok(devices) = cache.lock() {
-                crate::always_print!(
-                    "✅ [DeviceCache] Found {} cached input devices",
-                    devices.len()
-                );
-                return Ok(devices.clone());
-            }
-        }
-
-        crate::always_print!("⚠️ [DeviceCache] Cache not initialized, initializing now...");
-        Self::initialize_cache();
-
-        if let Some(cache) = CACHED_INPUT_DEVICES.get() {
-            if let Ok(devices) = cache.lock() {
-                return Ok(devices.clone());
-            }
-        }
-
-        Err("Failed to access device cache".to_string())
-    }
-
     /// Force refresh cache (re-enumerate and update)
     pub fn refresh_cache() -> Result<(), String> {
         crate::always_print!("🔄 [DeviceCache] Force refreshing device cache...");
