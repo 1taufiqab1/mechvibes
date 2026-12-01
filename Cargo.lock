@@ -3713,7 +3713,6 @@ name = "mechvibes"
 version = "3.5.11"
 dependencies = [
  "base64",
- "bincode",
  "block2",
  "bzip2",
  "chrono",
@@ -3744,7 +3743,6 @@ dependencies = [
  "rfd 0.15.4",
  "rodio",
  "rubato",
- "semver",
  "serde",
  "serde_json",
  "sha2 0.11.0",
