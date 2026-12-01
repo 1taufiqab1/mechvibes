@@ -51,7 +51,7 @@ unsafe extern "system" fn raw_callback(code: c_int, param: WPARAM, lpdata: LPARA
             });
         }
     }
-    CallNextHookEx(HOOK, code, param, lpdata)
+    HOOK.with(|hook| CallNextHookEx(hook.get(), code, param, lpdata))
 }
 
 pub fn listen<T>(callback: T) -> Result<(), ListenError>
