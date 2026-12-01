@@ -15,14 +15,10 @@ pub enum Point {
     DeviceSwitch,
 }
 
+#[cfg(test)]
 #[inline]
 pub fn enabled() -> bool {
     false
-}
-
-#[inline]
-pub fn now_ms() -> f64 {
-    0.0
 }
 
 /// Per-keystroke trace collection is disabled.
@@ -39,6 +35,7 @@ pub fn time<T>(_point: Point, _key: &str, f: impl FnOnce() -> T) -> T {
 pub fn init() {}
 
 /// Runtime verbose tracing is intentionally disabled.
+#[cfg(test)]
 pub fn set_runtime_tracing(_on: bool) {}
 
 #[cfg(test)]
