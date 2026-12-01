@@ -12,6 +12,14 @@ use std::sync::Arc;
 use super::{ ConfirmDeleteModal, PackCover };
 use crate::components::soundpack_selector::{ activate_soundpack, SelectorType };
 
+/// Encode data as one safe JavaScript string literal before passing it to eval.
+fn js_string_literal(value: &str) -> String {
+    serde_json::to_string(value)
+        .expect("serializing a string cannot fail")
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029")
+}
+
 /// Open a soundpack folder in the system file manager
 /// Opens the specific soundpack folder
 fn open_soundpack_folder(soundpack_id: &str) -> Result<(), String> {
@@ -414,13 +422,12 @@ pub fn SoundpackTableRow(
             button {
               class: "btn btn-soft btn-error btn-xs",
               title: "Delete this soundpack",
-              onclick: move |_| {
-                  eval(
-                      &format!(
-                          "document.getElementById(\"confirm_delete_modal_{}\").showModal()",
-                          soundpack.id,
-                      ),
-                  );
+              onclick: {
+                let modal_id = format!("confirm_delete_modal_{}", soundpack.id);
+                move |_| {
+                  let modal_id = js_string_literal(&modal_id);
+                  eval(&format!("document.getElementById({}).showModal()", modal_id));
+                }
               },
               Trash { class: "w-4 h-4" }
             }
@@ -433,5 +440,19 @@ pub fn SoundpackTableRow(
         soundpack_name: soundpack.name.clone(),
         on_confirm: on_confirm_delete,
       }
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::js_string_literal;
+
+    #[test]
+    fn js_string_literal_keeps_untrusted_quotes_inside_the_literal() {
+        let encoded = js_string_literal("name\"); alert(1);//");
+        assert!(encoded.starts_with('"'));
+        assert!(encoded.ends_with('"'));
+        assert_eq!(encoded.matches('"').count(), 3);
     }
 }

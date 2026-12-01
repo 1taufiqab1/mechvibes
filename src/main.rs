@@ -261,21 +261,15 @@ fn main() {
     state::app::init_app_state();
     state::app::init_update_state();
 
-    // Drop an update record left by an older build that has since been
-    // installed - otherwise the app advertises an update to the version it
-    // is already running until the next check happens to go through.
-    utils::auto_updater::clear_stale_available_version();
+    // Update state is only restored in builds that explicitly opt into the updater.
+    #[cfg(feature = "auto-update")]
+    {
+        utils::auto_updater::clear_stale_available_version();
+        utils::auto_updater::restore_staged_update();
+    }
 
-    // Pick up an installer staged by a previous session ("Later"). Re-hashes
-    // the file before trusting it, and drops it if the app has since been
-    // updated some other way.
-    utils::auto_updater::restore_staged_update();
-
-    // Report this launch, if the user has not opted out. Returns immediately
-    // and does its work on a detached thread, so it runs before the audio
-    // engine and the input worker start and never touches either. The input
-    // worker process returned long before this line, and so did a duplicate
-    // instance, so neither is ever counted as a launch.
+    // Telemetry is absent from normal builds; it must be explicitly enabled at compile time.
+    #[cfg(feature = "telemetry")]
     utils::telemetry::report_app_started(state::config_writer::current().enable_telemetry);
 
     // Initialize ambiance player

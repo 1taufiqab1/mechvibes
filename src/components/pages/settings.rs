@@ -308,8 +308,9 @@ pub fn SettingsPage() -> Element {
               }
             },
           }
-          // Auto-Update Section
-          Collapse {
+          // Auto-Update Section (only present in builds with the opt-in feature)
+          if cfg!(feature = "auto-update") {
+            Collapse {
             title: "Updates".to_string(),
             group_name: "setting-accordion".to_string(),
             content_class: "collapse-content text-sm",
@@ -472,9 +473,11 @@ pub fn SettingsPage() -> Element {
                 }
               }
             },
+            }
           }
-          // Privacy Section
-          Collapse {
+          // Privacy Section (only present in telemetry-enabled builds)
+          if cfg!(feature = "telemetry") {
+            Collapse {
             title: "Privacy".to_string(),
             group_name: "setting-accordion".to_string(),
             content_class: "collapse-content text-sm",
@@ -500,6 +503,7 @@ pub fn SettingsPage() -> Element {
                 }
               }
             },
+            }
           }
           // App info Section
           Collapse {

@@ -188,10 +188,9 @@ pub struct AppConfig {
     /// corrections the same way and would otherwise play bursts of sounds.
     pub play_on_screen_keyboard: bool,
     pub auto_update: AutoUpdateConfig, // Auto-update settings
-    /// Send one anonymous launch event (OS + app version) per start.
-    /// Opt-out, so an absent field must land on `true` - `bool::default()`
-    /// would silently opt the user out on upgrade from a config predating it.
-    #[serde(default = "default_true")]
+    /// Launch telemetry is compile-time opt-in and defaults to off.
+    /// Retained in the config schema for compatibility with existing settings.
+    #[serde(default)]
     pub enable_telemetry: bool,
 }
 
@@ -204,12 +203,6 @@ pub struct CustomMoodSound {
     pub name: String,
     /// The copy's name inside the Mood sounds folder.
     pub file_name: String,
-}
-
-/// serde default for opt-out booleans, which have no `#[derive(Default)]`
-/// equivalent since `bool::default()` is `false`.
-fn default_true() -> bool {
-    true
 }
 
 /// Parse a config document, discarding only the entries that cannot be read.
@@ -543,7 +536,7 @@ impl Default for AppConfig {
             floating_dock: false, // Default to the full-width dock
             play_on_screen_keyboard: false,
             auto_update: AutoUpdateConfig::default(), // Default auto-update settings
-            enable_telemetry: true, // Opt-out: on by default, disclosed in README and Settings
+            enable_telemetry: false, // Telemetry is disabled by default
         }
     }
 }
@@ -613,11 +606,10 @@ mod tests {
         );
     }
 
-    /// Telemetry is opt-out, so a fresh install must have it on. If this ever
-    /// flips, the README and the Settings caption both become lies.
+    /// A normal build must not opt users into launch telemetry.
     #[test]
-    fn telemetry_defaults_to_on() {
-        assert!(AppConfig::default().enable_telemetry);
+    fn telemetry_defaults_to_off() {
+        assert!(!AppConfig::default().enable_telemetry);
     }
 
     /// A config written before `enable_telemetry` existed must still load. The
@@ -632,7 +624,7 @@ mod tests {
             ::from_value(value)
             .expect("configs predating enable_telemetry must deserialize, not reset");
 
-        assert!(restored.enable_telemetry, "an absent field must default to on, not to false");
+        assert!(!restored.enable_telemetry, "an absent field must default to off");
     }
 
     /// `data_equals` drives whether a change is persisted at all. A field
@@ -908,15 +900,13 @@ mod tests {
         assert!(parse_lenient("{\"volume\": 0.5").is_err(), "a truncated document must fail");
     }
 
-    /// The opt-out flag must land on `true` when its stored value is damaged,
-    /// exactly as when the key is absent - a fallback to `bool::default()`
-    /// would silently opt the user out.
+    /// A malformed telemetry setting must fall back to the privacy-preserving default.
     #[test]
-    fn a_damaged_telemetry_flag_stays_opted_in() {
+    fn a_damaged_telemetry_flag_stays_off() {
         let document = config_json_with(&[("enable_telemetry", serde_json::json!("yes"))]);
         let restored = parse_lenient(&document).expect("a damaged flag must not fail the document");
 
-        assert!(restored.enable_telemetry, "the opt-out default must survive a damaged value");
+        assert!(!restored.enable_telemetry, "a damaged flag must default to off");
     }
 
     /// The destructive case the fix targets: a document too damaged to parse

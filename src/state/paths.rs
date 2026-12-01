@@ -574,6 +574,27 @@ pub mod soundpacks {
         BUILTIN_SOUNDPACKS.contains(&soundpack_id)
     }
 
+    /// Soundpack IDs are exactly \`keyboard/name\` or \`mouse/name\`.
+    /// Reject path prefixes, extra components and Windows drive/ADS syntax.
+    pub(super) fn soundpack_id_parts(soundpack_id: &str) -> Option<(&str, &str)> {
+        let mut parts = soundpack_id.split(&['/', '\\\\'][..]);
+        let device_type = parts.next()?;
+        let name = parts.next()?;
+
+        if parts.next().is_some()
+            || !matches!(device_type, "keyboard" | "mouse")
+            || name.is_empty()
+            || name.contains(':')
+            || name.contains('\\0')
+            || name.trim_end_matches(|ch| ch == '.' || ch == ' ').is_empty()
+            || matches!(name.trim_end_matches(|ch| ch == '.' || ch == ' '), "." | "..")
+        {
+            return None;
+        }
+
+        Some((device_type, name))
+    }
+
     /// Get the base soundpacks directory for built-in soundpacks.
     ///
     /// Resolved once per process: every input it depends on (the executable
@@ -630,33 +651,31 @@ pub mod soundpacks {
     /// Checks built-in location first, then custom location
     /// soundpack_id format: "keyboard/Soundpack Name" or "mouse/Soundpack Name"
     pub fn soundpack_dir(soundpack_id: &str) -> String {
-        // Normalize the soundpack_id by splitting on both / and \ and rejoining with PathBuf
-        let parts: Vec<&str> = soundpack_id.split(&['/', '\\'][..]).collect();
+        let Some((device_type, name)) = soundpack_id_parts(soundpack_id) else {
+            crate::always_eprint!("Refusing invalid soundpack ID: {}", soundpack_id);
+            return get_custom_soundpacks_dir()
+                .join("__invalid_soundpack_id__")
+                .to_string_lossy()
+                .to_string();
+        };
 
-        // Check if it's a built-in soundpack
         if is_builtin_soundpack(soundpack_id) {
-            let mut path = get_builtin_soundpacks_dir();
-            for part in parts {
-                path = path.join(part);
-            }
-            path.to_string_lossy().to_string()
-        } else {
-            // Check custom location first
-            let mut custom_path = get_custom_soundpacks_dir();
-            for part in &parts {
-                custom_path = custom_path.join(part);
-            }
+            return get_builtin_soundpacks_dir()
+                .join(device_type)
+                .join(name)
+                .to_string_lossy()
+                .to_string();
+        }
 
-            if custom_path.exists() {
-                custom_path.to_string_lossy().to_string()
-            } else {
-                // Fallback to built-in location (for backwards compatibility)
-                let mut builtin_path = get_builtin_soundpacks_dir();
-                for part in parts {
-                    builtin_path = builtin_path.join(part);
-                }
-                builtin_path.to_string_lossy().to_string()
-            }
+        let custom_path = get_custom_soundpacks_dir().join(device_type).join(name);
+        if custom_path.exists() {
+            custom_path.to_string_lossy().to_string()
+        } else {
+            get_builtin_soundpacks_dir()
+                .join(device_type)
+                .join(name)
+                .to_string_lossy()
+                .to_string()
         }
     }
 
@@ -1560,4 +1579,24 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn soundpack_ids_reject_parent_and_extra_path_components() {
+        use super::soundpacks::soundpack_id_parts;
+
+        assert_eq!(soundpack_id_parts("keyboard/My Pack"), Some(("keyboard", "My Pack")));
+        assert_eq!(soundpack_id_parts(r"mouse\Viper Mini"), Some(("mouse", "Viper Mini")));
+        for id in [
+            "../outside",
+            "keyboard/..",
+            "keyboard/.. ",
+            "keyboard/name/../../outside",
+            "keyboard/C:",
+            r"keyboard\..\..\Windows",
+            "C:/Windows",
+        ] {
+            assert!(soundpack_id_parts(id).is_none(), "accepted unsafe ID: {id}");
+        }
+    }
+
 }

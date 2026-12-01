@@ -94,7 +94,8 @@ pub fn app() -> Element {
         spawn(crate::utils::legacy_migration::offer_to_trash_mechvibesdx_app());
     });
 
-    // Check for updates on startup (from completely closed state)
+    // Check for updates on startup only in builds that opt into updates.
+    #[cfg(feature = "auto-update")]
     use_effect(move || {
         spawn(async move {
             if

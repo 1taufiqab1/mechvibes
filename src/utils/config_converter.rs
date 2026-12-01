@@ -3,6 +3,51 @@ use serde_json::{ Map, Value };
 use std::collections::HashMap;
 use std::path::{ Path, PathBuf };
 
+/// Accept only relative paths with no root or parent components.
+/// V1 audio references are package data, never arbitrary filesystem paths.
+fn validate_pack_relative_path(filename: &str) -> Result<PathBuf, std::io::Error> {
+    use std::path::Component;
+
+    if filename.trim().is_empty()
+        || filename == "null"
+        || filename.contains('\\')
+        || filename.contains(':')
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "Invalid soundpack audio filename",
+        ));
+    }
+
+    let relative = Path::new(filename);
+    if relative.is_absolute() || relative.components().any(|component| {
+        !matches!(component, Component::Normal(_) | Component::CurDir)
+    }) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "Soundpack audio path must stay relative to its package",
+        ));
+    }
+
+    Ok(relative.to_path_buf())
+}
+
+/// Resolve a referenced audio file and reject symlinks that escape the pack.
+fn resolve_pack_audio_file(soundpack_dir: &str, filename: &str) -> Result<PathBuf, std::io::Error> {
+    let relative = validate_pack_relative_path(filename)?;
+    let root = Path::new(soundpack_dir).canonicalize()?;
+    let resolved = root.join(relative).canonicalize()?;
+
+    if !resolved.starts_with(&root) || !resolved.is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "Soundpack audio file resolves outside its package",
+        ));
+    }
+
+    Ok(resolved)
+}
+
 /// Get the duration of an audio file in milliseconds using Symphonia
 fn get_audio_duration_ms(file_path: &str) -> Result<f64, Box<dyn std::error::Error>> {
     // Check if file exists first
@@ -257,6 +302,7 @@ pub fn convert_v1_to_v2(
                             filename != "null" &&
                             !seen_files.contains(filename)
                         {
+                            validate_pack_relative_path(filename)?;
                             // Just collect the files, we'll get timing from concatenation
                             audio_files_ordered.push(filename.to_string());
                             seen_files.insert(filename.to_string());
@@ -292,6 +338,7 @@ pub fn convert_v1_to_v2(
         // For V1 single method, use the main sound file
         let main_file = if let Some(sound) = config.get("sound") {
             if let Some(sound_str) = sound.as_str() {
+                validate_pack_relative_path(sound_str)?;
                 crate::always_print!("🎵 Using main audio file from V1 single method: {}", sound_str);
                 sound_str.to_string()
             } else {
@@ -595,13 +642,18 @@ fn concatenate_audio_files_with_timing(
     let mut timing_info = std::collections::HashMap::new();
 
     for (i, filename) in audio_files.iter().enumerate() {
-        let file_path = format!("{}/{}", soundpack_dir, filename);
+        let file_path = match resolve_pack_audio_file(soundpack_dir, filename) {
+            Ok(path) => path,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let display_path = Path::new(soundpack_dir)
+                    .join(validate_pack_relative_path(filename)?);
+                crate::always_print!("   ⚠️ Audio file not found, skipping: {}", display_path.display());
+                continue;
+            }
+            Err(error) => return Err(error.into()),
+        };
+        let file_path = file_path.to_string_lossy().into_owned();
         crate::always_print!("   📁 Loading audio file {}/{}: {}", i + 1, audio_files.len(), filename);
-
-        if !Path::new(&file_path).exists() {
-            crate::always_print!("   ⚠️ Audio file not found, skipping: {}", file_path);
-            continue;
-        }
 
         // Record the current position as the offset for this file
         let current_offset_ms =
@@ -1176,7 +1228,28 @@ mod tests {
         convert_audio_format,
         create_iohook_to_mouse_button_mapping,
         create_iohook_to_web_key_mapping,
+        validate_pack_relative_path,
     };
+
+    #[test]
+    fn v1_audio_paths_cannot_escape_the_soundpack_directory() {
+        for filename in [
+            "../outside.wav",
+            "nested/../../outside.wav",
+            "/Windows/win.ini",
+            r"C:\Windows\win.ini",
+            "C:/Windows/win.ini",
+        ] {
+            assert!(
+                validate_pack_relative_path(filename).is_err(),
+                "accepted unsafe V1 audio path: {filename}"
+            );
+        }
+
+        assert!(validate_pack_relative_path("space bar.wav").is_ok());
+        assert!(validate_pack_relative_path("nested/space bar.wav").is_ok());
+        assert!(validate_pack_relative_path("./space bar.wav").is_ok());
+    }
 
     /// A real V1 mouse pack (Model O by Yes) keys its four sounds as "1",
     /// "2", "01" and "02": the unpadded codes are presses, the zero-padded

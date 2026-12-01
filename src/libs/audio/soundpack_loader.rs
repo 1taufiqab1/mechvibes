@@ -1,6 +1,7 @@
 use crate::state::paths;
 use crate::state::soundpack::SoundPack;
 use crate::state::soundpack::{ SoundpackCache, SoundpackMetadata };
+use std::path::{Component, Path};
 use std::sync::Arc;
 
 use super::audio_context::AudioContext;
@@ -109,14 +110,10 @@ fn load_audio_file(
     let (samples, channels, file_rate) = if soundpack.definition_method == "multi" {
         decode_multi_pack(soundpack_path, soundpack, device_rate)?
     } else {
-        let sound_file_path = soundpack.audio_file
+        let audio_file = soundpack.audio_file
             .as_ref()
-            .map(|src| pack_file_path(soundpack_path, src))
             .ok_or_else(|| "No audio_file field in soundpack config".to_string())?;
-
-        if !std::path::Path::new(&sound_file_path).exists() {
-            return Err(format!("Sound file not found: {}", sound_file_path));
-        }
+        let sound_file_path = pack_file_path(soundpack_path, audio_file)?;
 
         // Use Symphonia for audio loading instead of Rodio
         load_audio_with_symphonia(&sound_file_path).map_err(|e|
@@ -153,9 +150,33 @@ fn load_audio_file(
     }
 }
 
-/// A file named in a pack's config, as a path inside the pack's folder.
-fn pack_file_path(soundpack_path: &str, file: &str) -> String {
-    format!("{}/{}", soundpack_path, file.trim_start_matches("./"))
+/// Resolve a file named in a pack's config without allowing it to escape the pack.
+/// Canonicalization also catches a symlink inside the pack that points outside it.
+fn pack_file_path(soundpack_path: &str, file: &str) -> Result<String, String> {
+    if file.trim().is_empty() || file.contains('\\') || file.contains(':') {
+        return Err("Invalid soundpack audio path".to_string());
+    }
+
+    let relative = Path::new(file);
+    if relative.is_absolute() || relative.components().any(|component| {
+        !matches!(component, Component::Normal(_) | Component::CurDir)
+    }) {
+        return Err("Soundpack audio path must stay relative to its package".to_string());
+    }
+
+    let root = Path::new(soundpack_path)
+        .canonicalize()
+        .map_err(|e| format!("Could not resolve soundpack directory: {e}"))?;
+    let resolved = root
+        .join(relative)
+        .canonicalize()
+        .map_err(|e| format!("Could not resolve soundpack audio file: {e}"))?;
+
+    if !resolved.starts_with(&root) || !resolved.is_file() {
+        return Err("Soundpack audio file resolves outside its package".to_string());
+    }
+
+    Ok(resolved.to_string_lossy().into_owned())
 }
 
 /// The file a key of a "multi" pack plays from: its own, or the pack's
@@ -197,7 +218,15 @@ fn decode_multi_pack(
 
     let mut decoded = Vec::new();
     for file in files {
-        match load_audio_with_symphonia(&pack_file_path(soundpack_path, &file)) {
+        let audio_path = match pack_file_path(soundpack_path, &file) {
+            Ok(path) => path,
+            Err(e) => {
+                crate::always_eprint!("⚠️  {}: rejected audio path {}: {}", soundpack.name, file, e);
+                continue;
+            }
+        };
+
+        match load_audio_with_symphonia(&audio_path) {
             Ok(audio) => decoded.push((file, audio)),
             Err(e) => crate::always_eprint!("⚠️  {}: could not load {}: {}", soundpack.name, file, e),
         }
@@ -981,7 +1010,7 @@ fn capture_soundpack_loading_error(soundpack_id: &str, error: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{ mouse_button_for_definition, relative_soundpack_id };
+    use super::{ mouse_button_for_definition, pack_file_path, relative_soundpack_id };
 
     /// Joins with the running platform's separator. `Path::components` only
     /// splits on the native one, so a hard-coded `\` is a single component on
@@ -1000,6 +1029,38 @@ mod tests {
 
     fn roots() -> Vec<String> {
         vec![builtin_root(), custom_root()]
+    }
+
+    #[test]
+    fn audio_paths_stay_inside_the_soundpack_directory() {
+        let root = std::env::temp_dir().join(format!("mechvibes-pack-path-{}", uuid::Uuid::new_v4()));
+        let nested = root.join("nested");
+        std::fs::create_dir_all(&nested).expect("create soundpack directory");
+        std::fs::write(nested.join("sound.wav"), b"test").expect("write test file");
+
+        let root_str = root.to_str().expect("temporary path is UTF-8");
+        assert!(pack_file_path(root_str, "nested/sound.wav").is_ok());
+
+        for filename in [
+            "../outside.wav",
+            "nested/../../outside.wav",
+            r"C:\Windows\win.ini",
+            "C:/Windows/win.ini",
+        ] {
+            assert!(pack_file_path(root_str, filename).is_err(), "accepted {filename}");
+        }
+
+        #[cfg(unix)]
+        {
+            let outside = root.with_extension("outside.wav");
+            std::fs::write(&outside, b"outside").expect("write outside file");
+            std::os::unix::fs::symlink(&outside, nested.join("outside-link.wav"))
+                .expect("create symlink");
+            assert!(pack_file_path(root_str, "nested/outside-link.wav").is_err());
+            let _ = std::fs::remove_file(outside);
+        }
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

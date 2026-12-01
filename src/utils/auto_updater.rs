@@ -20,6 +20,38 @@ use tokio::time::{ interval, Duration as TokioDuration };
 const REPO_OWNER: &str = "hainguyents13";
 const REPO_NAME: &str = "mechvibes";
 
+/// Accept only HTTPS assets from this project's official GitHub release path.
+/// This is also checked against a URL restored from the user's local config.
+fn is_trusted_release_asset_url(raw: &str) -> bool {
+    let Ok(url) = url::Url::parse(raw) else {
+        return false;
+    };
+
+    if url.scheme() != "https"
+        || url.host_str() != Some("github.com")
+        || url.port().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return false;
+    }
+
+    let Some(segments) = url.path_segments() else {
+        return false;
+    };
+    let segments: Vec<_> = segments.collect();
+    segments.len() >= 6
+        && segments[0] == REPO_OWNER
+        && segments[1] == REPO_NAME
+        && segments[2] == "releases"
+        && segments[3] == "download"
+        && segments[4..].iter().all(|segment| {
+            !segment.is_empty() && *segment != "." && *segment != ".."
+        })
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct UpdateInfo {
     pub current_version: String,
@@ -647,6 +679,14 @@ pub async fn download_and_stage_update(update_info: &UpdateInfo) {
         return;
     };
 
+    if !is_trusted_release_asset_url(&download_url) {
+        set_update_stage(UpdateStage::Failed {
+            version,
+            reason: "Rejected a download URL outside the official GitHub release assets".to_string(),
+        });
+        return;
+    }
+
     // A staged installer from a previous session that still verifies is
     // reused as-is, so an interrupted session coming back never costs a second
     // download.
@@ -1047,6 +1087,23 @@ mod update_service_persistence_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn update_download_urls_must_belong_to_the_official_release_path() {
+        assert!(is_trusted_release_asset_url(
+            "https://github.com/hainguyents13/mechvibes/releases/download/v3.5.6/Mechvibes-Setup-x64.exe"
+        ));
+        for url in [
+            "http://github.com/hainguyents13/mechvibes/releases/download/v3.5.6/app.exe",
+            "https://github.com.attacker.example/hainguyents13/mechvibes/releases/download/v3.5.6/app.exe",
+            "https://evil.example/hainguyents13/mechvibes/releases/download/v3.5.6/app.exe",
+            "https://github.com/someone-else/mechvibes/releases/download/v3.5.6/app.exe",
+            "https://github.com/hainguyents13/mechvibes/releases/tag/v3.5.6",
+            "https://user@github.com/hainguyents13/mechvibes/releases/download/v3.5.6/app.exe",
+        ] {
+            assert!(!is_trusted_release_asset_url(url), "accepted untrusted URL: {url}");
+        }
+    }
 
     #[test]
     fn newer_versions_are_upgrades() {
