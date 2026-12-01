@@ -115,8 +115,8 @@ mod tests {
         }
 
         /// Mirrors the poll loop in `libs/ui.rs`, which republishes whenever the
-        /// writer reports a change - the path by which an off-thread write (the
-        /// Ctrl+Alt+M hotkey, the update checker) reaches the window.
+        /// writer reports a change - the path by which an off-thread write such as
+        /// the Ctrl+Alt+M hotkey reaches the window.
         fn poll_for_config_changes(&mut self) {
             if !self.signal.data_equals(&self.authority) {
                 self.signal = self.authority.clone();
@@ -124,19 +124,18 @@ mod tests {
         }
     }
 
-    /// Mirrors the startup update check: it begins before a network round trip
-    /// and records its result after. It carries no config across that gap -
-    /// only the value it intends to write - which is what makes it harmless.
-    struct StartupUpdateCheck;
+    /// A delayed background operation carries only the independent setting it
+    /// intends to update, never a stale copy of the whole configuration.
+    struct DelayedBackgroundWrite;
 
-    impl StartupUpdateCheck {
+    impl DelayedBackgroundWrite {
         fn begin(_shared: &Shared) -> Self {
             Self
         }
 
-        fn finish_and_save(self, shared: &mut Shared, last_check: u64) {
+        fn finish_and_save(self, shared: &mut Shared) {
             shared.apply(|config| {
-                config.auto_update.last_check = Some(last_check);
+                config.start_hidden = true;
             });
         }
     }
@@ -154,12 +153,8 @@ mod tests {
     }
 
     /// The user-reported sequence: adjust the Home volume, switch tabs, change
-    /// the theme, come back to find the volume reverted.
-    ///
-    /// The startup update check loads the config, awaits a network request,
-    /// and then saves the struct it read *before* the request. `save()`
-    /// rewrites every field, so a volume (or theme, or mute) change made while
-    /// the request was in flight is reverted to the value it had at launch.
+    /// the theme, then return to find the volume reverted if a delayed writer
+    /// saves a stale copy of the whole config instead of only its own field.
     ///
     /// The tab switch is what makes it reproducible rather than random:
     /// `HomePage`'s debounced save lives in a `spawn`ed task registered in the
@@ -169,7 +164,7 @@ mod tests {
     /// remains on disk - and that is exactly the write the stale save
     /// overwrites.
     #[test]
-    fn a_setting_changed_during_the_startup_update_check_is_not_reverted() {
+    fn a_setting_changed_during_a_delayed_background_write_is_not_reverted() {
         let mut shared = Shared::new();
         let original_volume = shared.authority.volume;
         let new_volume = 0.35;
@@ -178,11 +173,10 @@ mod tests {
             "the test must actually move the slider"
         );
 
-        // The app launches and the startup check reads the config, then blocks
-        // on the GitHub request for as long as the network takes.
-        let check = StartupUpdateCheck::begin(&shared);
+        // A background operation begins before the user changes settings.
+        let delayed_write = DelayedBackgroundWrite::begin(&shared);
 
-        // While that request is in flight the user drags the volume slider.
+        // While the background operation is pending, the user drags the volume slider.
         // The mount effect persists it through the audio context immediately.
         shared.audio_set_volume(new_volume);
 
@@ -195,23 +189,21 @@ mod tests {
                 crate::libs::theme::Theme::BuiltIn(crate::libs::theme::BuiltInTheme::Dark);
         });
 
-        // The update check finally comes back and saves the struct it read at
-        // launch, stamped with the new check time.
-        check.finish_and_save(&mut shared, 1_700_000_000);
+        // The delayed writer finishes and touches only its own independent field.
+        delayed_write.finish_and_save(&mut shared);
 
         assert_eq!(
             shared.authority.volume, new_volume,
-            "the volume changed during the update check must survive it"
+            "the volume changed while the background operation was pending must survive it"
         );
         assert_eq!(
             shared.authority.theme,
             crate::libs::theme::Theme::BuiltIn(crate::libs::theme::BuiltInTheme::Dark),
             "and so must the theme"
         );
-        assert_eq!(
-            shared.authority.auto_update.last_check,
-            Some(1_700_000_000),
-            "while the update check still records its own result"
+        assert!(
+            shared.authority.start_hidden,
+            "the delayed writer must still record its own independent setting"
         );
 
         // Returning to Home must show the volume the user set, not the one the
