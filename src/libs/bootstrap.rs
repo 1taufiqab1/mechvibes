@@ -342,8 +342,7 @@ mod tests {
                 .trim();
 
             assert_eq!(
-                last_argument,
-                "None",
+                last_argument, "None",
                 "{platform} has no evdev listener, so it must pass None as the pointer gate, got: {arguments}"
             );
         }

@@ -139,9 +139,8 @@ mod tests {
     /// the pure sentinel decision is covered above on every run.
     #[test]
     fn a_process_with_working_stdout_is_left_alone_when_present() {
-        let before = unsafe {
-            winapi::um::processenv::GetStdHandle(winapi::um::winbase::STD_OUTPUT_HANDLE)
-        };
+        let before =
+            unsafe { winapi::um::processenv::GetStdHandle(winapi::um::winbase::STD_OUTPUT_HANDLE) };
 
         if !is_usable_stdout_handle(before) {
             return;
@@ -149,9 +148,8 @@ mod tests {
 
         attach_to_parent_console();
 
-        let after = unsafe {
-            winapi::um::processenv::GetStdHandle(winapi::um::winbase::STD_OUTPUT_HANDLE)
-        };
+        let after =
+            unsafe { winapi::um::processenv::GetStdHandle(winapi::um::winbase::STD_OUTPUT_HANDLE) };
         assert_eq!(
             after, before,
             "attaching must not replace an already-working stdout handle"
@@ -159,9 +157,8 @@ mod tests {
 
         // The Once guard must also make repeat calls harmless.
         attach_to_parent_console();
-        let after_second_call = unsafe {
-            winapi::um::processenv::GetStdHandle(winapi::um::winbase::STD_OUTPUT_HANDLE)
-        };
+        let after_second_call =
+            unsafe { winapi::um::processenv::GetStdHandle(winapi::um::winbase::STD_OUTPUT_HANDLE) };
         assert_eq!(after_second_call, before);
     }
 }
