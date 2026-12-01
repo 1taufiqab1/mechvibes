@@ -574,10 +574,10 @@ pub mod soundpacks {
         BUILTIN_SOUNDPACKS.contains(&soundpack_id)
     }
 
-    /// Soundpack IDs are exactly \`keyboard/name\` or \`mouse/name\`.
+    /// Soundpack IDs have the form keyboard/name or mouse/name.
     /// Reject path prefixes, extra components and Windows drive/ADS syntax.
     pub(super) fn soundpack_id_parts(soundpack_id: &str) -> Option<(&str, &str)> {
-        let mut parts = soundpack_id.split(&['/', '\\\\'][..]);
+        let mut parts = soundpack_id.split(&['/', '\\'][..]);
         let device_type = parts.next()?;
         let name = parts.next()?;
 
@@ -585,7 +585,7 @@ pub mod soundpacks {
             || !matches!(device_type, "keyboard" | "mouse")
             || name.is_empty()
             || name.contains(':')
-            || name.contains('\\0')
+            || name.contains('\0')
             || name.trim_end_matches(|ch| ch == '.' || ch == ' ').is_empty()
             || matches!(name.trim_end_matches(|ch| ch == '.' || ch == ' '), "." | "..")
         {
