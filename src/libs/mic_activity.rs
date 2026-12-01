@@ -109,7 +109,7 @@ mod tests {
     /// `cargo test mic_activity -- --ignored --nocapture` while another app
     /// records, and again after it stops.
     #[test]
-    #[ignore]
+    #[ignore = "manual hardware diagnostic; requires microphone activity"]
     fn print_whether_the_microphone_is_in_use_now() {
         let started = std::time::Instant::now();
         let in_use = Detector::new().microphone_in_use();
