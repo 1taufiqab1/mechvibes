@@ -274,7 +274,7 @@ mod tests {
         );
         assert!(
             !authority.config.enable_sound,
-            "the engine's field must survive the tokio write"
+            "the engine's field must survive the separate settings write"
         );
         assert!(
             authority.config.start_hidden,
