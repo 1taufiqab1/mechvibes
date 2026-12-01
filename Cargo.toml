@@ -20,7 +20,6 @@ path = "src/bin/pack_convert.rs"
 
 [dependencies]
 base64 = "0.22"
-bincode = "1.3.3"
 chrono = { version = "0.4", features = ["serde"] }
 crossbeam-channel = "0.5"
 dioxus = { version = "0.7.10", features = ["router"] }
@@ -52,7 +51,6 @@ strum = { version = "0.26", features = ["derive"] }
 tray-icon = "0.14"
 tokio = { version = "1.0", features = ["full"] }
 reqwest = { version = "0.12", features = ["json", "blocking"] }
-semver = "1.0"
 zip = "2.2.0"
 device_query = "4.0.1"
 directories = "6.0.0"
@@ -129,8 +127,6 @@ winapi = { version = "0.3", features = [
 
 
 [build-dependencies]
-chrono = { version = "0.4", features = ["serde"] }
-serde_json = "1.0.140"
 # Rewrites the stylesheet for the older WebKit on macOS 12 (see build.rs).
 lightningcss = { version = "1.0.0-alpha.72", default-features = false }
 
