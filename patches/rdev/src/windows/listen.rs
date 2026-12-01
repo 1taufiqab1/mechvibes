@@ -6,7 +6,14 @@ use std::time::SystemTime;
 use winapi::shared::minwindef::{LPARAM, LRESULT, WPARAM};
 use winapi::um::winuser::{CallNextHookEx, GetMessageA, HC_ACTION};
 
-static mut GLOBAL_CALLBACK: Option<Box<dyn FnMut(Event)>> = None;
+// Low-level Windows hooks are dispatched on the thread that installed
+// them, which is the thread running GetMessageA below. Thread-local storage
+// keeps the callback on that thread without a mutable global or cross-thread
+// aliasing.
+std::thread_local! {
+    static GLOBAL_CALLBACK: std::cell::RefCell<Option<Box<dyn FnMut(Event)>>> =
+        std::cell::RefCell::new(None);
+}
 
 impl From<HookError> for ListenError {
     fn from(error: HookError) -> Self {
@@ -33,9 +40,15 @@ unsafe extern "system" fn raw_callback(code: c_int, param: WPARAM, lpdata: LPARA
                 time: SystemTime::now(),
                 name,
             };
-            if let Some(callback) = &mut GLOBAL_CALLBACK {
-                callback(event);
-            }
+            GLOBAL_CALLBACK.with(|global| {
+                // Do not panic across the OS callback boundary if a callback
+                // recursively pumps messages.
+                if let Ok(mut slot) = global.try_borrow_mut() {
+                    if let Some(callback) = slot.as_mut() {
+                        callback(event);
+                    }
+                }
+            });
         }
     }
     CallNextHookEx(HOOK, code, param, lpdata)
@@ -45,8 +58,11 @@ pub fn listen<T>(callback: T) -> Result<(), ListenError>
 where
     T: FnMut(Event) + 'static,
 {
+    GLOBAL_CALLBACK.with(|global| {
+        *global.borrow_mut() = Some(Box::new(callback));
+    });
+
     unsafe {
-        GLOBAL_CALLBACK = Some(Box::new(callback));
         set_key_hook(raw_callback)?;
         set_mouse_hook(raw_callback)?;
 
