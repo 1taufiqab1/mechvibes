@@ -111,15 +111,6 @@ impl Default for BackgroundCustomization {
 /// does not: `default` covers a missing key, not a present-but-invalid one.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
-
-/// Compatibility-only configuration for older settings files.
-/// The updater functionality itself is intentionally disabled.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-pub struct LegacyAutoUpdateConfig {
-    #[serde(default)]
-    pub last_check: Option<u64>,
-}
-
 pub struct AppConfig {
     // Metadata
     pub version: String,
@@ -1154,9 +1145,6 @@ mod tests {
         let document = serde_json::to_value(&default).expect("config serializes");
         let fields = document.as_object().expect("config is a json object");
 
-        let mut auto_update = document["auto_update"].clone();
-        auto_update["last_check"] = json!(1_700_000_000u64);
-
         // Values the generic edit below cannot make: a `null`, an empty list
         // or map has nothing to change, and a built-in theme's name cannot
         // just grow a letter.
@@ -1180,7 +1168,6 @@ mod tests {
                 json!([{ "id": "custom-0123456789abcdef0123456789abcdef", "name": "Lofi", "file_name": "sound-0123456789abcdef0123456789abcdef.mp3" }]),
             ),
             ("active_theme_id", json!("starter:retro-beige")),
-            ("auto_update", auto_update),
         ]);
 
         /// Another valid value of the same shape: a flipped bool, a number
