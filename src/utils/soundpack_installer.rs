@@ -187,7 +187,6 @@ pub fn check_soundpack_conflict(
 #[derive(Debug, Clone)]
 pub struct SoundpackInfo {
     pub name: String,
-    pub id: String,
     /// The key the pack is recorded under: `{type}/{id}`.
     pub folder_path: String,
 }
@@ -473,7 +472,6 @@ fn install_into(
 
     Ok(SoundpackInfo {
         name: soundpack_name,
-        id: soundpack_id,
         folder_path,
     })
 }
@@ -756,7 +754,6 @@ mod tests {
 
         let info =
             extract_and_install_into(&pack_zip, None, &base).expect("a first install must succeed");
-        assert_eq!(info.id, "custom-sound-pack-77777732");
         assert_eq!(info.folder_path, "mouse/custom-sound-pack-77777732");
         assert_eq!(
             file_names(&install_dir),
