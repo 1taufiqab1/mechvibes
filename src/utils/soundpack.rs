@@ -1,7 +1,7 @@
 use crate::state::paths;
 use crate::state::soundpack::SoundpackMetadata;
 use crate::utils::config_converter;
-use crate::utils::soundpack_validator::{ validate_soundpack_config, SoundpackValidationStatus };
+use crate::utils::soundpack_validator::{SoundpackValidationStatus, validate_soundpack_config};
 use std::fs;
 
 /// Converts the keyboard packs an older V1 conversion wrote again, from the V1
@@ -17,11 +17,18 @@ pub fn reconvert_outdated_v1_packs() {
         let config_path = entry.path().join("config.json");
         match config_converter::reconvert_outdated_v1_pack(&config_path) {
             Ok(true) => {
-                crate::always_print!("🔧 Converted {} again with the fixed key codes", entry.path().display());
+                crate::always_print!(
+                    "🔧 Converted {} again with the fixed key codes",
+                    entry.path().display()
+                );
             }
             Ok(false) => {}
             Err(e) => {
-                crate::always_eprint!("⚠️  Could not convert {} again: {}", entry.path().display(), e);
+                crate::always_eprint!(
+                    "⚠️  Could not convert {} again: {}",
+                    entry.path().display(),
+                    e
+                );
             }
         }
     }
@@ -50,9 +57,8 @@ pub fn load_soundpack_metadata(soundpack_id: &str) -> Result<SoundpackMetadata, 
     };
 
     // If it's a V1 config that can be converted, auto-convert it
-    if
-        validation_result.status == SoundpackValidationStatus::VersionOneNeedsConversion &&
-        validation_result.can_be_converted
+    if validation_result.status == SoundpackValidationStatus::VersionOneNeedsConversion
+        && validation_result.can_be_converted
     {
         // Back up the original config before converting in place. The
         // conversion overwrites `config_path` itself, so without this backup a
@@ -62,14 +68,12 @@ pub fn load_soundpack_metadata(soundpack_id: &str) -> Result<SoundpackMetadata, 
         // convert without a safety net.
         let backup_path = config_converter::v1_backup_path(std::path::Path::new(&config_path));
         if let Err(e) = fs::copy(&config_path, &backup_path) {
-            return Err(
-                format!(
-                    "Refusing to convert {}: could not back up its config to {}: {}",
-                    soundpack_id,
-                    backup_path.display(),
-                    e
-                )
-            );
+            return Err(format!(
+                "Refusing to convert {}: could not back up its config to {}: {}",
+                soundpack_id,
+                backup_path.display(),
+                e
+            ));
         }
 
         // The folder is the only thing that says whether this is a mouse pack:
@@ -94,16 +98,14 @@ pub fn load_soundpack_metadata(soundpack_id: &str) -> Result<SoundpackMetadata, 
             }
         }
     }
-    let content = fs
-        ::read_to_string(&config_path)
-        .map_err(|e| format!("Failed to read config: {}", e))?;
+    let content =
+        fs::read_to_string(&config_path).map_err(|e| format!("Failed to read config: {}", e))?;
 
     // A "multi" pack (one file per key) is kept as it is: the engine combines
     // its files in memory when it loads (`soundpack_loader::decode_multi_pack`),
     // so the pack on disk stays one the editor can open again.
-    let config: serde_json::Value = serde_json
-        ::from_str(&content)
-        .map_err(|e| format!("Failed to parse config: {}", e))?;
+    let config: serde_json::Value =
+        serde_json::from_str(&content).map_err(|e| format!("Failed to parse config: {}", e))?;
 
     // Debug: Check if config has audio_file field
     let audio_file = config.get("audio_file").and_then(|v| v.as_str());
@@ -127,7 +129,10 @@ pub fn load_soundpack_metadata(soundpack_id: &str) -> Result<SoundpackMetadata, 
         );
 
         if !std::path::Path::new(&full_audio_path).exists() {
-            crate::always_print!("⚠️ [CACHE DEBUG] Audio file not found during cache refresh: {}", full_audio_path);
+            crate::always_print!(
+                "⚠️ [CACHE DEBUG] Audio file not found during cache refresh: {}",
+                full_audio_path
+            );
         }
     } else {
         crate::always_print!("⚠️ [CACHE DEBUG] No audio_file field found in config");
@@ -159,9 +164,8 @@ pub fn load_soundpack_metadata(soundpack_id: &str) -> Result<SoundpackMetadata, 
     let final_validation = validate_soundpack_config(&config_path);
 
     // Get file stats
-    let metadata = fs
-        ::metadata(&config_path)
-        .map_err(|e| format!("Failed to get metadata: {}", e))?;
+    let metadata =
+        fs::metadata(&config_path).map_err(|e| format!("Failed to get metadata: {}", e))?;
     Ok(SoundpackMetadata {
         id: soundpack_id.to_string(), // Use soundpack_id (with prefix) instead of config ID
         name,
@@ -193,10 +197,17 @@ pub fn load_soundpack_metadata(soundpack_id: &str) -> Result<SoundpackMetadata, 
                 if std::path::Path::new(&icon_path).exists() {
                     // Generate dynamic asset URL instead of base64 data URI
                     let asset_url = format!("/soundpack-images/{}/{}", soundpack_id, icon_filename);
-                    crate::always_print!("✅ Generated asset URL for {}: {}", soundpack_id, asset_url);
+                    crate::always_print!(
+                        "✅ Generated asset URL for {}: {}",
+                        soundpack_id,
+                        asset_url
+                    );
                     Some(asset_url)
                 } else {
-                    crate::always_print!("❌ Icon not found for {}, setting empty string", soundpack_id);
+                    crate::always_print!(
+                        "❌ Icon not found for {}, setting empty string",
+                        soundpack_id
+                    );
                     Some(String::new()) // Empty string if icon file not found
                 }
             } else {

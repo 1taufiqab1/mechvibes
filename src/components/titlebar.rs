@@ -2,7 +2,7 @@ use crate::libs::window_manager::WINDOW_MANAGER;
 use crate::utils::constants::APP_NAME;
 use dioxus::desktop::use_window;
 use dioxus::prelude::*;
-use lucide_dioxus::{ Minus, X, EyeClosed };
+use lucide_dioxus::{EyeClosed, Minus, X};
 
 /// A custom title bar component that allows for window dragging and includes minimize/close buttons
 #[component]

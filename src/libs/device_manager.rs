@@ -1,6 +1,6 @@
-use cpal::traits::{ DeviceTrait, HostTrait };
-use cpal::{ Device, Host };
-use std::sync::{ Mutex, OnceLock };
+use cpal::traits::{DeviceTrait, HostTrait};
+use cpal::{Device, Host};
+use std::sync::{Mutex, OnceLock};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceInfo {
@@ -29,7 +29,7 @@ impl AlsaErrorSuppressor {
         unsafe {
             let null_fd = libc::open(
                 b"/dev/null\0".as_ptr() as *const libc::c_char,
-                libc::O_WRONLY
+                libc::O_WRONLY,
             );
             let stderr_fd = libc::dup(libc::STDERR_FILENO);
             libc::dup2(null_fd, libc::STDERR_FILENO);
@@ -150,19 +150,19 @@ impl DeviceManager {
                                 || name.starts_with("surround")
                                 || name.starts_with("iec958:")
                             {
-                                crate::always_print!("🔍 [DeviceManager] Skipping low-level ALSA alias: {}", name);
+                                crate::always_print!(
+                                    "🔍 [DeviceManager] Skipping low-level ALSA alias: {}",
+                                    name
+                                );
                                 continue;
                             }
                         }
 
-                        let is_default =
-                            Some(&name) ==
-                            default_device
-                                .as_ref()
-                                .and_then(|d| d.name().ok())
-                                .as_ref();
+                        let is_default = Some(&name)
+                            == default_device.as_ref().and_then(|d| d.name().ok()).as_ref();
 
-                        crate::always_print!("🔍 [DeviceManager] Found device #{}: {} {}",
+                        crate::always_print!(
+                            "🔍 [DeviceManager] Found device #{}: {} {}",
                             index,
                             name,
                             if is_default { "(default)" } else { "" }
@@ -175,7 +175,10 @@ impl DeviceManager {
                         });
                     }
                 }
-                crate::always_print!("✅ [DeviceManager] Enumeration complete. Found {} devices", devices.len());
+                crate::always_print!(
+                    "✅ [DeviceManager] Enumeration complete. Found {} devices",
+                    devices.len()
+                );
             }
             Err(e) => {
                 crate::always_print!("❌ [DeviceManager] Failed to enumerate: {}", e);
@@ -193,7 +196,10 @@ impl DeviceManager {
             });
         }
 
-        crate::always_print!("🔍 [DeviceManager] Returning {} total devices", devices.len());
+        crate::always_print!(
+            "🔍 [DeviceManager] Returning {} total devices",
+            devices.len()
+        );
         Ok(devices)
     }
 
@@ -229,12 +235,8 @@ impl DeviceManager {
                             }
                         }
 
-                        let is_default =
-                            Some(&name) ==
-                            default_device
-                                .as_ref()
-                                .and_then(|d| d.name().ok())
-                                .as_ref();
+                        let is_default = Some(&name)
+                            == default_device.as_ref().and_then(|d| d.name().ok()).as_ref();
 
                         devices.push(DeviceInfo {
                             id: device_id_from_name("input", &name),
@@ -383,15 +385,16 @@ impl DeviceManager {
         let config = crate::state::config_writer::current();
 
         let device = match &config.selected_audio_device {
-            Some(device_id) =>
-                match self.get_output_device_by_id(device_id) {
-                    Ok(Some(device)) => Some(device),
-                    _ => self.host.default_output_device(),
-                }
+            Some(device_id) => match self.get_output_device_by_id(device_id) {
+                Ok(Some(device)) => Some(device),
+                _ => self.host.default_output_device(),
+            },
             None => self.host.default_output_device(),
         };
 
-        device.and_then(|d| d.default_output_config().ok()).map(|c| c.sample_rate().0)
+        device
+            .and_then(|d| d.default_output_config().ok())
+            .map(|c| c.sample_rate().0)
     }
 }
 
@@ -438,7 +441,10 @@ impl DeviceManager {
         crate::always_print!("📋 [DeviceCache] Returning cached output devices...");
         if let Some(cache) = CACHED_OUTPUT_DEVICES.get() {
             if let Ok(devices) = cache.lock() {
-                crate::always_print!("✅ [DeviceCache] Found {} cached output devices", devices.len());
+                crate::always_print!(
+                    "✅ [DeviceCache] Found {} cached output devices",
+                    devices.len()
+                );
                 return Ok(devices.clone());
             }
         }
@@ -460,7 +466,10 @@ impl DeviceManager {
         crate::always_print!("📋 [DeviceCache] Returning cached input devices...");
         if let Some(cache) = CACHED_INPUT_DEVICES.get() {
             if let Ok(devices) = cache.lock() {
-                crate::always_print!("✅ [DeviceCache] Found {} cached input devices", devices.len());
+                crate::always_print!(
+                    "✅ [DeviceCache] Found {} cached input devices",
+                    devices.len()
+                );
                 return Ok(devices.clone());
             }
         }
@@ -532,7 +541,10 @@ mod tests {
             device_id_from_name("output", "Speakers (Realtek High Definition Audio)"),
             device_id_from_name("output", "Speakers (Realtek High Definition Audio)")
         );
-        assert_eq!(device_id_from_name("output", "Headphones"), "output_name:0b3a976597860826");
+        assert_eq!(
+            device_id_from_name("output", "Headphones"),
+            "output_name:0b3a976597860826"
+        );
     }
 
     #[test]
@@ -556,7 +568,10 @@ mod tests {
 
         // Name-based IDs and the system-default sentinel are not legacy, and
         // must not be rewritten by the migration.
-        assert!(!is_legacy_index_device_id(&device_id_from_name("output", "Headphones")));
+        assert!(!is_legacy_index_device_id(&device_id_from_name(
+            "output",
+            "Headphones"
+        )));
         assert!(!is_legacy_index_device_id("default"));
         assert!(!is_legacy_index_device_id("output_default"));
     }

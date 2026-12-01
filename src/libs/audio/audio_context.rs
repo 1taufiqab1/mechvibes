@@ -1,7 +1,7 @@
 use crate::state::config::AppConfig;
 use std::sync::Mutex;
 
-use super::engine::{ engine_handle, AudioCommand, AudioEngineHandle };
+use super::engine::{AudioCommand, AudioEngineHandle, engine_handle};
 
 static AUDIO_VOLUME: std::sync::OnceLock<Mutex<f32>> = std::sync::OnceLock::new();
 static MOUSE_AUDIO_VOLUME: std::sync::OnceLock<Mutex<f32>> = std::sync::OnceLock::new();
@@ -72,7 +72,9 @@ impl AudioContext {
         ENABLE_KEYBOARD_SOUND.get_or_init(|| Mutex::new(config.enable_keyboard_sound));
         ENABLE_MOUSE_SOUND.get_or_init(|| Mutex::new(config.enable_mouse_sound));
 
-        Self { handle: engine_handle() }
+        Self {
+            handle: engine_handle(),
+        }
     }
 
     pub(crate) fn send(&self, command: AudioCommand) {
@@ -94,7 +96,8 @@ impl AudioContext {
     }
 
     pub fn get_volume(&self) -> f32 {
-        AUDIO_VOLUME.get()
+        AUDIO_VOLUME
+            .get()
             .and_then(|v| v.lock().ok())
             .map(|v| *v)
             .unwrap_or(1.0)
@@ -111,7 +114,8 @@ impl AudioContext {
     }
 
     pub fn get_mouse_volume(&self) -> f32 {
-        MOUSE_AUDIO_VOLUME.get()
+        MOUSE_AUDIO_VOLUME
+            .get()
             .and_then(|v| v.lock().ok())
             .map(|v| *v)
             .unwrap_or(1.0)
@@ -119,21 +123,24 @@ impl AudioContext {
 
     // Cached config flag getters (no file I/O, safe to call in hot path)
     pub fn is_sound_enabled(&self) -> bool {
-        ENABLE_SOUND.get()
+        ENABLE_SOUND
+            .get()
             .and_then(|v| v.lock().ok())
             .map(|v| *v)
             .unwrap_or(true)
     }
 
     pub fn is_keyboard_sound_enabled(&self) -> bool {
-        ENABLE_KEYBOARD_SOUND.get()
+        ENABLE_KEYBOARD_SOUND
+            .get()
             .and_then(|v| v.lock().ok())
             .map(|v| *v)
             .unwrap_or(true)
     }
 
     pub fn is_mouse_sound_enabled(&self) -> bool {
-        ENABLE_MOUSE_SOUND.get()
+        ENABLE_MOUSE_SOUND
+            .get()
             .and_then(|v| v.lock().ok())
             .map(|v| *v)
             .unwrap_or(true)

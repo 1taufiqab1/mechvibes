@@ -20,7 +20,6 @@ impl Default for Theme {
     }
 }
 
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, EnumIter, Default)]
 pub enum BuiltInTheme {
     Light,

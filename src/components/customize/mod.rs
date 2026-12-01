@@ -13,6 +13,6 @@ pub mod themes_tab;
 pub use background_tab::BackgroundTab;
 pub use colors_tab::ColorsTab;
 pub use current_theme_row::CurrentThemeRow;
-pub use customize_tabs::{ CustomizeTab, CustomizeTabs, CURRENT_TAB };
+pub use customize_tabs::{CURRENT_TAB, CustomizeTab, CustomizeTabs};
 pub use logo_tab::LogoTab;
 pub use themes_tab::ThemesTab;

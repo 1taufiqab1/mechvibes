@@ -9,15 +9,13 @@
 use crate::state::paths;
 use crate::state::soundpack::SoundpackType;
 use crate::utils::soundpack_installer;
-use std::path::{ Path, PathBuf };
+use std::path::{Path, PathBuf};
 
 /// Where Mechvibes 2 kept the packs people added: `custom` inside Electron's
 /// user data folder, which is named after the app. That is `%APPDATA%` on
 /// Windows, `~/Library/Application Support` on macOS and `~/.config` on Linux.
 fn mechvibes2_custom_dir() -> Option<PathBuf> {
-    directories::BaseDirs
-        ::new()
-        .map(|dirs| dirs.config_dir().join("Mechvibes").join("custom"))
+    directories::BaseDirs::new().map(|dirs| dirs.config_dir().join("Mechvibes").join("custom"))
 }
 
 /// Where Mechvibes 2 kept them before December 2024: `mechvibes_custom` in the
@@ -37,22 +35,31 @@ fn mechvibes2_home_custom_dir() -> Option<PathBuf> {
 pub fn import_mechvibes2_packs() {
     let imported = import_each_once(
         &[
-            (mechvibes2_custom_dir(), paths::data::mechvibes2_import_marker()),
-            (mechvibes2_home_custom_dir(), paths::data::mechvibes2_home_import_marker()),
+            (
+                mechvibes2_custom_dir(),
+                paths::data::mechvibes2_import_marker(),
+            ),
+            (
+                mechvibes2_home_custom_dir(),
+                paths::data::mechvibes2_home_import_marker(),
+            ),
         ],
-        &paths::soundpacks::get_custom_soundpacks_dir()
+        &paths::soundpacks::get_custom_soundpacks_dir(),
     );
     if imported.is_empty() {
         return;
     }
-    crate::always_print!("📦 Brought over {} sound pack(s) from Mechvibes 2", imported.len());
+    crate::always_print!(
+        "📦 Brought over {} sound pack(s) from Mechvibes 2",
+        imported.len()
+    );
 
     // Stamped as added so they show up with the New badge.
     crate::state::config_writer::apply(|config| {
         for folder_path in &imported {
             crate::state::soundpack_library::mark_added(
                 &mut config.soundpack_added_at,
-                folder_path
+                folder_path,
             );
         }
     });
@@ -95,10 +102,7 @@ fn import_packs_from(legacy_dir: &Path, soundpacks_dir: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(legacy_dir) else {
         return Vec::new();
     };
-    let mut sources: Vec<PathBuf> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .collect();
+    let mut sources: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).collect();
     sources.sort();
 
     let mut imported = Vec::new();
@@ -110,13 +114,16 @@ fn import_packs_from(legacy_dir: &Path, soundpacks_dir: &Path) -> Vec<String> {
             soundpack_installer::install_folder_into(
                 &source,
                 Some(SoundpackType::Keyboard),
-                soundpacks_dir
+                soundpacks_dir,
             )
-        } else if source.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip")) {
+        } else if source
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+        {
             soundpack_installer::extract_and_install_into(
                 &source.to_string_lossy(),
                 Some(SoundpackType::Keyboard),
-                soundpacks_dir
+                soundpacks_dir,
             )
         } else {
             continue;
@@ -141,8 +148,8 @@ fn import_packs_from(legacy_dir: &Path, soundpacks_dir: &Path) -> Vec<String> {
 #[cfg(any(target_os = "macos", test))]
 fn runs_from_installed_app(exe: &Path) -> bool {
     exe.ancestors().any(|dir| {
-        dir.extension().is_some_and(|ext| ext == "app") &&
-            dir
+        dir.extension().is_some_and(|ext| ext == "app")
+            && dir
                 .parent()
                 .and_then(|parent| parent.file_name())
                 .is_some_and(|name| name == "Applications")
@@ -189,7 +196,10 @@ pub async fn offer_to_trash_mechvibesdx_app() {
 
     // Recorded before asking, so the question comes once whatever the answer.
     if let Err(e) = std::fs::write(&marker, "") {
-        crate::always_eprint!("⚠️  Could not record the MechvibesDX cleanup question: {}", e);
+        crate::always_eprint!(
+            "⚠️  Could not record the MechvibesDX cleanup question: {}",
+            e
+        );
     }
 
     let answer = rfd::AsyncMessageDialog
@@ -225,30 +235,27 @@ pub async fn offer_to_trash_mechvibesdx_app() {
 
 #[cfg(target_os = "macos")]
 mod macos {
-    use objc2::rc::Retained;
-    use objc2::runtime::{ AnyClass, AnyObject };
     use objc2::msg_send;
-    use objc2_foundation::{ NSError, NSString };
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyClass, AnyObject};
+    use objc2_foundation::{NSError, NSString};
     use std::path::Path;
 
     /// Move `path` to the user's Trash, where it can still be put back.
     pub fn move_to_trash(path: &Path) -> Result<(), String> {
         let url_class = AnyClass::get(c"NSURL").ok_or("NSURL is unavailable")?;
-        let manager_class = AnyClass::get(c"NSFileManager").ok_or(
-            "NSFileManager is unavailable"
-        )?;
+        let manager_class =
+            AnyClass::get(c"NSFileManager").ok_or("NSFileManager is unavailable")?;
         let path = NSString::from_str(&path.to_string_lossy());
 
         // SAFETY: `+fileURLWithPath:` takes an NSString and returns an NSURL.
-        let url: Option<Retained<AnyObject>> = unsafe {
-            msg_send![url_class, fileURLWithPath: &*path]
-        };
+        let url: Option<Retained<AnyObject>> =
+            unsafe { msg_send![url_class, fileURLWithPath: &*path] };
         let url = url.ok_or("Could not make a file URL")?;
 
         // SAFETY: `+defaultManager` takes no arguments and returns an object.
-        let manager: Option<Retained<AnyObject>> = unsafe {
-            msg_send![manager_class, defaultManager]
-        };
+        let manager: Option<Retained<AnyObject>> =
+            unsafe { msg_send![manager_class, defaultManager] };
         let manager = manager.ok_or("NSFileManager.defaultManager is unavailable")?;
 
         // SAFETY: `-trashItemAtURL:resultingItemURL:error:` returns BOOL and
@@ -274,9 +281,8 @@ mod tests {
 
     /// A unique scratch directory per test, so the real data dir is never read.
     fn scratch_dir() -> PathBuf {
-        let dir = std::env::temp_dir().join(
-            format!("mechvibes-legacy-test-{}", uuid::Uuid::new_v4())
-        );
+        let dir =
+            std::env::temp_dir().join(format!("mechvibes-legacy-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).expect("scratch dir");
         dir
     }
@@ -312,11 +318,15 @@ mod tests {
             std::fs::read(installed.join("sounds").join("press.ogg")).expect("sound copied"),
             b"press"
         );
-        let config: serde_json::Value = serde_json
-            ::from_str(&std::fs::read_to_string(installed.join("config.json")).expect("config"))
-            .expect("valid config");
+        let config: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(installed.join("config.json")).expect("config"),
+        )
+        .expect("valid config");
         assert_eq!(config["sound"], "sounds/press.ogg");
-        assert!(legacy.join("My Pack").join("config.json").is_file(), "the original stays");
+        assert!(
+            legacy.join("My Pack").join("config.json").is_file(),
+            "the original stays"
+        );
     }
 
     #[test]
@@ -324,15 +334,20 @@ mod tests {
         let legacy = scratch_dir();
         let base = scratch_dir();
         let mut writer = zip::ZipWriter::new(
-            std::fs::File::create(legacy.join("zipped.zip")).expect("zip file")
+            std::fs::File::create(legacy.join("zipped.zip")).expect("zip file"),
         );
         writer
             .start_file("config.json", zip::write::SimpleFileOptions::default())
             .expect("config entry");
-        writer.write_all(br#"{"id":"zipped","name":"Zipped","defines":{}}"#).expect("config");
+        writer
+            .write_all(br#"{"id":"zipped","name":"Zipped","defines":{}}"#)
+            .expect("config");
         writer.finish().expect("finish zip");
 
-        assert_eq!(import_packs_from(&legacy, &base), vec!["keyboard/zipped".to_string()]);
+        assert_eq!(
+            import_packs_from(&legacy, &base),
+            vec!["keyboard/zipped".to_string()]
+        );
     }
 
     #[test]
@@ -345,7 +360,10 @@ mod tests {
         std::fs::create_dir_all(&taken).expect("installed pack");
         std::fs::write(taken.join("mine.ogg"), b"mine").expect("installed file");
 
-        assert_eq!(import_packs_from(&legacy, &base), vec!["keyboard/free".to_string()]);
+        assert_eq!(
+            import_packs_from(&legacy, &base),
+            vec!["keyboard/free".to_string()]
+        );
         assert_eq!(
             std::fs::read(taken.join("mine.ogg")).expect("installed pack untouched"),
             b"mine"
@@ -370,9 +388,18 @@ mod tests {
             (Some(newer.clone()), newer_marker.clone()),
             (Some(older.clone()), older_marker.clone()),
         ];
-        assert_eq!(import_each_once(&sources, &base), vec!["keyboard/from-older".to_string()]);
-        assert!(older_marker.exists(), "the older folder is recorded as done");
-        assert!(import_each_once(&sources, &base).is_empty(), "and never imported twice");
+        assert_eq!(
+            import_each_once(&sources, &base),
+            vec!["keyboard/from-older".to_string()]
+        );
+        assert!(
+            older_marker.exists(),
+            "the older folder is recorded as done"
+        );
+        assert!(
+            import_each_once(&sources, &base).is_empty(),
+            "and never imported twice"
+        );
     }
 
     #[test]
@@ -385,7 +412,10 @@ mod tests {
             (Some(data.join("does-not-exist")), marker.clone()),
         ];
         assert!(import_each_once(&sources, &base).is_empty());
-        assert!(!marker.exists(), "a folder that appears later is still picked up");
+        assert!(
+            !marker.exists(),
+            "a folder that appears later is still picked up"
+        );
     }
 
     #[test]
@@ -401,20 +431,18 @@ mod tests {
 
     #[test]
     fn only_an_installed_app_counts_as_installed() {
-        assert!(
-            runs_from_installed_app(Path::new("/Applications/Mechvibes.app/Contents/MacOS/mechvibes"))
-        );
-        assert!(
-            runs_from_installed_app(
-                Path::new("/Users/me/Applications/Mechvibes.app/Contents/MacOS/mechvibes")
-            )
-        );
-        assert!(
-            !runs_from_installed_app(
-                Path::new("/Volumes/Mechvibes/Mechvibes.app/Contents/MacOS/mechvibes")
-            )
-        );
-        assert!(!runs_from_installed_app(Path::new("/Users/me/dev/target/release/mechvibes")));
+        assert!(runs_from_installed_app(Path::new(
+            "/Applications/Mechvibes.app/Contents/MacOS/mechvibes"
+        )));
+        assert!(runs_from_installed_app(Path::new(
+            "/Users/me/Applications/Mechvibes.app/Contents/MacOS/mechvibes"
+        )));
+        assert!(!runs_from_installed_app(Path::new(
+            "/Volumes/Mechvibes/Mechvibes.app/Contents/MacOS/mechvibes"
+        )));
+        assert!(!runs_from_installed_app(Path::new(
+            "/Users/me/dev/target/release/mechvibes"
+        )));
     }
 
     #[test]
@@ -427,7 +455,10 @@ mod tests {
         let candidates = || vec![old_app.clone(), missing.clone()];
 
         let installed = applications.join("Mechvibes.app/Contents/MacOS/mechvibes");
-        assert_eq!(mechvibesdx_apps_to_offer(&installed, candidates()), vec![old_app.clone()]);
+        assert_eq!(
+            mechvibesdx_apps_to_offer(&installed, candidates()),
+            vec![old_app.clone()]
+        );
 
         let from_dmg = root.join("Volumes/Mechvibes/Mechvibes.app/Contents/MacOS/mechvibes");
         assert!(mechvibesdx_apps_to_offer(&from_dmg, candidates()).is_empty());

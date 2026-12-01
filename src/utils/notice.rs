@@ -7,8 +7,8 @@
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::sync::atomic::{ AtomicBool, AtomicU64, Ordering };
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoticeKind {
@@ -68,7 +68,8 @@ pub fn take_new() -> Vec<Notice> {
     if !HAS_WAITING.swap(false, Ordering::Acquire) {
         return Vec::new();
     }
-    WAITING.lock()
+    WAITING
+        .lock()
         .unwrap_or_else(|e| e.into_inner())
         .drain(..)
         .collect()
@@ -82,8 +83,7 @@ mod tests {
     fn a_notice_from_another_thread_reaches_the_window() {
         let text = format!("Could not save your changes. {}", uuid::Uuid::new_v4());
         let sent = text.clone();
-        std::thread
-            ::spawn(move || report(NoticeKind::Error, sent, None))
+        std::thread::spawn(move || report(NoticeKind::Error, sent, None))
             .join()
             .unwrap();
 
@@ -93,6 +93,9 @@ mod tests {
             .find(|notice| notice.text == text)
             .expect("the notice reached the window");
         assert_eq!(notice.kind, NoticeKind::Error);
-        assert!(!take_new().iter().any(|notice| notice.text == text), "and is taken only once");
+        assert!(
+            !take_new().iter().any(|notice| notice.text == text),
+            "and is taken only once"
+        );
     }
 }

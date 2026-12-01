@@ -1,18 +1,13 @@
 use crate::{
-    components::ui::{ ImportStep, ProgressStep },
+    components::ui::{ImportStep, ProgressStep},
     state::app::use_state_trigger,
     utils::delay,
     utils::soundpack_installer::{
-        check_soundpack_conflict,
-        extract_and_install_soundpack_with_type,
-        get_soundpack_id_from_zip,
-        install_library_pack,
-        library_install_at,
-        zip_revision,
-        LibraryInstall,
-        SoundpackConflict,
+        LibraryInstall, SoundpackConflict, check_soundpack_conflict,
+        extract_and_install_soundpack_with_type, get_soundpack_id_from_zip, install_library_pack,
+        library_install_at, zip_revision,
     },
-    utils::soundpack_validator::{ validate_soundpack_structure, validate_zip_file },
+    utils::soundpack_validator::{validate_soundpack_structure, validate_zip_file},
 };
 use dioxus::prelude::*;
 use lucide_dioxus::FolderArchive;
@@ -23,7 +18,7 @@ pub fn SoundpackImportModal(
     modal_id: String,
     audio_ctx: Arc<crate::libs::audio::AudioContext>,
     target_soundpack_type: Option<crate::state::soundpack::SoundpackType>,
-    on_import_success: EventHandler<()>
+    on_import_success: EventHandler<()>,
 ) -> Element {
     // Loading
     let is_loading = use_signal(|| false);
@@ -111,11 +106,11 @@ pub fn SoundpackImportModal(
                 // Step 1: Open file dialog and select file
                 // ===========================================
                 // Open file dialog to select ZIP file
-                let file_dialog = rfd::AsyncFileDialog
-                    ::new()
+                let file_dialog = rfd::AsyncFileDialog::new()
                     .add_filter("ZIP Files", &["zip"])
                     .set_title("Select Sound Pack ZIP File")
-                    .pick_file().await;
+                    .pick_file()
+                    .await;
 
                 let file_handle = match file_dialog {
                     Some(handle) => handle,
@@ -182,22 +177,15 @@ pub fn SoundpackImportModal(
                 // this compared a raw ID against prefixed ones and never fired.
                 // A built-in pack is a conflict too, even though its folder is
                 // free: the built-in one would hide the imported pack.
-                let soundpacks_dir =
-                    crate::state::paths::soundpacks::get_custom_soundpacks_dir();
+                let soundpacks_dir = crate::state::paths::soundpacks::get_custom_soundpacks_dir();
                 // A library pack that is already installed is not a conflict
                 // when the zip holds a newer revision: importing it updates
                 // the installed copy, as the library's install link does.
                 let mut is_library_update = false;
-                match
-                    check_soundpack_conflict(
-                        &file_path,
-                        target_soundpack_type,
-                        &soundpacks_dir
-                    )
-                {
-                    Ok(Some(SoundpackConflict::AlreadyInstalled(install_dir))) if
-                        crate::utils::deep_link::is_library_id(&soundpack_id)
-                    => {
+                match check_soundpack_conflict(&file_path, target_soundpack_type, &soundpacks_dir) {
+                    Ok(Some(SoundpackConflict::AlreadyInstalled(install_dir)))
+                        if crate::utils::deep_link::is_library_id(&soundpack_id) =>
+                    {
                         let revision = zip_revision(&file_path).ok().flatten();
                         match revision.map(|revision| library_install_at(&install_dir, revision)) {
                             Some(LibraryInstall::Update { .. }) => {

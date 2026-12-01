@@ -1,6 +1,6 @@
-use crate::state::{ app::use_app_state };
+use crate::state::app::use_app_state;
 use dioxus::prelude::*;
-use lucide_dioxus::{ ExternalLink, FolderOpen, RefreshCcw };
+use lucide_dioxus::{ExternalLink, FolderOpen, RefreshCcw};
 use std::sync::Arc;
 
 #[component]

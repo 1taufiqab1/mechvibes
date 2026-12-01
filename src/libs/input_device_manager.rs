@@ -1,6 +1,6 @@
 use std::collections::HashMap;
-use std::ptr::null_mut;
 use std::ffi::OsString;
+use std::ptr::null_mut;
 
 #[cfg(windows)]
 use std::os::windows::ffi::OsStringExt;
@@ -65,12 +65,11 @@ impl InputDeviceManager {
             let mut num_devices = 0u32;
 
             // First call to get the number of devices
-            if
-                GetRawInputDeviceList(
-                    null_mut(),
-                    &mut num_devices,
-                    std::mem::size_of::<RAWINPUTDEVICELIST>() as u32
-                ) == u32::MAX
+            if GetRawInputDeviceList(
+                null_mut(),
+                &mut num_devices,
+                std::mem::size_of::<RAWINPUTDEVICELIST>() as u32,
+            ) == u32::MAX
             {
                 return Err("Failed to get raw input device count".to_string());
             }
@@ -80,19 +79,20 @@ impl InputDeviceManager {
             }
 
             // Allocate buffer for device list
-            let mut devices =
-                vec![RAWINPUTDEVICELIST {
-                hDevice: null_mut(),
-                dwType: 0,
-            }; num_devices as usize];
+            let mut devices = vec![
+                RAWINPUTDEVICELIST {
+                    hDevice: null_mut(),
+                    dwType: 0,
+                };
+                num_devices as usize
+            ];
 
             // Get the actual device list
-            if
-                GetRawInputDeviceList(
-                    devices.as_mut_ptr(),
-                    &mut num_devices,
-                    std::mem::size_of::<RAWINPUTDEVICELIST>() as u32
-                ) == u32::MAX
+            if GetRawInputDeviceList(
+                devices.as_mut_ptr(),
+                &mut num_devices,
+                std::mem::size_of::<RAWINPUTDEVICELIST>() as u32,
+            ) == u32::MAX
             {
                 return Err("Failed to get raw input device list".to_string());
             }
@@ -101,12 +101,10 @@ impl InputDeviceManager {
             for device in devices.iter().take(num_devices as usize) {
                 if let Ok(device_info) = self.get_device_info(device.hDevice) {
                     // Only add keyboards and mice
-                    if
-                        matches!(
-                            device_info.device_type,
-                            InputDeviceType::Keyboard | InputDeviceType::Mouse
-                        )
-                    {
+                    if matches!(
+                        device_info.device_type,
+                        InputDeviceType::Keyboard | InputDeviceType::Mouse
+                    ) {
                         self.devices.insert(device_info.id.clone(), device_info);
                     }
                 }
@@ -132,7 +130,12 @@ impl InputDeviceManager {
 
         // Get device name size
         unsafe {
-            GetRawInputDeviceInfoW(device_handle, RIDI_DEVICENAME as u32, null_mut(), &mut name_size);
+            GetRawInputDeviceInfoW(
+                device_handle,
+                RIDI_DEVICENAME as u32,
+                null_mut(),
+                &mut name_size,
+            );
         }
 
         if name_size == 0 {
@@ -146,7 +149,7 @@ impl InputDeviceManager {
                 device_handle,
                 RIDI_DEVICENAME as u32,
                 name_buffer.as_mut_ptr() as *mut _,
-                &mut name_size
+                &mut name_size,
             )
         } == u32::MAX
         {
@@ -169,7 +172,7 @@ impl InputDeviceManager {
                 device_handle,
                 RIDI_DEVICEINFO as u32,
                 &mut device_info as *mut _ as *mut _,
-                &mut info_size
+                &mut info_size,
             )
         } == u32::MAX
         {
@@ -204,28 +207,34 @@ impl InputDeviceManager {
     #[cfg(not(windows))]
     fn add_default_devices(&mut self) {
         // Add default keyboard and mouse for non-Windows platforms
-        self.devices.insert("default_keyboard".to_string(), InputDeviceInfo {
-            id: "default_keyboard".to_string(),
-            name: "Default Keyboard".to_string(),
-            device_type: InputDeviceType::Keyboard,
-            vendor_id: 0,
-            product_id: 0,
-            is_enabled: true,
-        });
+        self.devices.insert(
+            "default_keyboard".to_string(),
+            InputDeviceInfo {
+                id: "default_keyboard".to_string(),
+                name: "Default Keyboard".to_string(),
+                device_type: InputDeviceType::Keyboard,
+                vendor_id: 0,
+                product_id: 0,
+                is_enabled: true,
+            },
+        );
 
-        self.devices.insert("default_mouse".to_string(), InputDeviceInfo {
-            id: "default_mouse".to_string(),
-            name: "Default Mouse".to_string(),
-            device_type: InputDeviceType::Mouse,
-            vendor_id: 0,
-            product_id: 0,
-            is_enabled: true,
-        });
+        self.devices.insert(
+            "default_mouse".to_string(),
+            InputDeviceInfo {
+                id: "default_mouse".to_string(),
+                name: "Default Mouse".to_string(),
+                device_type: InputDeviceType::Mouse,
+                vendor_id: 0,
+                product_id: 0,
+                is_enabled: true,
+            },
+        );
     }
 
     fn hash_string(&self, s: &str) -> u64 {
         use std::collections::hash_map::DefaultHasher;
-        use std::hash::{ Hash, Hasher };
+        use std::hash::{Hash, Hasher};
 
         let mut hasher = DefaultHasher::new();
         s.hash(&mut hasher);
@@ -299,29 +308,27 @@ impl InputDeviceManager {
             let mut buffer_size = buffer.len() as u32;
 
             // Locate device node
-            if
-                CM_Locate_DevNodeW(
-                    &mut dev_node,
-                    wide_instance_id.as_mut_ptr(),
-                    CM_LOCATE_DEVNODE_NORMAL
-                ) == CR_SUCCESS
+            if CM_Locate_DevNodeW(
+                &mut dev_node,
+                wide_instance_id.as_mut_ptr(),
+                CM_LOCATE_DEVNODE_NORMAL,
+            ) == CR_SUCCESS
             {
                 // Try to get friendly name
-                if
-                    CM_Get_DevNode_Registry_PropertyW(
-                        dev_node,
-                        CM_DRP_FRIENDLYNAME,
-                        null_mut(),
-                        buffer.as_mut_ptr() as *mut _,
-                        &mut buffer_size,
-                        0
-                    ) == CR_SUCCESS
+                if CM_Get_DevNode_Registry_PropertyW(
+                    dev_node,
+                    CM_DRP_FRIENDLYNAME,
+                    null_mut(),
+                    buffer.as_mut_ptr() as *mut _,
+                    &mut buffer_size,
+                    0,
+                ) == CR_SUCCESS
                 {
                     let friendly_name = OsString::from_wide(
-                        &buffer[..((buffer_size as usize) / 2).saturating_sub(1)]
+                        &buffer[..((buffer_size as usize) / 2).saturating_sub(1)],
                     )
-                        .to_string_lossy()
-                        .to_string();
+                    .to_string_lossy()
+                    .to_string();
                     if !friendly_name.is_empty() {
                         return Ok(friendly_name);
                     }
@@ -329,21 +336,20 @@ impl InputDeviceManager {
 
                 // Fallback to device description
                 buffer_size = buffer.len() as u32;
-                if
-                    CM_Get_DevNode_Registry_PropertyW(
-                        dev_node,
-                        CM_DRP_DEVICEDESC,
-                        null_mut(),
-                        buffer.as_mut_ptr() as *mut _,
-                        &mut buffer_size,
-                        0
-                    ) == CR_SUCCESS
+                if CM_Get_DevNode_Registry_PropertyW(
+                    dev_node,
+                    CM_DRP_DEVICEDESC,
+                    null_mut(),
+                    buffer.as_mut_ptr() as *mut _,
+                    &mut buffer_size,
+                    0,
+                ) == CR_SUCCESS
                 {
                     let device_desc = OsString::from_wide(
-                        &buffer[..((buffer_size as usize) / 2).saturating_sub(1)]
+                        &buffer[..((buffer_size as usize) / 2).saturating_sub(1)],
                     )
-                        .to_string_lossy()
-                        .to_string();
+                    .to_string_lossy()
+                    .to_string();
                     if !device_desc.is_empty() {
                         return Ok(device_desc);
                     }
@@ -519,8 +525,8 @@ impl InputDeviceManager {
     pub fn should_process_device(&self, device_id: &str, device_type: InputDeviceType) -> bool {
         match device_type {
             InputDeviceType::Keyboard => {
-                self.enabled_keyboards.is_empty() ||
-                    self.enabled_keyboards.contains(&device_id.to_string())
+                self.enabled_keyboards.is_empty()
+                    || self.enabled_keyboards.contains(&device_id.to_string())
             }
             InputDeviceType::Mouse => {
                 self.enabled_mice.is_empty() || self.enabled_mice.contains(&device_id.to_string())

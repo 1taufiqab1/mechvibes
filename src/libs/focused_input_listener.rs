@@ -1,7 +1,7 @@
 use crossbeam_channel::Sender;
-use device_query::{ DeviceQuery, DeviceState, Keycode };
+use device_query::{DeviceQuery, DeviceState, Keycode};
 use std::collections::HashSet;
-use std::sync::{ Arc, Mutex };
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -23,8 +23,7 @@ fn macos_device_state_with_permission_checks(
 #[cfg(target_os = "macos")]
 fn macos_device_state() -> Option<DeviceState> {
     use macos_accessibility_client::accessibility::{
-        application_is_trusted,
-        application_is_trusted_with_prompt,
+        application_is_trusted, application_is_trusted_with_prompt,
     };
 
     macos_device_state_with_permission_checks(
@@ -152,13 +151,10 @@ fn map_device_query_keycode(key: Keycode) -> &'static str {
 
 /// Start the focused keyboard listener (uses device_query polling)
 /// This listener is ONLY active when the window is focused
-pub fn start_focused_keyboard_listener(
-    keyboard_tx: Sender<String>,
-    is_focused: Arc<Mutex<bool>>,
-) {
+pub fn start_focused_keyboard_listener(keyboard_tx: Sender<String>, is_focused: Arc<Mutex<bool>>) {
     thread::spawn(move || {
         crate::always_print!("🎮 Starting focused keyboard listener (device_query polling)...");
-        
+
         // Without Accessibility there is nothing to poll yet. Wait for it instead
         // of ending the thread, so granting it in System Settings starts the
         // listener without a restart.
@@ -188,9 +184,11 @@ pub fn start_focused_keyboard_listener(
 
             // Log focus state every 5 seconds for debugging
             if last_focus_log.elapsed().as_secs() >= 5 {
-                crate::always_print!("🔍 [device_query] Focus state: {}, polling active: {}",
+                crate::always_print!(
+                    "🔍 [device_query] Focus state: {}, polling active: {}",
                     if focused { "FOCUSED" } else { "UNFOCUSED" },
-                    focused);
+                    focused
+                );
                 last_focus_log = std::time::Instant::now();
             }
 

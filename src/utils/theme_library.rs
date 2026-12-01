@@ -15,18 +15,20 @@
 //! the same library theme again updates its card, and importing the same
 //! file again reuses its card (`add_installed`).
 
-use crate::libs::theme::{ BuiltInTheme, Theme };
+use crate::libs::theme::{BuiltInTheme, Theme};
 use crate::state::config::AppConfig;
 use crate::state::config_writer;
-use crate::state::saved_themes::{ self, checked_look, SavedTheme, SavedThemes, ThemeKind };
+use crate::state::saved_themes::{self, SavedTheme, SavedThemes, ThemeKind, checked_look};
 use crate::state::themes::ThemesConfig;
-use crate::utils::starter_themes::{ self, StarterTheme };
+use crate::utils::starter_themes::{self, StarterTheme};
 use crate::utils::theme;
-use crate::utils::theme_share::{ self, safe_theme_css, ImportParts, Look, LookColors, SharedColors, SharedTheme, MAX_NAME_CHARS };
-use chrono::{ DateTime, Utc };
+use crate::utils::theme_share::{
+    self, ImportParts, Look, LookColors, MAX_NAME_CHARS, SharedColors, SharedTheme, safe_theme_css,
+};
+use chrono::{DateTime, Utc};
 use serde_json::Map;
 use std::path::PathBuf;
-use std::time::{ Duration, Instant };
+use std::time::{Duration, Instant};
 
 /// How long after the last edit the look is saved, so typing a color or
 /// dragging a slider saves once, with the last value.
@@ -91,7 +93,11 @@ impl CardLook {
 /// Every card the look on screen can belong to: the saved themes, then the
 /// ones that come with the app.
 pub fn cards(store: &SavedThemes) -> Vec<CardLook> {
-    store.themes().map(CardLook::saved).chain(starter_themes::all().iter().map(CardLook::starter)).collect()
+    store
+        .themes()
+        .map(CardLook::saved)
+        .chain(starter_themes::all().iter().map(CardLook::starter))
+        .collect()
 }
 
 /// What a sync follows.
@@ -103,9 +109,7 @@ pub enum SyncCause<'a> {
     Check,
     /// A burst of edits ended. `name_hint` is `Some(DEFAULT_NAME)` when it
     /// started from the Default theme.
-    Edits {
-        name_hint: Option<&'a str>,
-    },
+    Edits { name_hint: Option<&'a str> },
 }
 
 /// What to do so that the look on screen is never lost.
@@ -141,7 +145,9 @@ impl SyncAction {
     /// cannot be written this session.
     pub fn unless_read_only(self, read_only: bool) -> Self {
         match self {
-            SyncAction::UpdateMine { .. } | SyncAction::CreateMine { .. } if read_only => SyncAction::Nothing,
+            SyncAction::UpdateMine { .. } | SyncAction::CreateMine { .. } if read_only => {
+                SyncAction::Nothing
+            }
             action => action,
         }
     }
@@ -161,18 +167,35 @@ impl SyncAction {
 /// Colors missing from the colors list are never saved: the active card's
 /// colors are put back instead. A look with a value a saved theme cannot
 /// hold stays only in the config, as it always has.
-pub fn sync_action(live: &Look, pointer: Option<&str>, cards: &[CardLook], cause: SyncCause) -> SyncAction {
+pub fn sync_action(
+    live: &Look,
+    pointer: Option<&str>,
+    cards: &[CardLook],
+    cause: SyncCause,
+) -> SyncAction {
     let active = pointer.and_then(|pointer| cards.iter().find(|card| card.pointer == pointer));
 
     if let LookColors::Missing(_) = live.colors {
         return match active {
-            Some(CardLook { name, look: Look { colors: LookColors::Known(colors), .. }, .. }) =>
-                SyncAction::HealColors { colors: colors.clone(), name: name.clone() },
+            Some(CardLook {
+                name,
+                look:
+                    Look {
+                        colors: LookColors::Known(colors),
+                        ..
+                    },
+                ..
+            }) => SyncAction::HealColors {
+                colors: colors.clone(),
+                name: name.clone(),
+            },
             _ => SyncAction::Nothing,
         };
     }
     let Some(live) = comparable(live) else {
-        crate::always_eprint!("⚠️  The look on screen has a value a saved theme cannot hold, so it is not saved as one");
+        crate::always_eprint!(
+            "⚠️  The look on screen has a value a saved theme cannot hold, so it is not saved as one"
+        );
         return SyncAction::Nothing;
     };
     let is_default = live == Look::default();
@@ -182,14 +205,21 @@ pub fn sync_action(live: &Look, pointer: Option<&str>, cards: &[CardLook], cause
             return SyncAction::Nothing;
         }
         Some(card) if card.kind == CardKind::Mine => {
-            return SyncAction::UpdateMine { id: card.pointer.clone(), look: live };
+            return SyncAction::UpdateMine {
+                id: card.pointer.clone(),
+                look: live,
+            };
         }
         Some(_) if is_default => {
             return SyncAction::ClearPointer;
         }
         // A pointer to a card that is gone is dropped.
         None if is_default => {
-            return if pointer.is_some() { SyncAction::ClearPointer } else { SyncAction::Nothing };
+            return if pointer.is_some() {
+                SyncAction::ClearPointer
+            } else {
+                SyncAction::Nothing
+            };
         }
         _ => {}
     }
@@ -203,12 +233,23 @@ pub fn sync_action(live: &Look, pointer: Option<&str>, cards: &[CardLook], cause
         .filter(|card| !(after_edits && card.kind == CardKind::Mine))
         .collect();
     if let Some(card) = identical_card(&live, &candidates) {
-        return SyncAction::Point { pointer: card.pointer.clone() };
+        return SyncAction::Point {
+            pointer: card.pointer.clone(),
+        };
     }
     let name = match active {
         Some(card) => copy_name(&card.name, cards),
         None if name_hint == Some(DEFAULT_NAME) => copy_name(DEFAULT_NAME, cards),
-        None => first_free_name(cards, |n| with_suffix(NEW_THEME_NAME, &if n == 1 { String::new() } else { format!(" {}", n) })),
+        None => first_free_name(cards, |n| {
+            with_suffix(
+                NEW_THEME_NAME,
+                &if n == 1 {
+                    String::new()
+                } else {
+                    format!(" {}", n)
+                },
+            )
+        }),
     };
     SyncAction::CreateMine { name, look: live }
 }
@@ -225,7 +266,11 @@ fn identical_card<'a>(live: &Look, cards: &[&'a CardLook]) -> Option<&'a CardLoo
         .iter()
         .copied()
         .filter(|card| same_look(live, &card.look))
-        .min_by(|a, b| rank(a.kind).cmp(&rank(b.kind)).then_with(|| b.updated_at.cmp(&a.updated_at)))
+        .min_by(|a, b| {
+            rank(a.kind)
+                .cmp(&rank(b.kind))
+                .then_with(|| b.updated_at.cmp(&a.updated_at))
+        })
 }
 
 /// `look` in the form a saved theme holds it, so two looks compare by what
@@ -257,14 +302,25 @@ pub fn duplicate_name(name: &str, cards: &[CardLook]) -> String {
 /// "<name> (<label>)", or "(<label> 2)" and on when a card has that name.
 fn numbered(name: &str, label: &str, cards: &[CardLook]) -> String {
     first_free_name(cards, |n| {
-        with_suffix(name, &if n == 1 { format!(" ({})", label) } else { format!(" ({} {})", label, n) })
+        with_suffix(
+            name,
+            &if n == 1 {
+                format!(" ({})", label)
+            } else {
+                format!(" ({} {})", label, n)
+            },
+        )
     })
 }
 
 /// The first name `candidate(1)`, `candidate(2)`, ... that no card has,
 /// ignoring case.
 fn first_free_name(cards: &[CardLook], candidate: impl Fn(u32) -> String) -> String {
-    let taken = |name: &str| cards.iter().any(|card| card.name.to_lowercase() == name.to_lowercase());
+    let taken = |name: &str| {
+        cards
+            .iter()
+            .any(|card| card.name.to_lowercase() == name.to_lowercase())
+    };
     (1..)
         .map(candidate)
         .find(|name| !taken(name))
@@ -282,8 +338,11 @@ fn with_suffix(name: &str, suffix: &str) -> String {
 /// Whether the colors with this id are the ones the theme in use shows, so
 /// deleting them would take them from under it.
 pub fn palette_in_use(palette_id: &str, config: &AppConfig, cards: &[CardLook]) -> bool {
-    config.theme == Theme::Custom(palette_id.to_string()) &&
-        config.active_theme_id.as_deref().is_some_and(|pointer| cards.iter().any(|card| card.pointer == pointer))
+    config.theme == Theme::Custom(palette_id.to_string())
+        && config
+            .active_theme_id
+            .as_deref()
+            .is_some_and(|pointer| cards.iter().any(|card| card.pointer == pointer))
 }
 
 /// Whether the config shows the Default theme: no saved theme, the colors
@@ -293,9 +352,9 @@ pub fn shows_default(config: &AppConfig) -> bool {
 }
 
 fn has_default_look(config: &AppConfig) -> bool {
-    config.theme == Theme::BuiltIn(BuiltInTheme::System) &&
-        !config.enable_logo_customization &&
-        !config.enable_background_customization
+    config.theme == Theme::BuiltIn(BuiltInTheme::System)
+        && !config.enable_logo_customization
+        && !config.enable_background_customization
 }
 
 /// The name of the theme on screen: the card the config points at, or
@@ -331,7 +390,11 @@ pub fn after_deleting_theme(config: &mut AppConfig, id: &str) {
 /// The theme `config.theme` takes to show `colors`. Custom colors reuse a
 /// colors list entry whose CSS is exactly the cleaned CSS, or are added to
 /// the list under `name`. The caller saves the list.
-pub fn colors_choice(colors: &SharedColors, name: &str, themes: &mut ThemesConfig) -> Result<Theme, String> {
+pub fn colors_choice(
+    colors: &SharedColors,
+    name: &str,
+    themes: &mut ThemesConfig,
+) -> Result<Theme, String> {
     match colors {
         SharedColors::BuiltIn(built_in) => Ok(Theme::BuiltIn(built_in.clone())),
         SharedColors::Custom { css } => {
@@ -389,7 +452,10 @@ impl SyncDebounce {
                 burst.last_edit = now;
             }
             None => {
-                self.burst = Some(Burst { name_hint, last_edit: now });
+                self.burst = Some(Burst {
+                    name_hint,
+                    last_edit: now,
+                });
             }
         }
     }
@@ -397,7 +463,8 @@ impl SyncDebounce {
     /// The burst's name hint once `SYNC_DELAY` has passed since its last
     /// edit. The burst is then over.
     pub fn take_due(&mut self, now: Instant) -> Option<Option<String>> {
-        let due = self.burst
+        let due = self
+            .burst
             .as_ref()
             .is_some_and(|burst| now.saturating_duration_since(burst.last_edit) >= SYNC_DELAY);
         if due { self.take_now() } else { None }
@@ -416,15 +483,10 @@ impl SyncDebounce {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ThemeSource {
     /// A `.mvtheme` file, told apart from others by `SharedTheme::fingerprint`.
-    File {
-        fingerprint: String,
-    },
+    File { fingerprint: String },
     /// The theme library: the id from the link, already checked, and the
     /// checksum the library gave for the file.
-    Library {
-        id: String,
-        checksum: String,
-    },
+    Library { id: String, checksum: String },
 }
 
 /// What putting an installed theme on writes to the config.
@@ -455,7 +517,7 @@ pub fn add_installed(
     parts: ImportParts,
     source: &ThemeSource,
     choose_colors: impl FnOnce(&SharedColors, &str) -> Result<Theme, String>,
-    save_list: impl FnOnce(&mut dyn FnMut(&mut SavedThemes)) -> Result<(), String>
+    save_list: impl FnOnce(&mut dyn FnMut(&mut SavedThemes)) -> Result<(), String>,
 ) -> Result<Installed, String> {
     let colors = if parts.colors {
         match choose_colors(&full.colors, &full.name) {
@@ -477,7 +539,11 @@ pub fn add_installed(
 
     let mut shown = full;
     shown.keep_parts(parts);
-    Ok(Installed { shown, colors, card })
+    Ok(Installed {
+        shown,
+        colors,
+        card,
+    })
 }
 
 /// Put an installed theme's card on the list and give its id. A library
@@ -485,14 +551,22 @@ pub fn add_installed(
 /// the content, name and checksum of this install. A file imported before
 /// keeps its card as it is. A copy the user made of either is never touched,
 /// since it is a theme of their own with no library id or fingerprint.
-pub fn upsert_installed(store: &mut SavedThemes, theme: &SharedTheme, source: &ThemeSource, now: DateTime<Utc>) -> String {
+pub fn upsert_installed(
+    store: &mut SavedThemes,
+    theme: &SharedTheme,
+    source: &ThemeSource,
+    now: DateTime<Utc>,
+) -> String {
     let existing = store
         .themes()
         .find(|saved| match source {
-            ThemeSource::Library { id, .. } =>
-                saved.kind == ThemeKind::Library && saved.library_id.as_deref() == Some(id.as_str()),
-            ThemeSource::File { fingerprint } =>
-                saved.kind == ThemeKind::Imported && saved.fingerprint.as_deref() == Some(fingerprint.as_str()),
+            ThemeSource::Library { id, .. } => {
+                saved.kind == ThemeKind::Library && saved.library_id.as_deref() == Some(id.as_str())
+            }
+            ThemeSource::File { fingerprint } => {
+                saved.kind == ThemeKind::Imported
+                    && saved.fingerprint.as_deref() == Some(fingerprint.as_str())
+            }
         })
         .map(|saved| saved.id.clone());
 
@@ -511,9 +585,15 @@ pub fn upsert_installed(store: &mut SavedThemes, theme: &SharedTheme, source: &T
         (Some(card), ThemeSource::File { .. }) => card,
         (None, source) => {
             let (kind, library_id, library_checksum, fingerprint) = match source {
-                ThemeSource::Library { id, checksum } =>
-                    (ThemeKind::Library, Some(id.clone()), Some(checksum.clone()), None),
-                ThemeSource::File { fingerprint } => (ThemeKind::Imported, None, None, Some(fingerprint.clone())),
+                ThemeSource::Library { id, checksum } => (
+                    ThemeKind::Library,
+                    Some(id.clone()),
+                    Some(checksum.clone()),
+                    None,
+                ),
+                ThemeSource::File { fingerprint } => {
+                    (ThemeKind::Imported, None, None, Some(fingerprint.clone()))
+                }
             };
             let card = SavedTheme {
                 id: uuid::Uuid::new_v4().to_string(),
@@ -583,7 +663,8 @@ impl SyncPlace for AppPlace {
 
     fn choose_colors(&mut self, colors: &SharedColors, name: &str) -> Result<Theme, String> {
         let before = theme::get_themes_config();
-        let chosen = theme::change_themes_config(|themes| colors_choice(colors, name, themes)).and_then(|r| r);
+        let chosen = theme::change_themes_config(|themes| colors_choice(colors, name, themes))
+            .and_then(|r| r);
         if self.refresh_window && theme::get_themes_config() != before {
             theme::refresh_themes();
         }
@@ -593,7 +674,12 @@ impl SyncPlace for AppPlace {
 
 /// `run_sync_in` the app's own place, before the window is up.
 pub fn run_sync(cause: SyncCause) -> Result<(), String> {
-    run_sync_in(&mut AppPlace { refresh_window: false }, cause)
+    run_sync_in(
+        &mut AppPlace {
+            refresh_window: false,
+        },
+        cause,
+    )
 }
 
 /// Make sure the look on screen is saved as a theme, as `sync_action` says.
@@ -609,45 +695,55 @@ pub fn run_sync_in(place: &mut impl SyncPlace, cause: SyncCause) -> Result<(), S
         let store = place.store();
         let config = place.config();
         let live = Look::from_config(&config, &place.themes());
-        let action = sync_action(&live, config.active_theme_id.as_deref(), &cards(&store), cause).unless_read_only(
-            store.read_only.is_some()
-        );
+        let action = sync_action(
+            &live,
+            config.active_theme_id.as_deref(),
+            &cards(&store),
+            cause,
+        )
+        .unless_read_only(store.read_only.is_some());
 
         match action {
             SyncAction::Nothing => {}
             SyncAction::HealColors { colors, name } => {
                 if !first_pass {
-                    crate::always_eprint!("⚠️  The colors of '{}' are still missing after putting them back", name);
+                    crate::always_eprint!(
+                        "⚠️  The colors of '{}' are still missing after putting them back",
+                        name
+                    );
                     return Ok(());
                 }
                 match place.choose_colors(&colors, &name) {
                     Ok(choice) => {
-                        crate::always_print!("🎨 Put the colors of '{}' back in the colors list", name);
-                        place.change_config(
-                            Box::new(move |cfg| {
-                                cfg.theme = choice;
-                            })
+                        crate::always_print!(
+                            "🎨 Put the colors of '{}' back in the colors list",
+                            name
                         );
+                        place.change_config(Box::new(move |cfg| {
+                            cfg.theme = choice;
+                        }));
                         continue;
                     }
                     // Lost colors are never saved, so going on loses nothing.
-                    Err(e) => crate::always_eprint!("❌ Could not put the colors of '{}' back: {}", name, e),
+                    Err(e) => crate::always_eprint!(
+                        "❌ Could not put the colors of '{}' back: {}",
+                        name,
+                        e
+                    ),
                 }
             }
             SyncAction::UpdateMine { id, look } => {
                 let LookColors::Known(colors) = look.colors else {
                     return Ok(());
                 };
-                place.change_store(
-                    Box::new(move |store| {
-                        store.update(&id, |theme| {
-                            theme.colors = colors;
-                            theme.logo = look.logo;
-                            theme.background = look.background;
-                            theme.updated_at = Utc::now();
-                        });
-                    })
-                )?;
+                place.change_store(Box::new(move |store| {
+                    store.update(&id, |theme| {
+                        theme.colors = colors;
+                        theme.logo = look.logo;
+                        theme.background = look.background;
+                        theme.updated_at = Utc::now();
+                    });
+                }))?;
             }
             SyncAction::CreateMine { name, look } => {
                 let Some(theme) = new_mine(name, look, Utc::now()) else {
@@ -656,25 +752,19 @@ pub fn run_sync_in(place: &mut impl SyncPlace, cause: SyncCause) -> Result<(), S
                 let id = theme.id.clone();
                 crate::always_print!("💾 Saving the look on screen as '{}'", theme.name);
                 place.change_store(Box::new(move |store| store.insert(theme)))?;
-                place.change_config(
-                    Box::new(move |cfg| {
-                        cfg.active_theme_id = Some(id);
-                    })
-                );
+                place.change_config(Box::new(move |cfg| {
+                    cfg.active_theme_id = Some(id);
+                }));
             }
             SyncAction::Point { pointer } => {
-                place.change_config(
-                    Box::new(move |cfg| {
-                        cfg.active_theme_id = Some(pointer);
-                    })
-                );
+                place.change_config(Box::new(move |cfg| {
+                    cfg.active_theme_id = Some(pointer);
+                }));
             }
             SyncAction::ClearPointer => {
-                place.change_config(
-                    Box::new(|cfg| {
-                        cfg.active_theme_id = None;
-                    })
-                );
+                place.change_config(Box::new(|cfg| {
+                    cfg.active_theme_id = None;
+                }));
             }
         }
         return Ok(());
@@ -728,30 +818,51 @@ impl SyncPlace for MemoryPlace {
 mod tests {
     use super::*;
     use crate::libs::theme::BuiltInTheme;
-    use crate::state::config::{ BackgroundCustomization, LogoCustomization };
+    use crate::state::config::{BackgroundCustomization, LogoCustomization};
 
     const CHECK: SyncCause<'static> = SyncCause::Check;
     const EDITS: SyncCause<'static> = SyncCause::Edits { name_hint: None };
-    const FROM_DEFAULT: SyncCause<'static> = SyncCause::Edits { name_hint: Some(DEFAULT_NAME) };
+    const FROM_DEFAULT: SyncCause<'static> = SyncCause::Edits {
+        name_hint: Some(DEFAULT_NAME),
+    };
 
     fn look_with_logo(border: &str) -> Look {
         Look {
             colors: LookColors::Known(SharedColors::BuiltIn(BuiltInTheme::Dark)),
-            logo: Some(LogoCustomization { border_color: border.to_string(), ..LogoCustomization::default() }),
+            logo: Some(LogoCustomization {
+                border_color: border.to_string(),
+                ..LogoCustomization::default()
+            }),
             background: None,
         }
     }
 
     fn custom(css: &str) -> Look {
-        Look { colors: LookColors::Known(SharedColors::Custom { css: css.to_string() }), ..Look::default() }
+        Look {
+            colors: LookColors::Known(SharedColors::Custom {
+                css: css.to_string(),
+            }),
+            ..Look::default()
+        }
     }
 
     fn card(pointer: &str, name: &str, kind: CardKind, look: Look) -> CardLook {
-        CardLook { pointer: pointer.to_string(), name: name.to_string(), kind, look, updated_at: DateTime::default() }
+        CardLook {
+            pointer: pointer.to_string(),
+            name: name.to_string(),
+            kind,
+            look,
+            updated_at: DateTime::default(),
+        }
     }
 
     fn starter(look: Look) -> CardLook {
-        card("starter:retro-beige", "Retro Beige", CardKind::Starter, look)
+        card(
+            "starter:retro-beige",
+            "Retro Beige",
+            CardKind::Starter,
+            look,
+        )
     }
 
     /// Does to `cards` and `pointer` what `run_sync` does to the store and
@@ -760,7 +871,11 @@ mod tests {
         match action {
             SyncAction::Nothing | SyncAction::HealColors { .. } => {}
             SyncAction::UpdateMine { id, look } => {
-                cards.iter_mut().find(|card| card.pointer == id).unwrap().look = look;
+                cards
+                    .iter_mut()
+                    .find(|card| card.pointer == id)
+                    .unwrap()
+                    .look = look;
             }
             SyncAction::CreateMine { name, look } => {
                 let theme = new_mine(name, look, Utc::now()).unwrap();
@@ -785,22 +900,33 @@ mod tests {
 
     #[test]
     fn editing_my_theme_saves_it_in_place() {
-        let cards = [card("a", "Night drive", CardKind::Mine, look_with_logo("red"))];
+        let cards = [card(
+            "a",
+            "Night drive",
+            CardKind::Mine,
+            look_with_logo("red"),
+        )];
         let live = look_with_logo("blue");
-        assert_eq!(sync_action(&live, Some("a"), &cards, EDITS), SyncAction::UpdateMine {
-            id: "a".to_string(),
-            look: live.clone(),
-        });
+        assert_eq!(
+            sync_action(&live, Some("a"), &cards, EDITS),
+            SyncAction::UpdateMine {
+                id: "a".to_string(),
+                look: live.clone(),
+            }
+        );
     }
 
     #[test]
     fn editing_a_starter_makes_one_copy() {
         let cards = [starter(look_with_logo("red"))];
         let live = look_with_logo("blue");
-        assert_eq!(sync_action(&live, Some("starter:retro-beige"), &cards, EDITS), SyncAction::CreateMine {
-            name: "Retro Beige (my copy)".to_string(),
-            look: live,
-        });
+        assert_eq!(
+            sync_action(&live, Some("starter:retro-beige"), &cards, EDITS),
+            SyncAction::CreateMine {
+                name: "Retro Beige (my copy)".to_string(),
+                look: live,
+            }
+        );
     }
 
     #[test]
@@ -811,13 +937,26 @@ mod tests {
         carry_out(first, &mut cards, &mut pointer);
         let copy = pointer.clone().unwrap();
         assert_eq!(cards.len(), 2);
-        assert_eq!(sync_action(&look_with_logo("blue"), pointer.as_deref(), &cards, CHECK), SyncAction::Nothing);
+        assert_eq!(
+            sync_action(&look_with_logo("blue"), pointer.as_deref(), &cards, CHECK),
+            SyncAction::Nothing
+        );
 
         let second = sync_action(&look_with_logo("green"), pointer.as_deref(), &cards, EDITS);
-        assert_eq!(second, SyncAction::UpdateMine { id: copy, look: look_with_logo("green") });
+        assert_eq!(
+            second,
+            SyncAction::UpdateMine {
+                id: copy,
+                look: look_with_logo("green")
+            }
+        );
         carry_out(second, &mut cards, &mut pointer);
         assert_eq!(cards.len(), 2, "no second copy");
-        assert_eq!(cards[0].look, look_with_logo("red"), "the starter is untouched");
+        assert_eq!(
+            cards[0].look,
+            look_with_logo("red"),
+            "the starter is untouched"
+        );
     }
 
     #[test]
@@ -846,7 +985,13 @@ mod tests {
         let live = Look::from_config(&config, &ThemesConfig::default());
 
         let action = sync_action(&live, config.active_theme_id.as_deref(), &[], CHECK);
-        assert_eq!(action, SyncAction::CreateMine { name: "My theme".to_string(), look: live });
+        assert_eq!(
+            action,
+            SyncAction::CreateMine {
+                name: "My theme".to_string(),
+                look: live
+            }
+        );
     }
 
     #[test]
@@ -871,7 +1016,9 @@ mod tests {
         ];
         assert_eq!(
             sync_action(&look_with_logo("red"), None, &cards, CHECK),
-            SyncAction::Point { pointer: "new".to_string() },
+            SyncAction::Point {
+                pointer: "new".to_string()
+            },
             "the user's own newest theme comes first"
         );
     }
@@ -880,7 +1027,10 @@ mod tests {
     fn going_back_to_the_default_look_clears_the_pointer() {
         for kind in [CardKind::Starter, CardKind::Imported, CardKind::Library] {
             let cards = [card("c", "Card", kind, look_with_logo("red"))];
-            assert_eq!(sync_action(&Look::default(), Some("c"), &cards, EDITS), SyncAction::ClearPointer);
+            assert_eq!(
+                sync_action(&Look::default(), Some("c"), &cards, EDITS),
+                SyncAction::ClearPointer
+            );
         }
     }
 
@@ -888,10 +1038,20 @@ mod tests {
     fn copy_names_never_repeat() {
         let mut cards = vec![
             card("n", "Night", CardKind::Starter, look_with_logo("red")),
-            card("c1", "night (my copy)", CardKind::Mine, look_with_logo("green"))
+            card(
+                "c1",
+                "night (my copy)",
+                CardKind::Mine,
+                look_with_logo("green"),
+            ),
         ];
         assert_eq!(copy_name("Night", &cards), "Night (my copy 2)");
-        cards.push(card("c2", "Night (my copy 2)", CardKind::Mine, look_with_logo("green")));
+        cards.push(card(
+            "c2",
+            "Night (my copy 2)",
+            CardKind::Mine,
+            look_with_logo("green"),
+        ));
         assert_eq!(copy_name("Night", &cards), "Night (my copy 3)");
 
         let long = "A".repeat(MAX_NAME_CHARS);
@@ -899,7 +1059,12 @@ mod tests {
         assert!(name.ends_with(" (my copy)"), "{}", name);
         assert_eq!(name.chars().count(), MAX_NAME_CHARS);
 
-        cards.push(card("m", "My theme", CardKind::Mine, look_with_logo("green")));
+        cards.push(card(
+            "m",
+            "My theme",
+            CardKind::Mine,
+            look_with_logo("green"),
+        ));
         let action = sync_action(&look_with_logo("blue"), None, &cards, CHECK);
         assert_eq!(creates(&action), Some("My theme 2"));
     }
@@ -908,20 +1073,40 @@ mod tests {
     fn duplicates_are_named_apart() {
         let mut cards = vec![card("n", "Night", CardKind::Mine, look_with_logo("red"))];
         assert_eq!(duplicate_name("Night", &cards), "Night (copy)");
-        cards.push(card("c1", "Night (copy)", CardKind::Mine, look_with_logo("red")));
+        cards.push(card(
+            "c1",
+            "Night (copy)",
+            CardKind::Mine,
+            look_with_logo("red"),
+        ));
         assert_eq!(duplicate_name("Night", &cards), "Night (copy 2)");
-        assert_eq!(copy_name("Night", &cards), "Night (my copy)", "a copy made by an edit is named its own way");
+        assert_eq!(
+            copy_name("Night", &cards),
+            "Night (my copy)",
+            "a copy made by an edit is named its own way"
+        );
     }
 
     #[test]
     fn a_missing_active_theme_counts_as_none() {
-        let cards = [card("a", "Night drive", CardKind::Mine, look_with_logo("red"))];
+        let cards = [card(
+            "a",
+            "Night drive",
+            CardKind::Mine,
+            look_with_logo("red"),
+        )];
         let action = sync_action(&look_with_logo("blue"), Some("gone"), &cards, CHECK);
         assert_eq!(creates(&action), Some("My theme"));
-        assert_eq!(sync_action(&look_with_logo("red"), Some("gone"), &cards, CHECK), SyncAction::Point {
-            pointer: "a".to_string(),
-        });
-        assert_eq!(sync_action(&Look::default(), Some("gone"), &cards, CHECK), SyncAction::ClearPointer);
+        assert_eq!(
+            sync_action(&look_with_logo("red"), Some("gone"), &cards, CHECK),
+            SyncAction::Point {
+                pointer: "a".to_string(),
+            }
+        );
+        assert_eq!(
+            sync_action(&Look::default(), Some("gone"), &cards, CHECK),
+            SyncAction::ClearPointer
+        );
     }
 
     #[test]
@@ -931,21 +1116,32 @@ mod tests {
         assert!(same_look(&raw, &clean));
         assert!(!same_look(&raw, &custom("--color-primary: blue;")));
         let cards = [card("a", "Red", CardKind::Mine, clean)];
-        assert_eq!(sync_action(&raw, Some("a"), &cards, CHECK), SyncAction::Nothing);
+        assert_eq!(
+            sync_action(&raw, Some("a"), &cards, CHECK),
+            SyncAction::Nothing
+        );
     }
 
     fn lost_colors() -> Look {
-        Look { colors: LookColors::Missing("gone".to_string()), ..look_with_logo("blue") }
+        Look {
+            colors: LookColors::Missing("gone".to_string()),
+            ..look_with_logo("blue")
+        }
     }
 
     #[test]
     fn a_lost_colors_list_never_overwrites_my_theme() {
         let css = "--color-primary: red;";
         let cards = [card("a", "Night drive", CardKind::Mine, custom(css))];
-        assert_eq!(sync_action(&lost_colors(), Some("a"), &cards, CHECK), SyncAction::HealColors {
-            colors: SharedColors::Custom { css: css.to_string() },
-            name: "Night drive".to_string(),
-        });
+        assert_eq!(
+            sync_action(&lost_colors(), Some("a"), &cards, CHECK),
+            SyncAction::HealColors {
+                colors: SharedColors::Custom {
+                    css: css.to_string()
+                },
+                name: "Night drive".to_string(),
+            }
+        );
     }
 
     #[test]
@@ -953,24 +1149,46 @@ mod tests {
         for kind in [CardKind::Starter, CardKind::Imported, CardKind::Library] {
             let cards = [card("c", "Card", kind, custom("--color-primary: red;"))];
             let action = sync_action(&lost_colors(), Some("c"), &cards, FROM_DEFAULT);
-            assert!(matches!(action, SyncAction::HealColors { .. }), "{:?}: {:?}", kind, action);
+            assert!(
+                matches!(action, SyncAction::HealColors { .. }),
+                "{:?}: {:?}",
+                kind,
+                action
+            );
         }
     }
 
     #[test]
     fn lost_colors_with_no_theme_change_nothing() {
-        let cards = [card("a", "Night drive", CardKind::Mine, custom("--color-primary: red;"))];
-        assert_eq!(sync_action(&lost_colors(), None, &cards, CHECK), SyncAction::Nothing);
-        assert_eq!(sync_action(&lost_colors(), Some("gone"), &cards, CHECK), SyncAction::Nothing);
-        assert_eq!(sync_action(&lost_colors(), None, &[], FROM_DEFAULT), SyncAction::Nothing);
+        let cards = [card(
+            "a",
+            "Night drive",
+            CardKind::Mine,
+            custom("--color-primary: red;"),
+        )];
+        assert_eq!(
+            sync_action(&lost_colors(), None, &cards, CHECK),
+            SyncAction::Nothing
+        );
+        assert_eq!(
+            sync_action(&lost_colors(), Some("gone"), &cards, CHECK),
+            SyncAction::Nothing
+        );
+        assert_eq!(
+            sync_action(&lost_colors(), None, &[], FROM_DEFAULT),
+            SyncAction::Nothing
+        );
     }
 
     #[test]
     fn a_dropped_pointer_finds_the_starter_on_screen() {
         let cards = [starter(look_with_logo("red"))];
-        assert_eq!(sync_action(&look_with_logo("red"), None, &cards, CHECK), SyncAction::Point {
-            pointer: "starter:retro-beige".to_string(),
-        });
+        assert_eq!(
+            sync_action(&look_with_logo("red"), None, &cards, CHECK),
+            SyncAction::Point {
+                pointer: "starter:retro-beige".to_string(),
+            }
+        );
     }
 
     #[test]
@@ -981,7 +1199,15 @@ mod tests {
             .filter(|card| card.kind == CardKind::Starter)
             .map(|card| card.pointer.as_str())
             .collect();
-        assert_eq!(starters, ["starter:retro-beige", "starter:midnight-blue", "starter:rgb-night", "starter:rainy-cafe"]);
+        assert_eq!(
+            starters,
+            [
+                "starter:retro-beige",
+                "starter:midnight-blue",
+                "starter:rgb-night",
+                "starter:rainy-cafe"
+            ]
+        );
 
         // A starter put on, its colors added to the colors list, is that starter.
         let starter = &starter_themes::all()[0];
@@ -989,53 +1215,103 @@ mod tests {
         let colors = colors_choice(&starter.theme.colors, starter.name(), &mut themes).unwrap();
         starter.look().write_to(colors, &mut config);
         let live = Look::from_config(&config, &themes);
-        assert_eq!(sync_action(&live, Some(&starter.pointer()), &cards, CHECK), SyncAction::Nothing);
-        assert_eq!(sync_action(&live, None, &cards, CHECK), SyncAction::Point { pointer: starter.pointer() });
+        assert_eq!(
+            sync_action(&live, Some(&starter.pointer()), &cards, CHECK),
+            SyncAction::Nothing
+        );
+        assert_eq!(
+            sync_action(&live, None, &cards, CHECK),
+            SyncAction::Point {
+                pointer: starter.pointer()
+            }
+        );
     }
 
     #[test]
     fn a_lost_pointer_on_an_installed_theme_points_back_at_it() {
-        let cards = [card("lib", "From the library", CardKind::Library, look_with_logo("red"))];
-        assert_eq!(sync_action(&look_with_logo("red"), None, &cards, CHECK), SyncAction::Point {
-            pointer: "lib".to_string(),
-        });
+        let cards = [card(
+            "lib",
+            "From the library",
+            CardKind::Library,
+            look_with_logo("red"),
+        )];
+        assert_eq!(
+            sync_action(&look_with_logo("red"), None, &cards, CHECK),
+            SyncAction::Point {
+                pointer: "lib".to_string(),
+            }
+        );
     }
 
     #[test]
     fn a_crash_between_the_copy_and_the_pointer_makes_no_second_copy() {
         let cards = [
             starter(look_with_logo("red")),
-            card("copy", "Retro Beige (my copy)", CardKind::Mine, look_with_logo("blue")),
+            card(
+                "copy",
+                "Retro Beige (my copy)",
+                CardKind::Mine,
+                look_with_logo("blue"),
+            ),
         ];
-        assert_eq!(sync_action(&look_with_logo("blue"), Some("starter:retro-beige"), &cards, CHECK), SyncAction::Point {
-            pointer: "copy".to_string(),
-        });
+        assert_eq!(
+            sync_action(
+                &look_with_logo("blue"),
+                Some("starter:retro-beige"),
+                &cards,
+                CHECK
+            ),
+            SyncAction::Point {
+                pointer: "copy".to_string(),
+            }
+        );
     }
 
     #[test]
     fn a_look_that_could_not_be_saved_says_so_and_keeps_its_pointer() {
         // The user's own theme, edited.
         let theme = new_mine("Night drive".to_string(), look_with_logo("red"), Utc::now()).unwrap();
-        let mut place = MemoryPlace { store_fails: true, ..MemoryPlace::default() };
+        let mut place = MemoryPlace {
+            store_fails: true,
+            ..MemoryPlace::default()
+        };
         place.store.insert(theme.clone());
         look_with_logo("blue").write_to(Theme::BuiltIn(BuiltInTheme::Dark), &mut place.config);
         place.config.active_theme_id = Some(theme.id.clone());
         let before = place.clone();
         assert!(run_sync_in(&mut place, EDITS).is_err());
-        assert_eq!((&place.store, &place.config), (&before.store, &before.config));
+        assert_eq!(
+            (&place.store, &place.config),
+            (&before.store, &before.config)
+        );
 
         // A look of no theme yet.
         place.config.active_theme_id = None;
         let before = place.clone();
         assert!(run_sync_in(&mut place, EDITS).is_err());
-        assert_eq!(place.config.active_theme_id, None, "no pointer to a theme that was never saved");
+        assert_eq!(
+            place.config.active_theme_id, None,
+            "no pointer to a theme that was never saved"
+        );
         assert_eq!(place.store, before.store);
 
         // Once saving works again, the look is saved.
         place.store_fails = false;
         assert_eq!(run_sync_in(&mut place, EDITS), Ok(()));
-        let copy = place.config.active_theme_id.clone().expect("pointed at the new theme");
-        assert_eq!(place.store.themes().find(|saved| saved.id == copy).unwrap().look(), look_with_logo("blue"));
+        let copy = place
+            .config
+            .active_theme_id
+            .clone()
+            .expect("pointed at the new theme");
+        assert_eq!(
+            place
+                .store
+                .themes()
+                .find(|saved| saved.id == copy)
+                .unwrap()
+                .look(),
+            look_with_logo("blue")
+        );
     }
 
     #[test]
@@ -1043,7 +1319,11 @@ mod tests {
         let mut place = MemoryPlace::default();
         place.store.read_only = Some(saved_themes::ReadOnly::MadeByNewerApp);
         look_with_logo("blue").write_to(Theme::BuiltIn(BuiltInTheme::Dark), &mut place.config);
-        assert_eq!(run_sync_in(&mut place, EDITS), Ok(()), "the user heard why at startup");
+        assert_eq!(
+            run_sync_in(&mut place, EDITS),
+            Ok(()),
+            "the user heard why at startup"
+        );
         assert_eq!(place.store.themes().count(), 0);
     }
 
@@ -1051,29 +1331,59 @@ mod tests {
     fn edits_never_take_over_another_theme_of_my_own() {
         // The user saved this look once before, then put the starter back on
         // and edited it into the same look again.
-        let saved_before = card("before", "Retro Beige (my copy)", CardKind::Mine, look_with_logo("blue"));
+        let saved_before = card(
+            "before",
+            "Retro Beige (my copy)",
+            CardKind::Mine,
+            look_with_logo("blue"),
+        );
         let mut cards = vec![starter(look_with_logo("red")), saved_before.clone()];
         let mut pointer = Some("starter:retro-beige".to_string());
 
         let action = sync_action(&look_with_logo("blue"), pointer.as_deref(), &cards, EDITS);
-        assert_eq!(creates(&action), Some("Retro Beige (my copy 2)"), "{:?}", action);
+        assert_eq!(
+            creates(&action),
+            Some("Retro Beige (my copy 2)"),
+            "{:?}",
+            action
+        );
         carry_out(action, &mut cards, &mut pointer);
         let next = sync_action(&look_with_logo("green"), pointer.as_deref(), &cards, EDITS);
-        assert!(matches!(&next, SyncAction::UpdateMine { id, .. } if Some(id) == pointer.as_ref()), "{:?}", next);
+        assert!(
+            matches!(&next, SyncAction::UpdateMine { id, .. } if Some(id) == pointer.as_ref()),
+            "{:?}",
+            next
+        );
         carry_out(next, &mut cards, &mut pointer);
-        assert_eq!(cards[1], saved_before, "the theme saved before keeps its look");
+        assert_eq!(
+            cards[1], saved_before,
+            "the theme saved before keeps its look"
+        );
 
         // The same from the Default theme.
-        let cards = [card("mine", "Default (my copy)", CardKind::Mine, look_with_logo("blue"))];
+        let cards = [card(
+            "mine",
+            "Default (my copy)",
+            CardKind::Mine,
+            look_with_logo("blue"),
+        )];
         let action = sync_action(&look_with_logo("blue"), None, &cards, FROM_DEFAULT);
-        assert_eq!(creates(&action), Some("Default (my copy 2)"), "{:?}", action);
+        assert_eq!(
+            creates(&action),
+            Some("Default (my copy 2)"),
+            "{:?}",
+            action
+        );
 
         // A card edits never change can still be pointed at.
         for kind in [CardKind::Starter, CardKind::Imported, CardKind::Library] {
             let cards = [card("c", "Card", kind, look_with_logo("blue"))];
-            assert_eq!(sync_action(&look_with_logo("blue"), None, &cards, FROM_DEFAULT), SyncAction::Point {
-                pointer: "c".to_string(),
-            });
+            assert_eq!(
+                sync_action(&look_with_logo("blue"), None, &cards, FROM_DEFAULT),
+                SyncAction::Point {
+                    pointer: "c".to_string(),
+                }
+            );
         }
     }
 
@@ -1086,17 +1396,47 @@ mod tests {
         // "#" and "#f" are never valid, so the color box commits only the last.
         for (at, _typed) in [(0, "#"), (100, "#f"), (200, "#ff0000")] {
             debounce.note_edit(start + Duration::from_millis(at), None);
-            assert_eq!(debounce.take_due(start + Duration::from_millis(at + 50)), None, "still typing");
+            assert_eq!(
+                debounce.take_due(start + Duration::from_millis(at + 50)),
+                None,
+                "still typing"
+            );
         }
         let live = look_with_logo("#ff0000");
-        assert_eq!(debounce.take_due(start + Duration::from_millis(450)), None, "300 ms from the last edit");
-        let hint = debounce.take_due(start + Duration::from_millis(500)).expect("due");
-        assert_eq!(debounce.take_due(start + Duration::from_millis(900)), None, "one sync per burst");
+        assert_eq!(
+            debounce.take_due(start + Duration::from_millis(450)),
+            None,
+            "300 ms from the last edit"
+        );
+        let hint = debounce
+            .take_due(start + Duration::from_millis(500))
+            .expect("due");
+        assert_eq!(
+            debounce.take_due(start + Duration::from_millis(900)),
+            None,
+            "one sync per burst"
+        );
 
-        let action = sync_action(&live, pointer.as_deref(), &cards, SyncCause::Edits { name_hint: hint.as_deref() });
-        assert_eq!(action, SyncAction::CreateMine { name: "Retro Beige (my copy)".to_string(), look: live.clone() });
+        let action = sync_action(
+            &live,
+            pointer.as_deref(),
+            &cards,
+            SyncCause::Edits {
+                name_hint: hint.as_deref(),
+            },
+        );
+        assert_eq!(
+            action,
+            SyncAction::CreateMine {
+                name: "Retro Beige (my copy)".to_string(),
+                look: live.clone()
+            }
+        );
         carry_out(action, &mut cards, &mut pointer);
-        assert_eq!(sync_action(&live, pointer.as_deref(), &cards, CHECK), SyncAction::Nothing);
+        assert_eq!(
+            sync_action(&live, pointer.as_deref(), &cards, CHECK),
+            SyncAction::Nothing
+        );
         assert_eq!(cards.len(), 2);
     }
 
@@ -1106,7 +1446,11 @@ mod tests {
         let start = Instant::now();
         debounce.note_edit(start, Some(DEFAULT_NAME.to_string()));
         debounce.note_edit(start + Duration::from_millis(50), None);
-        assert_eq!(debounce.take_now(), Some(Some(DEFAULT_NAME.to_string())), "the first edit's hint, not yet due");
+        assert_eq!(
+            debounce.take_now(),
+            Some(Some(DEFAULT_NAME.to_string())),
+            "the first edit's hint, not yet due"
+        );
         assert_eq!(debounce.take_due(start + Duration::from_secs(5)), None);
         assert_eq!(debounce.take_now(), None);
     }
@@ -1114,10 +1458,24 @@ mod tests {
     #[test]
     fn colors_that_clean_to_nothing_are_never_saved() {
         let nothing = custom("} body { display: none; }");
-        let cards = [card("a", "Night drive", CardKind::Mine, look_with_logo("red"))];
-        assert_eq!(sync_action(&nothing, None, &cards, CHECK), SyncAction::Nothing);
-        assert_eq!(sync_action(&nothing, Some("a"), &cards, CHECK), SyncAction::Nothing);
-        assert_eq!(sync_action(&nothing, None, &[], FROM_DEFAULT), SyncAction::Nothing);
+        let cards = [card(
+            "a",
+            "Night drive",
+            CardKind::Mine,
+            look_with_logo("red"),
+        )];
+        assert_eq!(
+            sync_action(&nothing, None, &cards, CHECK),
+            SyncAction::Nothing
+        );
+        assert_eq!(
+            sync_action(&nothing, Some("a"), &cards, CHECK),
+            SyncAction::Nothing
+        );
+        assert_eq!(
+            sync_action(&nothing, None, &[], FROM_DEFAULT),
+            SyncAction::Nothing
+        );
     }
 
     #[test]
@@ -1138,27 +1496,45 @@ mod tests {
         assert_eq!(created.clone().unless_read_only(true), SyncAction::Nothing);
         assert_eq!(created.clone().unless_read_only(false), created);
 
-        let cards = [card("a", "Night drive", CardKind::Mine, look_with_logo("red"))];
+        let cards = [card(
+            "a",
+            "Night drive",
+            CardKind::Mine,
+            look_with_logo("red"),
+        )];
         let updated = sync_action(&look_with_logo("blue"), Some("a"), &cards, EDITS);
         assert!(matches!(updated, SyncAction::UpdateMine { .. }));
         assert_eq!(updated.unless_read_only(true), SyncAction::Nothing);
 
         // Pointing and putting colors back write no theme, so they still happen.
-        let point = SyncAction::Point { pointer: "a".to_string() };
+        let point = SyncAction::Point {
+            pointer: "a".to_string(),
+        };
         assert_eq!(point.clone().unless_read_only(true), point);
         let heal = sync_action(&lost_colors(), Some("a"), &cards, CHECK);
         assert_eq!(heal.clone().unless_read_only(true), heal);
-        assert_eq!(SyncAction::ClearPointer.unless_read_only(true), SyncAction::ClearPointer);
+        assert_eq!(
+            SyncAction::ClearPointer.unless_read_only(true),
+            SyncAction::ClearPointer
+        );
     }
 
     #[test]
     fn the_colors_of_the_theme_in_use_cannot_be_deleted() {
-        let cards = [card("a", "Night drive", CardKind::Mine, custom("--color-primary: red;"))];
+        let cards = [card(
+            "a",
+            "Night drive",
+            CardKind::Mine,
+            custom("--color-primary: red;"),
+        )];
         let mut config = AppConfig::default();
         config.theme = Theme::Custom("p1".to_string());
         config.active_theme_id = Some("a".to_string());
         assert!(palette_in_use("p1", &config, &cards));
-        assert!(!palette_in_use("p2", &config, &cards), "other colors can go");
+        assert!(
+            !palette_in_use("p2", &config, &cards),
+            "other colors can go"
+        );
 
         config.active_theme_id = None;
         assert!(!palette_in_use("p1", &config, &cards), "no theme in use");
@@ -1168,20 +1544,38 @@ mod tests {
 
     #[test]
     fn the_current_theme_is_named_after_its_card() {
-        let cards = [card("a", "Night drive", CardKind::Mine, look_with_logo("red"))];
+        let cards = [card(
+            "a",
+            "Night drive",
+            CardKind::Mine,
+            look_with_logo("red"),
+        )];
         let mut config = AppConfig::default();
         assert!(shows_default(&config));
-        assert_eq!(active_card_name(&config, &cards).as_deref(), Some("Default"));
+        assert_eq!(
+            active_card_name(&config, &cards).as_deref(),
+            Some("Default")
+        );
 
         config.active_theme_id = Some("a".to_string());
         config.enable_logo_customization = true;
         assert!(!shows_default(&config));
-        assert_eq!(active_card_name(&config, &cards).as_deref(), Some("Night drive"));
+        assert_eq!(
+            active_card_name(&config, &cards).as_deref(),
+            Some("Night drive")
+        );
 
         config.active_theme_id = Some("gone".to_string());
-        assert_eq!(active_card_name(&config, &cards), None, "a look that belongs to no card");
+        assert_eq!(
+            active_card_name(&config, &cards),
+            None,
+            "a look that belongs to no card"
+        );
         config.enable_logo_customization = false;
-        assert_eq!(active_card_name(&config, &cards).as_deref(), Some("Default"));
+        assert_eq!(
+            active_card_name(&config, &cards).as_deref(),
+            Some("Default")
+        );
         assert!(!shows_default(&config), "until the pointer is cleared");
     }
 
@@ -1192,7 +1586,10 @@ mod tests {
         assert_eq!(theme.kind, ThemeKind::Mine);
         assert_eq!(theme.look(), look_with_logo("red"));
         assert_eq!((theme.created_at, theme.updated_at), (now, now));
-        assert!(saved_themes::checked(theme).is_some(), "it passes the saved list's checks");
+        assert!(
+            saved_themes::checked(theme).is_some(),
+            "it passes the saved list's checks"
+        );
         assert_eq!(new_mine("Lost".to_string(), lost_colors(), now), None);
     }
 
@@ -1209,7 +1606,11 @@ mod tests {
 
     /// An empty folder of its own under the system temp folder.
     fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("mechvibes-theme-library-{}-{}", name, uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!(
+            "mechvibes-theme-library-{}-{}",
+            name,
+            uuid::Uuid::new_v4()
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -1222,8 +1623,7 @@ mod tests {
 
     /// The images in `dir`.
     fn files_in(dir: &std::path::Path) -> Vec<String> {
-        let mut names: Vec<String> = std::fs
-            ::read_dir(dir)
+        let mut names: Vec<String> = std::fs::read_dir(dir)
             .unwrap()
             .map(|entry| entry.unwrap().file_name().to_string_lossy().to_string())
             .filter(|name| name != "owned-images.json")
@@ -1233,11 +1633,16 @@ mod tests {
     }
 
     fn library(checksum: &str) -> ThemeSource {
-        ThemeSource::Library { id: LIBRARY_ID.to_string(), checksum: checksum.to_string() }
+        ThemeSource::Library {
+            id: LIBRARY_ID.to_string(),
+            checksum: checksum.to_string(),
+        }
     }
 
     fn file(bytes: &[u8]) -> ThemeSource {
-        ThemeSource::File { fingerprint: theme_share::from_bytes(bytes).unwrap().fingerprint() }
+        ThemeSource::File {
+            fingerprint: theme_share::from_bytes(bytes).unwrap().fingerprint(),
+        }
     }
 
     /// Install `bytes` the way `put_on` does: every image into `dir`, the
@@ -1248,7 +1653,7 @@ mod tests {
         source: &ThemeSource,
         dir: &std::path::Path,
         store: &mut SavedThemes,
-        themes: &mut ThemesConfig
+        themes: &mut ThemesConfig,
     ) -> (Installed, Vec<PathBuf>) {
         let mut theme = theme_share::from_bytes(bytes).unwrap();
         let written = theme_share::install_images_in(&mut theme, dir, &owned_list(dir)).unwrap();
@@ -1261,8 +1666,9 @@ mod tests {
             |upsert| {
                 upsert(store);
                 Ok(())
-            }
-        ).unwrap();
+            },
+        )
+        .unwrap();
         (installed, written)
     }
 
@@ -1280,13 +1686,30 @@ mod tests {
     fn reinstalling_a_library_theme_updates_it_in_place() {
         let dir = temp_dir("reinstall");
         let (mut store, mut themes) = (SavedThemes::default(), ThemesConfig::default());
-        let (first, _) = install(NIGHT, ImportParts::ALL, &library("aaa"), &dir, &mut store, &mut themes);
+        let (first, _) = install(
+            NIGHT,
+            ImportParts::ALL,
+            &library("aaa"),
+            &dir,
+            &mut store,
+            &mut themes,
+        );
         let before = card_of(&store, &first.card).clone();
         assert_eq!(before.kind, ThemeKind::Library);
         assert_eq!(before.library_id.as_deref(), Some(LIBRARY_ID));
-        assert!(saved_themes::checked(before.clone()).is_some(), "it passes the saved list's checks");
+        assert!(
+            saved_themes::checked(before.clone()).is_some(),
+            "it passes the saved list's checks"
+        );
 
-        let (second, _) = install(SUNSET, ImportParts::ALL, &library("bbb"), &dir, &mut store, &mut themes);
+        let (second, _) = install(
+            SUNSET,
+            ImportParts::ALL,
+            &library("bbb"),
+            &dir,
+            &mut store,
+            &mut themes,
+        );
         assert_eq!(second.card, first.card);
         assert_eq!(store.themes().count(), 1, "one card for each library theme");
         let card = card_of(&store, &second.card);
@@ -1303,20 +1726,46 @@ mod tests {
     fn reinstalling_leaves_my_copy_alone() {
         let dir = temp_dir("copy");
         let (mut store, mut themes) = (SavedThemes::default(), ThemesConfig::default());
-        let (installed, _) = install(NIGHT, ImportParts::ALL, &library("aaa"), &dir, &mut store, &mut themes);
+        let (installed, _) = install(
+            NIGHT,
+            ImportParts::ALL,
+            &library("aaa"),
+            &dir,
+            &mut store,
+            &mut themes,
+        );
 
         // An edit to the installed theme saves a copy.
         let mut live = card_of(&store, &installed.card).look();
         live.background = None;
-        let SyncAction::CreateMine { name, look } = sync_action(&live, Some(&installed.card), &cards(&store), EDITS) else {
+        let SyncAction::CreateMine { name, look } =
+            sync_action(&live, Some(&installed.card), &cards(&store), EDITS)
+        else {
             panic!("an edit to an installed theme makes a copy");
         };
         let copy = new_mine(name, look, Utc::now()).unwrap();
         store.insert(copy.clone());
 
-        install(SUNSET, ImportParts::ALL, &library("bbb"), &dir, &mut store, &mut themes);
-        assert_eq!(card_of(&store, &copy.id), &copy, "the copy is the user's own");
-        assert_eq!(store.themes().filter(|theme| theme.kind == ThemeKind::Library).count(), 1);
+        install(
+            SUNSET,
+            ImportParts::ALL,
+            &library("bbb"),
+            &dir,
+            &mut store,
+            &mut themes,
+        );
+        assert_eq!(
+            card_of(&store, &copy.id),
+            &copy,
+            "the copy is the user's own"
+        );
+        assert_eq!(
+            store
+                .themes()
+                .filter(|theme| theme.kind == ThemeKind::Library)
+                .count(),
+            1
+        );
         assert_eq!(card_of(&store, &installed.card).name, "Library sunset");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1325,21 +1774,52 @@ mod tests {
     fn importing_the_same_file_twice_reuses_its_card() {
         let dir = temp_dir("twice");
         let (mut store, mut themes) = (SavedThemes::default(), ThemesConfig::default());
-        let (first, _) = install(NIGHT, ImportParts::ALL, &file(NIGHT), &dir, &mut store, &mut themes);
+        let (first, _) = install(
+            NIGHT,
+            ImportParts::ALL,
+            &file(NIGHT),
+            &dir,
+            &mut store,
+            &mut themes,
+        );
         let card = card_of(&store, &first.card).clone();
         assert_eq!(card.kind, ThemeKind::Imported);
         assert_eq!(card.library_id, None);
-        assert!(saved_themes::checked(card.clone()).is_some(), "it passes the saved list's checks");
+        assert!(
+            saved_themes::checked(card.clone()).is_some(),
+            "it passes the saved list's checks"
+        );
 
-        let (again, written) = install(NIGHT, ImportParts::ALL, &file(NIGHT), &dir, &mut store, &mut themes);
+        let (again, written) = install(
+            NIGHT,
+            ImportParts::ALL,
+            &file(NIGHT),
+            &dir,
+            &mut store,
+            &mut themes,
+        );
         assert_eq!(again.card, first.card);
         assert_eq!(store.themes().count(), 1);
-        assert_eq!(card_of(&store, &again.card), &card, "the card is reused as it is");
+        assert_eq!(
+            card_of(&store, &again.card),
+            &card,
+            "the card is reused as it is"
+        );
         assert!(written.is_empty(), "its images are there already");
         assert_eq!(themes.custom_themes.len(), 1, "and so are its colors");
 
-        let (other, _) = install(SUNSET, ImportParts::ALL, &file(SUNSET), &dir, &mut store, &mut themes);
-        assert_ne!(other.card, first.card, "another file gets a card of its own");
+        let (other, _) = install(
+            SUNSET,
+            ImportParts::ALL,
+            &file(SUNSET),
+            &dir,
+            &mut store,
+            &mut themes,
+        );
+        assert_ne!(
+            other.card, first.card,
+            "another file gets a card of its own"
+        );
         assert_eq!(store.themes().count(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1353,33 +1833,72 @@ mod tests {
         config.logo_customization.text_color = "#00ff00".to_string();
 
         // The user keeps their own logo.
-        let parts = ImportParts { logo: false, ..ImportParts::ALL };
+        let parts = ImportParts {
+            logo: false,
+            ..ImportParts::ALL
+        };
         let (installed, _) = install(NIGHT, parts, &file(NIGHT), &dir, &mut store, &mut themes);
         wear(&installed, parts, &mut config);
         let live = Look::from_config(&config, &themes);
-        let action = sync_action(&live, config.active_theme_id.as_deref(), &cards(&store), CHECK);
+        let action = sync_action(
+            &live,
+            config.active_theme_id.as_deref(),
+            &cards(&store),
+            CHECK,
+        );
         let SyncAction::CreateMine { name, look } = action else {
             panic!("a mixed look is saved as a copy, not {:?}", action);
         };
         assert_eq!(name, "Night drive (my copy)");
-        assert_eq!(look.logo.as_ref().unwrap().text_color, "#00ff00", "the copy has the user's logo");
+        assert_eq!(
+            look.logo.as_ref().unwrap().text_color,
+            "#00ff00",
+            "the copy has the user's logo"
+        );
         assert!(look.background.is_some(), "and the theme's background");
         let original = card_of(&store, &installed.card);
-        assert_eq!(original.logo.as_ref().unwrap().border_color, "#ff4fa3", "the installed theme keeps its own");
+        assert_eq!(
+            original.logo.as_ref().unwrap().border_color,
+            "#ff4fa3",
+            "the installed theme keeps its own"
+        );
 
         // A theme without a logo leaves the user's on, which mixes the look too.
         let plain = theme_share::from_bytes(PLAIN).unwrap();
-        let (installed, _) = install(PLAIN, ImportParts::ALL, &file(PLAIN), &dir, &mut store, &mut themes);
+        let (installed, _) = install(
+            PLAIN,
+            ImportParts::ALL,
+            &file(PLAIN),
+            &dir,
+            &mut store,
+            &mut themes,
+        );
         wear(&installed, ImportParts::ALL, &mut config);
         let live = Look::from_config(&config, &themes);
-        let action = sync_action(&live, config.active_theme_id.as_deref(), &cards(&store), CHECK);
-        assert_eq!(creates(&action), Some(format!("{} (my copy)", plain.name).as_str()));
+        let action = sync_action(
+            &live,
+            config.active_theme_id.as_deref(),
+            &cards(&store),
+            CHECK,
+        );
+        assert_eq!(
+            creates(&action),
+            Some(format!("{} (my copy)", plain.name).as_str())
+        );
 
         // With the user's own logo off, the look is the theme itself.
         config.enable_logo_customization = false;
         config.enable_background_customization = false;
         let live = Look::from_config(&config, &themes);
-        assert_eq!(sync_action(&live, config.active_theme_id.as_deref(), &cards(&store), CHECK), SyncAction::Nothing);
+        assert_eq!(
+            sync_action(
+                &live,
+                config.active_theme_id.as_deref(),
+                &cards(&store),
+                CHECK
+            ),
+            SyncAction::Nothing
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1387,13 +1906,26 @@ mod tests {
     fn an_installed_card_keeps_unticked_part_images() {
         let dir = temp_dir("unticked");
         let (mut store, mut themes) = (SavedThemes::default(), ThemesConfig::default());
-        let parts = ImportParts { background: false, ..ImportParts::ALL };
+        let parts = ImportParts {
+            background: false,
+            ..ImportParts::ALL
+        };
         let (installed, _) = install(NIGHT, parts, &file(NIGHT), &dir, &mut store, &mut themes);
 
         let card = card_of(&store, &installed.card);
-        let image = card.background.as_ref().unwrap().background_image.clone().unwrap();
+        let image = card
+            .background
+            .as_ref()
+            .unwrap()
+            .background_image
+            .clone()
+            .unwrap();
         assert!(image.starts_with("/custom-images/img-"), "{}", image);
-        assert!(dir.join(image.trim_start_matches("/custom-images/")).is_file(), "the background image is installed");
+        assert!(
+            dir.join(image.trim_start_matches("/custom-images/"))
+                .is_file(),
+            "the background image is installed"
+        );
         assert_eq!(installed.shown.background, None, "but not put on");
 
         let mut config = AppConfig::default();
@@ -1401,8 +1933,14 @@ mod tests {
         config.background_customization.background_color = "#202020".to_string();
         let before = config.clone();
         wear(&installed, parts, &mut config);
-        assert_eq!(config.enable_background_customization, before.enable_background_customization);
-        assert_eq!(config.background_customization, before.background_customization);
+        assert_eq!(
+            config.enable_background_customization,
+            before.enable_background_customization
+        );
+        assert_eq!(
+            config.background_customization,
+            before.background_customization
+        );
         assert!(config.enable_logo_customization, "the ticked logo is on");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1411,7 +1949,14 @@ mod tests {
     fn a_failed_reinstall_keeps_the_installed_version() {
         let dir = temp_dir("failed");
         let (mut store, mut themes) = (SavedThemes::default(), ThemesConfig::default());
-        install(NIGHT, ImportParts::ALL, &library("aaa"), &dir, &mut store, &mut themes);
+        install(
+            NIGHT,
+            ImportParts::ALL,
+            &library("aaa"),
+            &dir,
+            &mut store,
+            &mut themes,
+        );
         let installed_version = store.clone();
         let images_before = files_in(&dir);
 
@@ -1428,11 +1973,15 @@ mod tests {
             |upsert| {
                 upsert(&mut store);
                 Ok(())
-            }
+            },
         );
         assert_eq!(failed.unwrap_err(), "The disk is full.");
         assert_eq!(store, installed_version);
-        assert_eq!(files_in(&dir), images_before, "the old images stay, the new ones are gone");
+        assert_eq!(
+            files_in(&dir),
+            images_before,
+            "the old images stay, the new ones are gone"
+        );
 
         // The card cannot be saved: the list stays as it was, and the images
         // stay for the clean-up of unused images.
@@ -1448,12 +1997,15 @@ mod tests {
                 let mut attempt = store.clone();
                 upsert(&mut attempt);
                 Err("Could not save your theme.".to_string())
-            }
+            },
         );
         assert_eq!(failed.unwrap_err(), "Could not save your theme.");
         assert_eq!(store, installed_version);
         assert!(written.iter().all(|image| image.is_file()));
-        assert_eq!(card_of(&store, &store.themes().next().unwrap().id).name, "Night drive");
+        assert_eq!(
+            card_of(&store, &store.themes().next().unwrap().id).name,
+            "Night drive"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1469,27 +2021,50 @@ mod tests {
         let before = config.clone();
 
         after_deleting_theme(&mut config, "another-theme");
-        assert_eq!(config, before, "deleting another theme leaves the look alone");
+        assert_eq!(
+            config, before,
+            "deleting another theme leaves the look alone"
+        );
 
         after_deleting_theme(&mut config, "night-drive");
         assert!(shows_default(&config), "the Default theme is on");
-        assert_eq!(config.logo_customization, before.logo_customization, "the logo settings are kept");
-        assert_eq!(config.background_customization, before.background_customization, "and the background ones");
+        assert_eq!(
+            config.logo_customization, before.logo_customization,
+            "the logo settings are kept"
+        );
+        assert_eq!(
+            config.background_customization, before.background_customization,
+            "and the background ones"
+        );
     }
 
     #[test]
     fn deleting_a_theme_never_deletes_images() {
         let dir = temp_dir("delete");
         let (mut store, mut themes) = (SavedThemes::default(), ThemesConfig::default());
-        let (installed, written) = install(NIGHT, ImportParts::ALL, &file(NIGHT), &dir, &mut store, &mut themes);
+        let (installed, written) = install(
+            NIGHT,
+            ImportParts::ALL,
+            &file(NIGHT),
+            &dir,
+            &mut store,
+            &mut themes,
+        );
         assert!(!written.is_empty());
         let (images, colors) = (files_in(&dir), themes.clone());
 
         assert!(delete_theme(&mut store, &installed.card));
         assert_eq!(store.themes().count(), 0);
-        assert_eq!(files_in(&dir), images, "the images wait for the clean-up of unused images");
+        assert_eq!(
+            files_in(&dir),
+            images,
+            "the images wait for the clean-up of unused images"
+        );
         assert_eq!(themes, colors, "and the colors stay in the colors list");
-        assert!(!delete_theme(&mut store, &installed.card), "nothing is left to delete");
+        assert!(
+            !delete_theme(&mut store, &installed.card),
+            "nothing is left to delete"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

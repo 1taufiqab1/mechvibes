@@ -1,4 +1,5 @@
 pub mod auto_startup;
+pub mod checksum;
 pub mod config;
 pub mod config_converter;
 pub mod constants;

@@ -36,8 +36,8 @@
 //! user-driven, not per-keystroke.
 
 use crate::state::config::AppConfig;
-use std::sync::atomic::{ AtomicU64, Ordering };
-use std::sync::{ Mutex, OnceLock };
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 /// The authoritative config. Loaded from disk once, on first use, and from then
 /// on this - not the file - is what a mutation is applied to.
@@ -112,7 +112,7 @@ pub fn apply(mutate: impl FnOnce(&mut AppConfig)) -> bool {
                 crate::utils::notice::report(
                     crate::utils::notice::NoticeKind::Error,
                     format!("Could not save your changes. {}", e),
-                    None
+                    None,
                 );
             }
         } else {
@@ -166,7 +166,11 @@ pub fn generation() -> u64 {
 pub fn flush_to_disk() {
     let path = crate::state::paths::data::config_json();
     if let Err(e) = flush_path(&path) {
-        crate::always_eprint!("❌ [config] Failed to flush {} to disk: {}", path.display(), e);
+        crate::always_eprint!(
+            "❌ [config] Failed to flush {} to disk: {}",
+            path.display(),
+            e
+        );
     }
 }
 
@@ -206,11 +210,12 @@ mod tests {
 
     #[test]
     fn flush_path_reports_a_missing_file_instead_of_creating_it() {
-        let path = std::env::temp_dir().join(format!("mv-flush-missing-{}.json", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("mv-flush-missing-{}.json", std::process::id()));
         assert!(flush_path(&path).is_err());
         assert!(!path.exists());
     }
-    use crate::libs::theme::{ BuiltInTheme, Theme };
+    use crate::libs::theme::{BuiltInTheme, Theme};
 
     /// The authority is process-global and backed by the real config file, so
     /// these tests drive an equivalent local one. What is being proven is the
@@ -223,7 +228,10 @@ mod tests {
 
     impl Authority {
         fn new() -> Self {
-            Self { config: AppConfig::default(), writes: 0 }
+            Self {
+                config: AppConfig::default(),
+                writes: 0,
+            }
         }
 
         /// Mirrors `apply`: mutate the live state, persist only a real change.
@@ -265,7 +273,10 @@ mod tests {
             Theme::BuiltIn(BuiltInTheme::Dark),
             "the UI's field must survive the two later writers"
         );
-        assert!(!authority.config.enable_sound, "the engine's field must survive the tokio write");
+        assert!(
+            !authority.config.enable_sound,
+            "the engine's field must survive the tokio write"
+        );
         assert_eq!(
             authority.config.auto_update.last_check,
             Some(1_700_000_000),
@@ -300,7 +311,10 @@ mod tests {
             config.auto_update.last_check = Some(recorded_check_time);
         });
 
-        assert_eq!(authority.config.volume, 0.35, "the volume set during the check must survive");
+        assert_eq!(
+            authority.config.volume, 0.35,
+            "the volume set during the check must survive"
+        );
         assert_eq!(
             authority.config.theme,
             Theme::BuiltIn(BuiltInTheme::Dark),
@@ -334,8 +348,7 @@ mod tests {
                 config.auto_update.last_check = Some(1_700_000_000 + tick);
             });
             assert_eq!(
-                authority.config.volume,
-                0.88,
+                authority.config.volume, 0.88,
                 "tick {tick} must not restore the launch-time volume"
             );
         }
@@ -365,9 +378,18 @@ mod tests {
             config.volume = debounced_volume;
         });
 
-        assert!(!wrote, "re-writing an already-current value must not touch the disk");
-        assert!(!authority.config.enable_sound, "and must not revert the mute");
-        assert_eq!(authority.config.volume, debounced_volume, "while the volume still holds");
+        assert!(
+            !wrote,
+            "re-writing an already-current value must not touch the disk"
+        );
+        assert!(
+            !authority.config.enable_sound,
+            "and must not revert the mute"
+        );
+        assert_eq!(
+            authority.config.volume, debounced_volume,
+            "while the volume still holds"
+        );
     }
 
     /// Disk churn is a real regression risk: mount effects re-assert their
@@ -385,7 +407,10 @@ mod tests {
             assert!(!wrote, "a no-op mutation must not be persisted");
         }
 
-        assert_eq!(authority.writes, 0, "twenty navigations must produce zero writes");
+        assert_eq!(
+            authority.writes, 0,
+            "twenty navigations must produce zero writes"
+        );
 
         let wrote = authority.apply(|config| {
             config.volume = current_volume + 0.25;
@@ -423,7 +448,7 @@ mod tests {
     /// leaves the developer's settings exactly as they were.
     #[test]
     fn real_writers_on_different_threads_all_survive() {
-        use std::sync::{ Arc, Barrier };
+        use std::sync::{Arc, Barrier};
 
         let _serialised = lock_real_authority();
         let original = current();
@@ -442,38 +467,30 @@ mod tests {
 
                     for round in 0..iterations {
                         match id {
-                            0 =>
-                                apply(|config| {
-                                    config.volume = 0.5;
-                                }),
-                            1 =>
-                                apply(|config| {
-                                    config.mouse_volume = 0.25;
-                                }),
-                            2 =>
-                                apply(|config| {
-                                    config.enable_sound = false;
-                                }),
-                            3 =>
-                                apply(|config| {
-                                    config.landscape_mode = true;
-                                }),
-                            4 =>
-                                apply(|config| {
-                                    config.auto_update.last_check = Some(1_700_000_000 + round);
-                                }),
-                            5 =>
-                                apply(|config| {
-                                    config.custom_css = "body{}".to_string();
-                                }),
-                            6 =>
-                                apply(|config| {
-                                    config.enable_volume_boost = true;
-                                }),
-                            _ =>
-                                apply(|config| {
-                                    config.start_minimized = true;
-                                }),
+                            0 => apply(|config| {
+                                config.volume = 0.5;
+                            }),
+                            1 => apply(|config| {
+                                config.mouse_volume = 0.25;
+                            }),
+                            2 => apply(|config| {
+                                config.enable_sound = false;
+                            }),
+                            3 => apply(|config| {
+                                config.landscape_mode = true;
+                            }),
+                            4 => apply(|config| {
+                                config.auto_update.last_check = Some(1_700_000_000 + round);
+                            }),
+                            5 => apply(|config| {
+                                config.custom_css = "body{}".to_string();
+                            }),
+                            6 => apply(|config| {
+                                config.enable_volume_boost = true;
+                            }),
+                            _ => apply(|config| {
+                                config.start_minimized = true;
+                            }),
                         };
                     }
                 })
@@ -492,8 +509,14 @@ mod tests {
             *config = original;
         });
 
-        assert_eq!(final_config.volume, 0.5, "the volume writer's field must survive");
-        assert_eq!(final_config.mouse_volume, 0.25, "and the mouse volume writer's");
+        assert_eq!(
+            final_config.volume, 0.5,
+            "the volume writer's field must survive"
+        );
+        assert_eq!(
+            final_config.mouse_volume, 0.25,
+            "and the mouse volume writer's"
+        );
         assert!(!final_config.enable_sound, "and the mute writer's");
         assert!(final_config.landscape_mode, "and the layout writer's");
         assert_eq!(
@@ -501,8 +524,14 @@ mod tests {
             Some(1_700_000_000 + (iterations - 1)),
             "and the update checker's"
         );
-        assert_eq!(final_config.custom_css, "body{}", "and the customization writer's");
-        assert!(final_config.enable_volume_boost, "and the volume-boost writer's");
+        assert_eq!(
+            final_config.custom_css, "body{}",
+            "and the customization writer's"
+        );
+        assert!(
+            final_config.enable_volume_boost,
+            "and the volume-boost writer's"
+        );
         assert!(final_config.start_minimized, "and the startup writer's");
     }
 
@@ -512,8 +541,8 @@ mod tests {
     /// path into the `.corrupt` rescue, costing the user every setting.
     #[test]
     fn a_concurrent_reader_never_observes_a_partial_document() {
-        use std::sync::atomic::{ AtomicBool, Ordering as AtomicOrdering };
         use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 
         let _serialised = lock_real_authority();
         let original = current();
@@ -555,10 +584,12 @@ mod tests {
             *config = original;
         });
 
-        assert!(successful_reads > 0, "the reader must actually have observed the file");
+        assert!(
+            successful_reads > 0,
+            "the reader must actually have observed the file"
+        );
         assert_eq!(
-            partial_reads,
-            0,
+            partial_reads, 0,
             "a half-written config was observed {partial_reads} times - \
              the write is not atomic"
         );
@@ -578,8 +609,7 @@ mod tests {
 
         assert!(!wrote, "a metadata-only edit is not a change worth writing");
         assert_eq!(
-            authority.config.last_updated,
-            before.last_updated,
+            authority.config.last_updated, before.last_updated,
             "and must be rolled back rather than left only in memory"
         );
     }

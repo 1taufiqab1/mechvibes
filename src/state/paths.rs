@@ -128,7 +128,10 @@ fn first_existing_dir(label: &str, candidates: &[(&str, PathBuf)]) -> PathBuf {
     let Some(((_, last), leading)) = candidates.split_last() else {
         // No caller does this; a caller that did would deserve a clear panic
         // over a silently wrong path.
-        panic!("first_existing_dir needs at least one candidate for {}", label);
+        panic!(
+            "first_existing_dir needs at least one candidate for {}",
+            label
+        );
     };
 
     for (source, candidate) in leading {
@@ -136,13 +139,23 @@ fn first_existing_dir(label: &str, candidates: &[(&str, PathBuf)]) -> PathBuf {
         // would otherwise be accepted as a resource root and fail later, at
         // the first `File::open` inside it, with a much less obvious error.
         if candidate.is_dir() {
-            crate::always_print!("📂 Using {} {} directory: {}", source, label, candidate.display());
+            crate::always_print!(
+                "📂 Using {} {} directory: {}",
+                source,
+                label,
+                candidate.display()
+            );
             return candidate.clone();
         }
     }
 
     let (source, _) = &candidates[candidates.len() - 1];
-    crate::always_print!("📂 Using {} {} directory: {}", source, label, last.display());
+    crate::always_print!(
+        "📂 Using {} {} directory: {}",
+        source,
+        label,
+        last.display()
+    );
     last.clone()
 }
 
@@ -203,10 +216,7 @@ fn is_linux_system_install(exe_path: &Path) -> bool {
     let Some(parent) = exe_path.parent() else {
         return false;
     };
-    matches!(
-        parent.to_str(),
-        Some("/usr/bin") | Some("/usr/local/bin")
-    )
+    matches!(parent.to_str(), Some("/usr/bin") | Some("/usr/local/bin"))
 }
 
 /// True when `exe_path` looks like an *installed* Windows build, i.e. one the
@@ -259,7 +269,12 @@ fn windows_install_marker_name() -> &'static str {
 fn running_from_appimage() -> Option<&'static PathBuf> {
     static APP_DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     APP_DIR
-        .get_or_init(|| std::env::current_exe().ok().as_deref().and_then(appimage_root))
+        .get_or_init(|| {
+            std::env::current_exe()
+                .ok()
+                .as_deref()
+                .and_then(appimage_root)
+        })
         .as_ref()
 }
 
@@ -329,8 +344,8 @@ fn get_writable_data_dir() -> &'static PathBuf {
         // Windows installed builds (both admin and per-user) also move, which
         // needs a filesystem probe rather than a path rule.
         #[cfg(target_os = "windows")]
-        let in_system_dir = in_system_dir
-            || exe_path.as_deref().is_some_and(is_installed_windows_build);
+        let in_system_dir =
+            in_system_dir || exe_path.as_deref().is_some_and(is_installed_windows_build);
 
         if !in_system_dir {
             return get_app_root().join("data");
@@ -586,8 +601,13 @@ pub mod soundpacks {
             || name.is_empty()
             || name.contains(':')
             || name.contains('\0')
-            || name.trim_end_matches(|ch| ch == '.' || ch == ' ').is_empty()
-            || matches!(name.trim_end_matches(|ch| ch == '.' || ch == ' '), "." | "..")
+            || name
+                .trim_end_matches(|ch| ch == '.' || ch == ' ')
+                .is_empty()
+            || matches!(
+                name.trim_end_matches(|ch| ch == '.' || ch == ' '),
+                "." | ".."
+            )
         {
             return None;
         }
@@ -617,24 +637,26 @@ pub mod soundpacks {
     /// silently, and with whatever version those happen to be.
     pub fn get_builtin_soundpacks_dir() -> PathBuf {
         static BUILTIN_SOUNDPACKS_DIR: OnceLock<PathBuf> = OnceLock::new();
-        BUILTIN_SOUNDPACKS_DIR.get_or_init(|| {
-            let mut candidates: Vec<(&str, PathBuf)> = Vec::new();
+        BUILTIN_SOUNDPACKS_DIR
+            .get_or_init(|| {
+                let mut candidates: Vec<(&str, PathBuf)> = Vec::new();
 
-            // Inside a mounted AppImage: resolve against the AppDir, never `/`.
-            if let Some(app_dir) = running_from_appimage() {
-                candidates.push(("AppImage", app_dir.join(SOUNDPACKS_SYSTEM_SUBDIR)));
-            }
+                // Inside a mounted AppImage: resolve against the AppDir, never `/`.
+                if let Some(app_dir) = running_from_appimage() {
+                    candidates.push(("AppImage", app_dir.join(SOUNDPACKS_SYSTEM_SUBDIR)));
+                }
 
-            // The .deb's absolute location, checked only on Linux so a stray
-            // /usr/share on another platform cannot win.
-            #[cfg(target_os = "linux")]
-            candidates.push(("system", PathBuf::from("/").join(SOUNDPACKS_SYSTEM_SUBDIR)));
+                // The .deb's absolute location, checked only on Linux so a stray
+                // /usr/share on another platform cannot win.
+                #[cfg(target_os = "linux")]
+                candidates.push(("system", PathBuf::from("/").join(SOUNDPACKS_SYSTEM_SUBDIR)));
 
-            // Fallback (portable/dev mode).
-            candidates.push(("app root", get_app_root().join("soundpacks")));
+                // Fallback (portable/dev mode).
+                candidates.push(("app root", get_app_root().join("soundpacks")));
 
-            super::first_existing_dir("soundpacks", &candidates)
-        }).clone()
+                super::first_existing_dir("soundpacks", &candidates)
+            })
+            .clone()
     }
 
     /// Where the `.deb` and the AppImage put the built-in soundpacks, relative
@@ -867,20 +889,22 @@ pub mod bundled_assets {
     /// fixed for the run, and a sound can be (re)started on every device switch.
     pub fn get_assets_dir() -> PathBuf {
         static ASSETS_DIR: OnceLock<PathBuf> = OnceLock::new();
-        ASSETS_DIR.get_or_init(|| {
-            let mut candidates: Vec<(&str, PathBuf)> = Vec::new();
+        ASSETS_DIR
+            .get_or_init(|| {
+                let mut candidates: Vec<(&str, PathBuf)> = Vec::new();
 
-            if let Some(app_dir) = running_from_appimage() {
-                candidates.push(("AppImage", app_dir.join(ASSETS_SYSTEM_SUBDIR)));
-            }
+                if let Some(app_dir) = running_from_appimage() {
+                    candidates.push(("AppImage", app_dir.join(ASSETS_SYSTEM_SUBDIR)));
+                }
 
-            #[cfg(target_os = "linux")]
-            candidates.push(("system", PathBuf::from("/").join(ASSETS_SYSTEM_SUBDIR)));
+                #[cfg(target_os = "linux")]
+                candidates.push(("system", PathBuf::from("/").join(ASSETS_SYSTEM_SUBDIR)));
 
-            candidates.push(("app root", get_app_root().join("assets")));
+                candidates.push(("app root", get_app_root().join("assets")));
 
-            first_existing_dir("assets", &candidates)
-        }).clone()
+                first_existing_dir("assets", &candidates)
+            })
+            .clone()
     }
 
     /// Absolute path to one bundled asset, given its path relative to
@@ -999,9 +1023,7 @@ pub mod bundled_assets {
 
             for sound in sounds {
                 let resolved = join_relative(root.clone(), &sound.audio_url);
-                let expected = root
-                    .join("sounds")
-                    .join(format!("{}.mp3", sound.id));
+                let expected = root.join("sounds").join(format!("{}.mp3", sound.id));
                 assert_eq!(
                     resolved, expected,
                     "'{}' resolved to an unexpected path",
@@ -1015,9 +1037,7 @@ pub mod bundled_assets {
 #[cfg(test)]
 mod tests {
     use super::{
-        appimage_root,
-        is_linux_system_install,
-        macos_bundle_resource_root,
+        appimage_root, is_linux_system_install, macos_bundle_resource_root,
         writable_data_belongs_in_system_dir,
     };
     use std::path::{Path, PathBuf};
@@ -1029,7 +1049,9 @@ mod tests {
         let exe = Path::new("/Applications/Mechvibes.app/Contents/MacOS/mechvibes");
         assert_eq!(
             macos_bundle_resource_root(exe),
-            Some(PathBuf::from("/Applications/Mechvibes.app/Contents/Resources"))
+            Some(PathBuf::from(
+                "/Applications/Mechvibes.app/Contents/Resources"
+            ))
         );
     }
 
@@ -1043,7 +1065,14 @@ mod tests {
         ] {
             assert_eq!(
                 macos_bundle_resource_root(Path::new(exe)),
-                Some(Path::new(exe).parent().unwrap().parent().unwrap().join("Resources")),
+                Some(
+                    Path::new(exe)
+                        .parent()
+                        .unwrap()
+                        .parent()
+                        .unwrap()
+                        .join("Resources")
+                ),
                 "failed for {}",
                 exe
             );
@@ -1099,7 +1128,12 @@ mod tests {
             "/Applications/Mechvibes.app/contents/macos/mechvibes",
             "/Applications/Mechvibes.app/Contents/macos/mechvibes",
         ] {
-            assert_eq!(macos_bundle_resource_root(Path::new(exe)), None, "failed for {}", exe);
+            assert_eq!(
+                macos_bundle_resource_root(Path::new(exe)),
+                None,
+                "failed for {}",
+                exe
+            );
         }
     }
 
@@ -1119,11 +1153,20 @@ mod tests {
     #[test]
     fn appimage_detection_is_independent_of_the_mount_point() {
         for (exe, expected) in [
-            ("/tmp/.mount_Mechvi000001/usr/bin/mechvibes", "/tmp/.mount_Mechvi000001"),
-            ("/run/user/1000/.mount_MechviXY/usr/bin/mechvibes", "/run/user/1000/.mount_MechviXY"),
+            (
+                "/tmp/.mount_Mechvi000001/usr/bin/mechvibes",
+                "/tmp/.mount_Mechvi000001",
+            ),
+            (
+                "/run/user/1000/.mount_MechviXY/usr/bin/mechvibes",
+                "/run/user/1000/.mount_MechviXY",
+            ),
             // --appimage-extract produces a plain directory, and running the
             // binary out of it must behave identically to the mounted image.
-            ("/home/someone/squashfs-root/usr/bin/mechvibes", "/home/someone/squashfs-root"),
+            (
+                "/home/someone/squashfs-root/usr/bin/mechvibes",
+                "/home/someone/squashfs-root",
+            ),
         ] {
             assert_eq!(
                 appimage_root(Path::new(exe)),
@@ -1183,7 +1226,9 @@ mod tests {
     #[test]
     fn detects_the_deb_system_install_locations() {
         assert!(is_linux_system_install(Path::new("/usr/bin/mechvibes")));
-        assert!(is_linux_system_install(Path::new("/usr/local/bin/mechvibes")));
+        assert!(is_linux_system_install(Path::new(
+            "/usr/local/bin/mechvibes"
+        )));
     }
 
     /// Everything a user can actually write to must keep the old
@@ -1285,7 +1330,10 @@ mod tests {
             r#"{"volume":0.42}"#,
             "the user's settings must survive the move"
         );
-        assert_eq!(std::fs::read_to_string(system.join("themes.json")).unwrap(), "[]");
+        assert_eq!(
+            std::fs::read_to_string(system.join("themes.json")).unwrap(),
+            "[]"
+        );
         assert!(
             legacy.join("config.json").exists(),
             "the original must be copied, not moved - a downgrade should still find it"
@@ -1409,7 +1457,7 @@ mod tests {
     #[cfg(target_os = "windows")]
     #[test]
     fn a_windows_build_is_installed_only_when_innos_uninstaller_is_present() {
-        use super::{ is_installed_windows_build, windows_install_marker_name };
+        use super::{is_installed_windows_build, windows_install_marker_name};
 
         let root = scratch_dir("win-install");
         let portable = root.join("portable");
@@ -1440,7 +1488,7 @@ mod tests {
     #[cfg(target_os = "windows")]
     #[test]
     fn a_directory_named_like_the_uninstaller_does_not_count() {
-        use super::{ is_installed_windows_build, windows_install_marker_name };
+        use super::{is_installed_windows_build, windows_install_marker_name};
 
         let root = scratch_dir("win-marker-dir");
         std::fs::create_dir_all(root.join(windows_install_marker_name())).unwrap();
@@ -1584,8 +1632,14 @@ mod tests {
     fn soundpack_ids_reject_parent_and_extra_path_components() {
         use super::soundpacks::soundpack_id_parts;
 
-        assert_eq!(soundpack_id_parts("keyboard/My Pack"), Some(("keyboard", "My Pack")));
-        assert_eq!(soundpack_id_parts(r"mouse\Viper Mini"), Some(("mouse", "Viper Mini")));
+        assert_eq!(
+            soundpack_id_parts("keyboard/My Pack"),
+            Some(("keyboard", "My Pack"))
+        );
+        assert_eq!(
+            soundpack_id_parts(r"mouse\Viper Mini"),
+            Some(("mouse", "Viper Mini"))
+        );
         for id in [
             "../outside",
             "keyboard/..",
@@ -1598,5 +1652,4 @@ mod tests {
             assert!(soundpack_id_parts(id).is_none(), "accepted unsafe ID: {id}");
         }
     }
-
 }

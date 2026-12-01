@@ -1,37 +1,19 @@
+use crate::utils::notice::{self, NoticeKind};
 use dioxus::prelude::*;
 use lucide_dioxus::{
-    CloudSunRain,
-    Play,
-    Pause,
-    Volume2,
-    VolumeOff,
-    TreePine,
-    CloudRain,
-    Waves,
-    Zap,
-    Flame,
-    Wind,
-    Moon,
-    Coffee,
-    Radio,
-    Music,
-    Plus,
-    Trash2,
+    CloudRain, CloudSunRain, Coffee, Flame, Moon, Music, Pause, Play, Plus, Radio, Trash2,
+    TreePine, Volume2, VolumeOff, Waves, Wind, Zap,
 };
-use crate::utils::notice::{ self, NoticeKind };
 
-use crate::components::ui::{ PageHeader };
+use crate::components::ui::PageHeader;
 use crate::state::ambiance::{
-    AmbiancePlayerState,
-    initialize_global_ambiance_player_state,
-    update_global_ambiance_player_state,
-    get_global_ambiance_player_state_copy,
-    ambiance_mute_flags,
+    AmbiancePlayerState, ambiance_mute_flags, get_global_ambiance_player_state_copy,
+    initialize_global_ambiance_player_state, update_global_ambiance_player_state,
 };
 use dioxus::core::spawn_forever;
 use futures_timer::Delay;
-use std::sync::atomic::{ AtomicU64, Ordering };
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 /// Writes the ambiance settings once a slider drag settles.
@@ -64,7 +46,7 @@ fn schedule_ambiance_save(save_counter: Arc<AtomicU64>) {
 #[component]
 fn SoundSelectionPanel(
     ambiance_player: Signal<AmbiancePlayerState>,
-    refresh_trigger: Signal<i32>
+    refresh_trigger: Signal<i32>,
 ) -> Element {
     // Shared by both kinds of slider: each one saves the whole ambiance
     // state, so a newer move on any slider supersedes an older pending save.

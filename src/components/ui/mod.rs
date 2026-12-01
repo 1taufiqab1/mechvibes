@@ -16,7 +16,7 @@ pub mod toast;
 pub mod toggler;
 
 pub use collapse::Collapse;
-pub use color_picker::{ ColorPicker, THEME_COLOR_OPTIONS };
+pub use color_picker::{ColorPicker, THEME_COLOR_OPTIONS};
 pub use confirm_delete_modal::ConfirmDeleteModal;
 pub use confirm_modal::ConfirmModal;
 pub use fill_field::FillField;

@@ -17,7 +17,11 @@ use lucide_dioxus::RotateCcw;
 /// starting from them would change the look before the user changed anything.
 /// Settings the user made are kept as they are.
 pub(crate) fn starting_point<T: Clone + PartialEq + Default>(saved: &T, theme_look: T) -> T {
-    if *saved == T::default() { theme_look } else { saved.clone() }
+    if *saved == T::default() {
+        theme_look
+    } else {
+        saved.clone()
+    }
 }
 
 /// One change to a part. While the part is off, the change starts from
@@ -27,7 +31,7 @@ pub(crate) fn edit_part<T: Clone + PartialEq + Default>(
     saved: &mut T,
     enabled: &mut bool,
     theme_look: T,
-    change: impl FnOnce(&mut T)
+    change: impl FnOnce(&mut T),
 ) {
     if !*enabled {
         *saved = starting_point(saved, theme_look);
@@ -88,31 +92,64 @@ mod tests {
         };
         let mut logo = saved.clone();
         let mut enabled = false;
-        edit_part(&mut logo, &mut enabled, LogoCustomization::theme_look(), |l| {
-            l.border_color = "green".to_string();
-        });
+        edit_part(
+            &mut logo,
+            &mut enabled,
+            LogoCustomization::theme_look(),
+            |l| {
+                l.border_color = "green".to_string();
+            },
+        );
         assert!(enabled, "the first edit switches the logo on");
-        assert_eq!(logo, LogoCustomization { border_color: "green".to_string(), ..saved });
+        assert_eq!(
+            logo,
+            LogoCustomization {
+                border_color: "green".to_string(),
+                ..saved
+            }
+        );
     }
 
     #[test]
     fn the_first_edit_on_default_settings_starts_from_the_theme_look() {
         let mut logo = LogoCustomization::default();
         let mut enabled = false;
-        edit_part(&mut logo, &mut enabled, LogoCustomization::theme_look(), |l| {
-            l.text_color = "red".to_string();
-        });
+        edit_part(
+            &mut logo,
+            &mut enabled,
+            LogoCustomization::theme_look(),
+            |l| {
+                l.text_color = "red".to_string();
+            },
+        );
         assert!(enabled);
-        assert_eq!(logo, LogoCustomization { text_color: "red".to_string(), ..LogoCustomization::theme_look() });
+        assert_eq!(
+            logo,
+            LogoCustomization {
+                text_color: "red".to_string(),
+                ..LogoCustomization::theme_look()
+            }
+        );
     }
 
     #[test]
     fn an_edit_while_on_changes_only_that_field() {
         let mut logo = LogoCustomization::default();
         let mut enabled = true;
-        edit_part(&mut logo, &mut enabled, LogoCustomization::theme_look(), |l| {
-            l.text_color = "red".to_string();
-        });
-        assert_eq!(logo, LogoCustomization { text_color: "red".to_string(), ..LogoCustomization::default() });
+        edit_part(
+            &mut logo,
+            &mut enabled,
+            LogoCustomization::theme_look(),
+            |l| {
+                l.text_color = "red".to_string();
+            },
+        );
+        assert_eq!(
+            logo,
+            LogoCustomization {
+                text_color: "red".to_string(),
+                ..LogoCustomization::default()
+            }
+        );
     }
 }

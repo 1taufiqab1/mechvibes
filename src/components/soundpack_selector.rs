@@ -4,7 +4,7 @@ use crate::state::config::AppConfig;
 use crate::utils::config::use_config;
 use dioxus::prelude::*;
 use futures_timer::Delay;
-use lucide_dioxus::{ Check, ChevronDown, Keyboard, Mouse, Search, Shuffle };
+use lucide_dioxus::{Check, ChevronDown, Keyboard, Mouse, Search, Shuffle};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -42,30 +42,25 @@ pub(crate) fn activate_soundpack(
     audio_ctx: Arc<AudioContext>,
     update_config: Rc<dyn Fn(Box<dyn FnOnce(&mut AppConfig)>)>,
     mut error: Signal<String>,
-    mut is_loading: Signal<bool>
+    mut is_loading: Signal<bool>,
 ) {
     error.set(String::new());
     let pack_id_config = pack_id.clone();
-    update_config(
-        Box::new(move |config| {
-            // Selecting a pack is what clears its New badge. Doing it here,
-            // the one path both the dropdown and the randomize button go
-            // through, is what makes the badge disappear everywhere at once.
-            crate::state::soundpack_library::mark_seen(
-                &mut config.soundpacks_seen,
-                &pack_id_config
-            );
+    update_config(Box::new(move |config| {
+        // Selecting a pack is what clears its New badge. Doing it here,
+        // the one path both the dropdown and the randomize button go
+        // through, is what makes the badge disappear everywhere at once.
+        crate::state::soundpack_library::mark_seen(&mut config.soundpacks_seen, &pack_id_config);
 
-            match soundpack_type {
-                SelectorType::Keyboard => {
-                    config.keyboard_soundpack = pack_id_config;
-                }
-                SelectorType::Mouse => {
-                    config.mouse_soundpack = pack_id_config;
-                }
+        match soundpack_type {
+            SelectorType::Keyboard => {
+                config.keyboard_soundpack = pack_id_config;
             }
-        })
-    );
+            SelectorType::Mouse => {
+                config.mouse_soundpack = pack_id_config;
+            }
+        }
+    }));
     spawn(async move {
         is_loading.set(true);
         Delay::new(Duration::from_millis(1)).await;
@@ -73,7 +68,7 @@ pub(crate) fn activate_soundpack(
             SelectorType::Keyboard => {
                 crate::libs::audio::load_keyboard_soundpack(&audio_ctx, &pack_id)
             }
-            SelectorType::Mouse => { crate::libs::audio::load_mouse_soundpack(&audio_ctx, &pack_id) }
+            SelectorType::Mouse => crate::libs::audio::load_mouse_soundpack(&audio_ctx, &pack_id),
         };
         if let Err(e) = result {
             let type_str = match soundpack_type {
@@ -126,19 +121,19 @@ fn SoundpackDropdown(soundpack_type: SelectorType, icon: Element, label: String)
         let pinned = config().pinned_soundpacks;
         let type_filtered_packs: Vec<_> = all_packs
             .into_iter()
-            .filter(|pack| {
-                match soundpack_type {
-                    SelectorType::Keyboard =>
-                        pack.soundpack_type == crate::state::soundpack::SoundpackType::Keyboard,
-                    SelectorType::Mouse =>
-                        pack.soundpack_type == crate::state::soundpack::SoundpackType::Mouse,
+            .filter(|pack| match soundpack_type {
+                SelectorType::Keyboard => {
+                    pack.soundpack_type == crate::state::soundpack::SoundpackType::Keyboard
+                }
+                SelectorType::Mouse => {
+                    pack.soundpack_type == crate::state::soundpack::SoundpackType::Mouse
                 }
             })
             .filter(|pack| {
                 crate::state::soundpack_library::is_starred(
                     &pinned,
                     crate::state::soundpack_library::builtin_pack_ids(),
-                    &pack.folder_path
+                    &pack.folder_path,
                 )
             })
             .collect();
@@ -150,9 +145,12 @@ fn SoundpackDropdown(soundpack_type: SelectorType, icon: Element, label: String)
             type_filtered_packs
                 .into_iter()
                 .filter(|pack| {
-                    pack.name.to_lowercase().contains(&query) ||
-                        pack.id.to_lowercase().contains(&query) ||
-                        pack.tags.iter().any(|tag| tag.to_lowercase().contains(&query))
+                    pack.name.to_lowercase().contains(&query)
+                        || pack.id.to_lowercase().contains(&query)
+                        || pack
+                            .tags
+                            .iter()
+                            .any(|tag| tag.to_lowercase().contains(&query))
                 })
                 .collect()
         };
@@ -164,48 +162,46 @@ fn SoundpackDropdown(soundpack_type: SelectorType, icon: Element, label: String)
         filtered_packs.sort_by(|a, b| {
             let a_added = added_at.get(&a.folder_path).copied().unwrap_or(0);
             let b_added = added_at.get(&b.folder_path).copied().unwrap_or(0);
-            b_added.cmp(&a_added).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            b_added
+                .cmp(&a_added)
+                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
         });
 
         filtered_packs
     });
     let current_soundpack = use_memo(
-        move ||
+        move || {
             soundpacks()
                 .into_iter()
-                .find(|pack| pack.folder_path == current()) // Use folder_path for comparison
+                .find(|pack| pack.folder_path == current())
+        }, // Use folder_path for comparison
     ); // Get appropriate placeholder and search text based on type
-    let (placeholder_text, search_placeholder, not_found_text, no_soundpack_text) = match
-        soundpack_type
-    {
-        SelectorType::Keyboard =>
-            (
+    let (placeholder_text, search_placeholder, not_found_text, no_soundpack_text) =
+        match soundpack_type {
+            SelectorType::Keyboard => (
                 "Select a keyboard sound pack...",
                 "Search keyboard sound packs...",
                 "No keyboard sound packs found",
                 "No sound packs available",
             ),
-        SelectorType::Mouse =>
-            (
+            SelectorType::Mouse => (
                 "Select a mouse sound pack...",
                 "Search mouse sound packs...",
                 "No mouse sound packs found",
                 "No sound packs available",
             ),
-    };
+        };
 
     // Check if there are any soundpacks available for this type
     let has_soundpacks = use_memo(move || {
-        soundpacks()
-            .into_iter()
-            .any(|pack| {
-                match soundpack_type {
-                    SelectorType::Keyboard =>
-                        pack.soundpack_type == crate::state::soundpack::SoundpackType::Keyboard,
-                    SelectorType::Mouse =>
-                        pack.soundpack_type == crate::state::soundpack::SoundpackType::Mouse,
-                }
-            })
+        soundpacks().into_iter().any(|pack| match soundpack_type {
+            SelectorType::Keyboard => {
+                pack.soundpack_type == crate::state::soundpack::SoundpackType::Keyboard
+            }
+            SelectorType::Mouse => {
+                pack.soundpack_type == crate::state::soundpack::SoundpackType::Mouse
+            }
+        })
     });
 
     // The starred packs of this type other than the active one, the pool the
@@ -214,12 +210,12 @@ fn SoundpackDropdown(soundpack_type: SelectorType, icon: Element, label: String)
         let pinned = config().pinned_soundpacks;
         soundpacks()
             .into_iter()
-            .filter(|pack| {
-                match soundpack_type {
-                    SelectorType::Keyboard =>
-                        pack.soundpack_type == crate::state::soundpack::SoundpackType::Keyboard,
-                    SelectorType::Mouse =>
-                        pack.soundpack_type == crate::state::soundpack::SoundpackType::Mouse,
+            .filter(|pack| match soundpack_type {
+                SelectorType::Keyboard => {
+                    pack.soundpack_type == crate::state::soundpack::SoundpackType::Keyboard
+                }
+                SelectorType::Mouse => {
+                    pack.soundpack_type == crate::state::soundpack::SoundpackType::Mouse
                 }
             })
             .map(|pack| pack.folder_path)
@@ -228,7 +224,7 @@ fn SoundpackDropdown(soundpack_type: SelectorType, icon: Element, label: String)
                 crate::state::soundpack_library::is_starred(
                     &pinned,
                     crate::state::soundpack_library::builtin_pack_ids(),
-                    path
+                    path,
                 )
             })
             .collect::<Vec<_>>()

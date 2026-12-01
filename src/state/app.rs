@@ -1,9 +1,9 @@
 // Event-driven App State Manager
 use crate::state::soundpack::SoundpackCache;
-use crate::{ debug_print, always_eprint };
+use crate::{always_eprint, debug_print};
 use dioxus::prelude::*;
 use once_cell::sync::OnceCell;
-use std::sync::{ Arc, Mutex };
+use std::sync::{Arc, Mutex};
 
 // Global app state for sharing between components
 #[derive(Clone, Debug)]
@@ -92,18 +92,15 @@ pub fn reload_current_soundpacks(audio_ctx: &crate::libs::audio::AudioContext) {
 
     // Load keyboard soundpack (don't clear on error to prevent infinite reload loop)
     if !config.keyboard_soundpack.is_empty() {
-        match
-            crate::libs::audio::soundpack_loader::load_keyboard_soundpack_with_cache_control(
-                audio_ctx,
-                &config.keyboard_soundpack,
-                false
-            )
-        {
-            Ok(_) =>
-                debug_print!(
-                    "✅ Keyboard soundpack '{}' reloaded successfully",
-                    config.keyboard_soundpack
-                ),
+        match crate::libs::audio::soundpack_loader::load_keyboard_soundpack_with_cache_control(
+            audio_ctx,
+            &config.keyboard_soundpack,
+            false,
+        ) {
+            Ok(_) => debug_print!(
+                "✅ Keyboard soundpack '{}' reloaded successfully",
+                config.keyboard_soundpack
+            ),
             Err(e) => {
                 // Log error but don't clear config to prevent infinite loop
                 always_eprint!(
@@ -118,15 +115,15 @@ pub fn reload_current_soundpacks(audio_ctx: &crate::libs::audio::AudioContext) {
 
     // Load mouse soundpack (don't clear on error to prevent infinite reload loop)
     if !config.mouse_soundpack.is_empty() {
-        match
-            crate::libs::audio::soundpack_loader::load_mouse_soundpack_with_cache_control(
-                audio_ctx,
-                &config.mouse_soundpack,
-                false
-            )
-        {
-            Ok(_) =>
-                debug_print!("✅ Mouse soundpack '{}' reloaded successfully", config.mouse_soundpack),
+        match crate::libs::audio::soundpack_loader::load_mouse_soundpack_with_cache_control(
+            audio_ctx,
+            &config.mouse_soundpack,
+            false,
+        ) {
+            Ok(_) => debug_print!(
+                "✅ Mouse soundpack '{}' reloaded successfully",
+                config.mouse_soundpack
+            ),
             Err(e) => {
                 // Log error but don't clear config to prevent infinite loop
                 always_eprint!(
@@ -158,7 +155,9 @@ pub fn init_app_state() {
 /// Packs that appear later - imported, or dropped into the folder by hand -
 /// are stamped by the same path but keep their badge.
 fn record_known_soundpacks(state: &AppState) {
-    let folder_paths: Vec<String> = state.optimized_cache.soundpacks
+    let folder_paths: Vec<String> = state
+        .optimized_cache
+        .soundpacks
         .values()
         .map(|pack| pack.folder_path.clone())
         .filter(|path| !path.is_empty())
@@ -174,7 +173,7 @@ fn record_known_soundpacks(state: &AppState) {
             crate::state::soundpack_library::backfill_existing(
                 &mut config.soundpack_added_at,
                 &mut config.soundpacks_seen,
-                &folder_paths
+                &folder_paths,
             );
             return;
         }
@@ -184,7 +183,7 @@ fn record_known_soundpacks(state: &AppState) {
         for folder_path in &folder_paths {
             crate::state::soundpack_library::mark_added(
                 &mut config.soundpack_added_at,
-                folder_path
+                folder_path,
             );
         }
     });

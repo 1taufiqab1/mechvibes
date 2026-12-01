@@ -7,7 +7,11 @@ use dioxus::prelude::*;
 /// own logo, or `None` when the theme's logo is used. The classes say only
 /// what changes with the state; the size and shape stay with the caller, so
 /// the Customize preview can draw the same logo smaller.
-pub fn logo_style(logo: Option<&LogoCustomization>, sound_on: bool, pressed: bool) -> (String, String) {
+pub fn logo_style(
+    logo: Option<&LogoCustomization>,
+    sound_on: bool,
+    pressed: bool,
+) -> (String, String) {
     let mut classes = Vec::new();
     if pressed || !sound_on {
         classes.push("logo-pressed");
@@ -23,9 +27,17 @@ pub fn logo_style(logo: Option<&LogoCustomization>, sound_on: bool, pressed: boo
         // Normal state uses the background image if it is on, otherwise the
         // colour; the muted state has its own pair.
         let (use_image, image, color) = if sound_on {
-            (logo.use_background_image, &logo.background_image, &logo.background_color)
+            (
+                logo.use_background_image,
+                &logo.background_image,
+                &logo.background_color,
+            )
         } else {
-            (logo.use_muted_background_image, &logo.muted_background_image, &logo.muted_background)
+            (
+                logo.use_muted_background_image,
+                &logo.muted_background_image,
+                &logo.muted_background,
+            )
         };
         let background_style = match image {
             Some(img) if use_image => format!("background: url('{}') center / cover", img),
@@ -59,7 +71,11 @@ pub fn logo_style(logo: Option<&LogoCustomization>, sound_on: bool, pressed: boo
         format!(
             "{}; color: revert-layer; background: revert-layer; background-color: oklch(from var(--color-primary) l c h / 0.05); box-shadow: {}",
             border_color("revert-layer"),
-            if shadow { "0 5px 0 var(--color-primary)" } else { "revert-layer" }
+            if shadow {
+                "0 5px 0 var(--color-primary)"
+            } else {
+                "revert-layer"
+            }
         )
     };
 
@@ -94,8 +110,7 @@ pub fn Logo() -> Element {
     // the Tailwind stylesheet is a committed build artifact and does not
     // contain an arbitrary-value duration utility, so a class like
     // `duration-[30ms]` would silently do nothing.
-    let base =
-        "logo select-none border-4 font-black py-6 px-8 pt-7 text-5xl rounded-box transition-all duration-150 ease-in-out flex justify-center items-center ";
+    let base = "logo select-none border-4 font-black py-6 px-8 pt-7 text-5xl rounded-box transition-all duration-150 ease-in-out flex justify-center items-center ";
 
     // Custom colors apply only while logo customization is on.
     let logo = enable_logo_customization().then(|| logo_customization());
@@ -129,7 +144,10 @@ mod tests {
         );
 
         let (class, style) = logo_style(None, false, false);
-        assert_eq!(class, "logo-pressed border-primary text-primary bg-transparent logo-muted opacity-50");
+        assert_eq!(
+            class,
+            "logo-pressed border-primary text-primary bg-transparent logo-muted opacity-50"
+        );
         assert!(style.ends_with("box-shadow: revert-layer"), "{}", style);
     }
 
@@ -167,9 +185,17 @@ mod tests {
         let expected = properties(&styles[0]);
         for style in &styles {
             assert_eq!(properties(style), expected, "{}", style);
-            let background = style.split(';').map(str::trim).find(|d| d.starts_with("background:")).unwrap();
+            let background = style
+                .split(';')
+                .map(str::trim)
+                .find(|d| d.starts_with("background:"))
+                .unwrap();
             assert!(!background.contains("var("), "{}", style);
-            assert!(!style.contains("border-color"), "the border is set side by side: {}", style);
+            assert!(
+                !style.contains("border-color"),
+                "the border is set side by side: {}",
+                style
+            );
         }
     }
 
@@ -187,9 +213,17 @@ mod tests {
         assert!(style.contains("background-color: red"), "{}", style);
         assert!(style.contains("box-shadow: revert-layer"), "{}", style);
 
-        let logo = LogoCustomization { use_muted_background_image: true, dimmed_when_muted: true, ..logo };
+        let logo = LogoCustomization {
+            use_muted_background_image: true,
+            dimmed_when_muted: true,
+            ..logo
+        };
         let (class, style) = logo_style(Some(&logo), false, false);
         assert_eq!(class, "logo-pressed logo-muted opacity-50");
-        assert!(style.contains("background: url('/custom-images/a.png') center / cover"), "{}", style);
+        assert!(
+            style.contains("background: url('/custom-images/a.png') center / cover"),
+            "{}",
+            style
+        );
     }
 }

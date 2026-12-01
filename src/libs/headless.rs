@@ -30,7 +30,7 @@
 //! which is what makes `--soundpack` safe to use as a one-off without
 //! disturbing the GUI's settings.
 
-use crossbeam_channel::{ Receiver, Sender };
+use crossbeam_channel::{Receiver, Sender};
 
 use crate::libs::audio::AudioCommand;
 use crate::libs::bootstrap;
@@ -72,16 +72,18 @@ pub(crate) fn apply_hotkey(message: &str, enabled: &mut bool) -> HotkeyOutcome {
 pub(crate) fn soundpack_overrides(
     args: &CliArgs,
     configured_keyboard: &str,
-    configured_mouse: &str
+    configured_mouse: &str,
 ) -> (Option<String>, Option<String>) {
     use crate::libs::cli_args::qualify_soundpack_id;
 
-    let keyboard = args.soundpack
+    let keyboard = args
+        .soundpack
         .as_deref()
         .map(|id| qualify_soundpack_id(id, "keyboard/"))
         .filter(|id| id != configured_keyboard);
 
-    let mouse = args.mouse_soundpack
+    let mouse = args
+        .mouse_soundpack
         .as_deref()
         .map(|id| qualify_soundpack_id(id, "mouse/"))
         .filter(|id| id != configured_mouse);
@@ -114,11 +116,8 @@ pub fn run(args: &CliArgs) {
     // to receive it. The engine loads the configured packs itself.
     let engine = crate::libs::audio::spawn_engine(keyboard_rx, mouse_rx, engine_hotkey_rx);
 
-    let (keyboard_override, mouse_override) = soundpack_overrides(
-        args,
-        &config.keyboard_soundpack,
-        &config.mouse_soundpack
-    );
+    let (keyboard_override, mouse_override) =
+        soundpack_overrides(args, &config.keyboard_soundpack, &config.mouse_soundpack);
 
     // `update_cache_on_error: false` - a bad id passed on the command line is
     // this run's problem and must not write a failure entry into the shared
@@ -178,7 +177,7 @@ fn run_hotkey_loop(
     hotkey_rx: &Receiver<String>,
     engine_hotkey_tx: Sender<String>,
     initial_enabled: bool,
-    engine: &crate::libs::audio::engine::AudioEngineHandle
+    engine: &crate::libs::audio::engine::AudioEngineHandle,
 ) {
     let mut enabled = initial_enabled;
 
@@ -205,9 +204,15 @@ mod tests {
     #[test]
     fn the_hotkey_toggles_and_toggles_back() {
         let mut enabled = true;
-        assert_eq!(apply_hotkey("TOGGLE_SOUND", &mut enabled), HotkeyOutcome::Toggled(false));
+        assert_eq!(
+            apply_hotkey("TOGGLE_SOUND", &mut enabled),
+            HotkeyOutcome::Toggled(false)
+        );
         assert!(!enabled);
-        assert_eq!(apply_hotkey("TOGGLE_SOUND", &mut enabled), HotkeyOutcome::Toggled(true));
+        assert_eq!(
+            apply_hotkey("TOGGLE_SOUND", &mut enabled),
+            HotkeyOutcome::Toggled(true)
+        );
         assert!(enabled);
     }
 
@@ -217,13 +222,19 @@ mod tests {
         // hardcoded `true` is what makes the first Ctrl+Alt+M do the audible
         // thing instead of muting an already-silent session.
         let mut enabled = false;
-        assert_eq!(apply_hotkey("TOGGLE_SOUND", &mut enabled), HotkeyOutcome::Toggled(true));
+        assert_eq!(
+            apply_hotkey("TOGGLE_SOUND", &mut enabled),
+            HotkeyOutcome::Toggled(true)
+        );
     }
 
     #[test]
     fn unrelated_messages_leave_the_flag_alone() {
         let mut enabled = true;
-        assert_eq!(apply_hotkey("SOMETHING_ELSE", &mut enabled), HotkeyOutcome::Ignored);
+        assert_eq!(
+            apply_hotkey("SOMETHING_ELSE", &mut enabled),
+            HotkeyOutcome::Ignored
+        );
         assert!(enabled, "an unknown message must not mute the session");
     }
 
@@ -238,12 +249,12 @@ mod tests {
 
     #[test]
     fn no_flag_means_no_override() {
-        let (keyboard, mouse) = soundpack_overrides(
-            &args_with(None, None),
-            "keyboard/eg-oreo",
-            "mouse/ping"
+        let (keyboard, mouse) =
+            soundpack_overrides(&args_with(None, None), "keyboard/eg-oreo", "mouse/ping");
+        assert_eq!(
+            keyboard, None,
+            "the engine already loaded the configured pack"
         );
-        assert_eq!(keyboard, None, "the engine already loaded the configured pack");
         assert_eq!(mouse, None);
     }
 
@@ -252,7 +263,7 @@ mod tests {
         let (keyboard, _) = soundpack_overrides(
             &args_with(Some("cherrymx-black-abs"), None),
             "keyboard/eg-oreo",
-            "mouse/ping"
+            "mouse/ping",
         );
         assert_eq!(keyboard.as_deref(), Some("keyboard/cherrymx-black-abs"));
     }
@@ -264,7 +275,7 @@ mod tests {
         let (keyboard, mouse) = soundpack_overrides(
             &args_with(Some("eg-oreo"), Some("ping")),
             "keyboard/eg-oreo",
-            "mouse/ping"
+            "mouse/ping",
         );
         assert_eq!(keyboard, None);
         assert_eq!(mouse, None);
@@ -275,7 +286,7 @@ mod tests {
         let (_, mouse) = soundpack_overrides(
             &args_with(None, Some("chat")),
             "keyboard/eg-oreo",
-            "mouse/ping"
+            "mouse/ping",
         );
         assert_eq!(mouse.as_deref(), Some("mouse/chat"));
     }
@@ -289,7 +300,7 @@ mod tests {
         let (keyboard, _) = soundpack_overrides(
             &args_with(Some("mouse/ping"), None),
             "keyboard/eg-oreo",
-            "mouse/ping"
+            "mouse/ping",
         );
         assert_eq!(keyboard.as_deref(), Some("mouse/ping"));
     }
@@ -326,7 +337,8 @@ mod tests {
     /// correct, so the checks run against code only.
     fn runtime_code() -> String {
         const SOURCE: &str = include_str!("headless.rs");
-        SOURCE.split("#[cfg(test)]")
+        SOURCE
+            .split("#[cfg(test)]")
             .next()
             .expect("runtime code precedes tests")
             .lines()
@@ -348,7 +360,10 @@ mod tests {
 
         // The engine is given a separate receiver, and TOGGLE_SOUND is never
         // forwarded onto it.
-        assert!(runtime.contains("engine_hotkey_rx"), "the engine gets its own idle receiver");
+        assert!(
+            runtime.contains("engine_hotkey_rx"),
+            "the engine gets its own idle receiver"
+        );
         assert!(
             runtime.contains("AudioCommand::SetSoundEnabled"),
             "mute goes through the non-persisting command instead"
@@ -360,9 +375,15 @@ mod tests {
     fn the_run_loop_blocks_rather_than_polling() {
         let runtime = runtime_code();
 
-        assert!(runtime.contains("hotkey_rx.recv()"), "the loop must block on recv");
+        assert!(
+            runtime.contains("hotkey_rx.recv()"),
+            "the loop must block on recv"
+        );
         for busy in ["try_recv", "thread::sleep", "sleep(Duration"] {
-            assert!(!runtime.contains(busy), "{busy} would turn an idle process into a poller");
+            assert!(
+                !runtime.contains(busy),
+                "{busy} would turn an idle process into a poller"
+            );
         }
     }
 }

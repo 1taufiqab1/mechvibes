@@ -15,7 +15,11 @@ pub fn config_file_exists() -> bool {
 
 /// Get absolute path for data directory
 pub fn get_data_dir_absolute() -> String {
-    paths::data::config_json().parent().unwrap().to_string_lossy().to_string()
+    paths::data::config_json()
+        .parent()
+        .unwrap()
+        .to_string_lossy()
+        .to_string()
 }
 
 /// Get absolute path for config file
@@ -64,13 +68,8 @@ pub fn directory_exists(path: &str) -> bool {
 /// Create directory recursively if it doesn't exist
 pub fn ensure_directory_exists(path: impl AsRef<std::path::Path>) -> Result<(), String> {
     let path_ref = path.as_ref();
-    fs::create_dir_all(path_ref).map_err(|e| {
-        format!(
-            "Failed to create directory '{}': {}",
-            path_ref.display(),
-            e
-        )
-    })
+    fs::create_dir_all(path_ref)
+        .map_err(|e| format!("Failed to create directory '{}': {}", path_ref.display(), e))
 }
 
 /// Read file contents as string

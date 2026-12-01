@@ -21,8 +21,8 @@
 //! own number, and a result that comes back after its request was cancelled
 //! is dropped, so a read that never finishes cannot hold the dialog.
 
-use crate::components::customize::theme_card::{ CardPreview, ColorDots, ThemePicture };
-use crate::components::theme_share::{ put_on, undo_look };
+use crate::components::customize::theme_card::{CardPreview, ColorDots, ThemePicture};
+use crate::components::theme_share::{put_on, undo_look};
 use crate::components::ui::library_install_modal::format_size;
 use crate::libs::theme::use_theme;
 use crate::utils::config::use_config;
@@ -30,9 +30,11 @@ use crate::utils::deep_link;
 use crate::utils::library_client;
 use crate::utils::theme::use_themes;
 use crate::utils::theme_library::ThemeSource;
-use crate::utils::theme_share::{ self, after_import, checklist, ImportParts, Look, Part, SharedTheme };
+use crate::utils::theme_share::{
+    self, ImportParts, Look, Part, SharedTheme, after_import, checklist,
+};
 use dioxus::prelude::*;
-use lucide_dioxus::{ Check, Download, Image as ImageIcon, Minus, Stamp, Undo2 };
+use lucide_dioxus::{Check, Download, Image as ImageIcon, Minus, Stamp, Undo2};
 use std::rc::Rc;
 
 /// A theme read and checked, waiting for the user's answer.
@@ -74,14 +76,29 @@ struct ChangeRow {
 /// One line per part: what the theme brought for each part put on, and the
 /// part's name for each one that stayed the user's own.
 fn changes(theme: &SharedTheme, parts: ImportParts) -> [ChangeRow; 3] {
-    let row = |part: Part, name: &str, label: Option<String>| match label.filter(|_| parts.has(part)) {
-        Some(label) => ChangeRow { label, changed: true },
-        None => ChangeRow { label: format!("Kept your {}", name), changed: false },
-    };
+    let row =
+        |part: Part, name: &str, label: Option<String>| match label.filter(|_| parts.has(part)) {
+            Some(label) => ChangeRow {
+                label,
+                changed: true,
+            },
+            None => ChangeRow {
+                label: format!("Kept your {}", name),
+                changed: false,
+            },
+        };
     [
-        row(Part::Colors, "colors", Some(format!("Colors: {}", theme.colors_label()))),
+        row(
+            Part::Colors,
+            "colors",
+            Some(format!("Colors: {}", theme.colors_label())),
+        ),
         row(Part::Logo, "logo", theme.logo_label().map(str::to_string)),
-        row(Part::Background, "background", theme.background_label().map(str::to_string)),
+        row(
+            Part::Background,
+            "background",
+            theme.background_label().map(str::to_string),
+        ),
     ]
 }
 
@@ -101,7 +118,14 @@ impl Stage {
     /// The dialog is on a request, so a new one is ignored: a page cannot
     /// swap the theme under the user's cursor.
     fn busy(&self) -> bool {
-        matches!(self, Stage::Opening | Stage::LookingUp | Stage::Downloading | Stage::Confirm(_) | Stage::Working)
+        matches!(
+            self,
+            Stage::Opening
+                | Stage::LookingUp
+                | Stage::Downloading
+                | Stage::Confirm(_)
+                | Stage::Working
+        )
     }
 
     /// Work runs that the user may stop. Putting a theme on is not one: it
@@ -158,23 +182,26 @@ pub fn ThemeImportModal() -> Element {
                 spawn(async move {
                     // The fingerprint is read off the window thread too, as it
                     // hashes every image.
-                    let opened = tokio::task
-                        ::spawn_blocking(move || {
-                            theme_share::open(&path).map(|theme| (theme.fingerprint(), with_preview(theme)))
-                        }).await
-                        .unwrap_or_else(|_| Err("Opening stopped unexpectedly.".to_string()));
-                    advance(stage, request, number, match opened {
-                        Ok((fingerprint, (theme, preview))) =>
-                            Stage::Confirm(
-                                Rc::new(Offer {
-                                    theme,
-                                    source: ThemeSource::File { fingerprint },
-                                    preview,
-                                    size: None,
-                                })
-                            ),
-                        Err(e) => Stage::Failed(e),
-                    });
+                    let opened = tokio::task::spawn_blocking(move || {
+                        theme_share::open(&path)
+                            .map(|theme| (theme.fingerprint(), with_preview(theme)))
+                    })
+                    .await
+                    .unwrap_or_else(|_| Err("Opening stopped unexpectedly.".to_string()));
+                    advance(
+                        stage,
+                        request,
+                        number,
+                        match opened {
+                            Ok((fingerprint, (theme, preview))) => Stage::Confirm(Rc::new(Offer {
+                                theme,
+                                source: ThemeSource::File { fingerprint },
+                                preview,
+                                size: None,
+                            })),
+                            Err(e) => Stage::Failed(e),
+                        },
+                    );
                 });
             }
         })
@@ -204,40 +231,44 @@ pub fn ThemeImportModal() -> Element {
                     }
                     let opened = match library_client::download_theme(&listed).await {
                         // The same checks a theme file goes through.
-                        Ok(bytes) =>
-                            tokio::task
-                                ::spawn_blocking(move || theme_share::from_bytes(&bytes).map(with_preview)).await
-                                .unwrap_or_else(|_| Err("Opening stopped unexpectedly.".to_string())),
+                        Ok(bytes) => tokio::task::spawn_blocking(move || {
+                            theme_share::from_bytes(&bytes).map(with_preview)
+                        })
+                        .await
+                        .unwrap_or_else(|_| Err("Opening stopped unexpectedly.".to_string())),
                         Err(e) => Err(e),
                     };
-                    advance(stage, request, number, match opened {
-                        Ok((mut theme, preview)) => {
-                            // The name the library page showed, not the one inside the file.
-                            theme.rename(&listed.name);
-                            // Its author and description there too, when it has them.
-                            if listed.author.is_some() {
-                                theme.author = listed.author;
-                            }
-                            if listed.description.is_some() {
-                                theme.description = listed.description;
-                            }
-                            // The id is the one the link asked for, which the
-                            // library's answer had to match, never one a file names.
-                            let source = ThemeSource::Library {
-                                id: listed.id.clone(),
-                                checksum: listed.checksum.trim().to_lowercase(),
-                            };
-                            Stage::Confirm(
-                                Rc::new(Offer {
+                    advance(
+                        stage,
+                        request,
+                        number,
+                        match opened {
+                            Ok((mut theme, preview)) => {
+                                // The name the library page showed, not the one inside the file.
+                                theme.rename(&listed.name);
+                                // Its author and description there too, when it has them.
+                                if listed.author.is_some() {
+                                    theme.author = listed.author;
+                                }
+                                if listed.description.is_some() {
+                                    theme.description = listed.description;
+                                }
+                                // The id is the one the link asked for, which the
+                                // library's answer had to match, never one a file names.
+                                let source = ThemeSource::Library {
+                                    id: listed.id.clone(),
+                                    checksum: listed.checksum.trim().to_lowercase(),
+                                };
+                                Stage::Confirm(Rc::new(Offer {
                                     theme,
                                     source,
                                     preview,
                                     size: Some(listed.size),
-                                })
-                            )
-                        }
-                        Err(e) => Stage::Failed(e),
-                    });
+                                }))
+                            }
+                            Err(e) => Stage::Failed(e),
+                        },
+                    );
                 });
             }
         })
@@ -266,10 +297,24 @@ pub fn ThemeImportModal() -> Element {
         stage.set(Stage::Working);
         let (update_config, update_themes) = (update_config.clone(), update_themes.clone());
         spawn(async move {
-            stage.set(match put_on(theme, ticked, source, update_config, update_themes, theme_signal).await {
-                Ok(_) => Stage::Done(Rc::new(Applied { offer, parts: ticked })),
-                Err(e) => Stage::Failed(e),
-            });
+            stage.set(
+                match put_on(
+                    theme,
+                    ticked,
+                    source,
+                    update_config,
+                    update_themes,
+                    theme_signal,
+                )
+                .await
+                {
+                    Ok(_) => Stage::Done(Rc::new(Applied {
+                        offer,
+                        parts: ticked,
+                    })),
+                    Err(e) => Stage::Failed(e),
+                },
+            );
         });
     };
 
@@ -546,23 +591,43 @@ mod tests {
 
     fn offer(bytes: &[u8]) -> Rc<Offer> {
         let theme = theme_share::from_bytes(bytes).unwrap();
-        let source = ThemeSource::File { fingerprint: theme.fingerprint() };
+        let source = ThemeSource::File {
+            fingerprint: theme.fingerprint(),
+        };
         let preview = theme.preview_look();
-        Rc::new(Offer { theme, source, preview, size: None })
+        Rc::new(Offer {
+            theme,
+            source,
+            preview,
+            size: None,
+        })
     }
 
     fn asking() -> Stage {
-        Stage::Confirm(offer(include_bytes!("../../utils/theme_share/fixtures/v1/built-in-plain.mvtheme")))
+        Stage::Confirm(offer(include_bytes!(
+            "../../utils/theme_share/fixtures/v1/built-in-plain.mvtheme"
+        )))
     }
 
     fn done() -> Stage {
-        let offer = offer(include_bytes!("../../utils/theme_share/fixtures/v1/built-in-plain.mvtheme"));
-        Stage::Done(Rc::new(Applied { offer, parts: ImportParts::ALL }))
+        let offer = offer(include_bytes!(
+            "../../utils/theme_share/fixtures/v1/built-in-plain.mvtheme"
+        ));
+        Stage::Done(Rc::new(Applied {
+            offer,
+            parts: ImportParts::ALL,
+        }))
     }
 
     #[test]
     fn a_new_request_waits_until_the_dialog_is_free() {
-        for stage in [Stage::Opening, Stage::LookingUp, Stage::Downloading, asking(), Stage::Working] {
+        for stage in [
+            Stage::Opening,
+            Stage::LookingUp,
+            Stage::Downloading,
+            asking(),
+            Stage::Working,
+        ] {
             assert!(stage.busy(), "{:?}", stage);
         }
         for stage in [Stage::Hidden, done(), Stage::Failed("No".to_string())] {
@@ -572,20 +637,56 @@ mod tests {
 
     #[test]
     fn the_done_list_says_which_parts_the_theme_changed() {
-        let theme = &offer(include_bytes!("../../utils/theme_share/fixtures/v1/custom-full.mvtheme")).theme;
+        let theme = &offer(include_bytes!(
+            "../../utils/theme_share/fixtures/v1/custom-full.mvtheme"
+        ))
+        .theme;
         let rows = changes(theme, ImportParts::ALL.with(Part::Background, false));
-        assert_eq!(rows[0], ChangeRow { label: format!("Colors: {}", theme.colors_label()), changed: true });
-        assert_eq!(rows[1], ChangeRow { label: theme.logo_label().unwrap().to_string(), changed: true });
-        assert_eq!(rows[2], ChangeRow { label: "Kept your background".to_string(), changed: false });
+        assert_eq!(
+            rows[0],
+            ChangeRow {
+                label: format!("Colors: {}", theme.colors_label()),
+                changed: true
+            }
+        );
+        assert_eq!(
+            rows[1],
+            ChangeRow {
+                label: theme.logo_label().unwrap().to_string(),
+                changed: true
+            }
+        );
+        assert_eq!(
+            rows[2],
+            ChangeRow {
+                label: "Kept your background".to_string(),
+                changed: false
+            }
+        );
     }
 
     #[test]
     fn a_part_the_theme_leaves_out_stays_yours_in_the_done_list() {
-        let theme = &offer(include_bytes!("../../utils/theme_share/fixtures/v1/built-in-plain.mvtheme")).theme;
+        let theme = &offer(include_bytes!(
+            "../../utils/theme_share/fixtures/v1/built-in-plain.mvtheme"
+        ))
+        .theme;
         let rows = changes(theme, ImportParts::ALL);
         assert!(rows[0].changed, "a theme always brings its colors");
-        assert_eq!(rows[1], ChangeRow { label: "Kept your logo".to_string(), changed: false });
-        assert_eq!(rows[2], ChangeRow { label: "Kept your background".to_string(), changed: false });
+        assert_eq!(
+            rows[1],
+            ChangeRow {
+                label: "Kept your logo".to_string(),
+                changed: false
+            }
+        );
+        assert_eq!(
+            rows[2],
+            ChangeRow {
+                label: "Kept your background".to_string(),
+                changed: false
+            }
+        );
     }
 
     #[test]
@@ -593,8 +694,14 @@ mod tests {
         assert!(Stage::Opening.cancellable());
         assert!(Stage::LookingUp.cancellable());
         assert!(Stage::Downloading.cancellable());
-        assert!(!asking().cancellable(), "nothing runs while the dialog asks");
-        assert!(!Stage::Working.cancellable(), "half a theme is never left on");
+        assert!(
+            !asking().cancellable(),
+            "nothing runs while the dialog asks"
+        );
+        assert!(
+            !Stage::Working.cancellable(),
+            "half a theme is never left on"
+        );
         assert!(!done().cancellable());
     }
 }

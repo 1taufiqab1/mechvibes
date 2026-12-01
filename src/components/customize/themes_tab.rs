@@ -5,21 +5,16 @@
 //! menu shares, renames, duplicates or deletes it, as its kind allows.
 
 use crate::components::customize::current_theme_row::FIND_MORE_URL;
-use crate::components::customize::look_editor::{ self, use_look_editor, use_saved_themes, Card };
+use crate::components::customize::look_editor::{self, Card, use_look_editor, use_saved_themes};
 use crate::components::customize::rename_modal::RenameModal;
 use crate::components::customize::theme_card::{
-    CardAction,
-    CardPreview,
-    ThemeCard,
-    FRAME_CLASS,
-    FRAME_STYLE,
-    PICTURE_STYLE,
+    CardAction, CardPreview, FRAME_CLASS, FRAME_STYLE, PICTURE_STYLE, ThemeCard,
 };
 use crate::components::theme_share::share_card;
 use crate::components::ui::ConfirmModal;
-use crate::state::saved_themes::{ SavedThemes, ThemeKind };
+use crate::state::saved_themes::{SavedThemes, ThemeKind};
 use crate::utils::config::use_config;
-use crate::utils::notice::{ self, NoticeAction, NoticeKind };
+use crate::utils::notice::{self, NoticeAction, NoticeKind};
 use crate::utils::starter_themes;
 use dioxus::prelude::*;
 use lucide_dioxus::ExternalLink;
@@ -33,8 +28,7 @@ const THEME_FILE_HINT: &str = if cfg!(target_os = "macos") {
 };
 
 /// What a theme is, since the Colors tab next to it could pass for one.
-const THEMES_INTRO: &str =
-    "A theme is a whole look: colors, logo and background. Put one on, then change any part in the Colors, Logo and Background tabs.";
+const THEMES_INTRO: &str = "A theme is a whole look: colors, logo and background. Put one on, then change any part in the Colors, Logo and Background tabs.";
 
 /// As many cards a row as fit, two in the default window.
 const GRID_STYLE: &str = "grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));";
@@ -58,16 +52,29 @@ fn gallery(store: &SavedThemes) -> Vec<Group> {
             .filter(|theme| kinds.contains(&theme.kind))
             .collect();
         saved.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
-        saved.into_iter().cloned().map(Card::Saved).collect::<Vec<_>>()
+        saved
+            .into_iter()
+            .cloned()
+            .map(Card::Saved)
+            .collect::<Vec<_>>()
     };
     [
-        Group { title: "Ready-made", cards: ready_made },
-        Group { title: "My themes", cards: newest_first(&[ThemeKind::Mine]) },
-        Group { title: "Installed", cards: newest_first(&[ThemeKind::Imported, ThemeKind::Library]) },
+        Group {
+            title: "Ready-made",
+            cards: ready_made,
+        },
+        Group {
+            title: "My themes",
+            cards: newest_first(&[ThemeKind::Mine]),
+        },
+        Group {
+            title: "Installed",
+            cards: newest_first(&[ThemeKind::Imported, ThemeKind::Library]),
+        },
     ]
-        .into_iter()
-        .filter(|group| !group.cards.is_empty())
-        .collect()
+    .into_iter()
+    .filter(|group| !group.cards.is_empty())
+    .collect()
 }
 
 /// What a card's menu offers. Only the user's own themes can be renamed, and
@@ -76,11 +83,10 @@ fn actions(card: &Card) -> &'static [CardAction] {
     use CardAction::*;
     match card {
         Card::Default | Card::Starter(_) => &[Share, Duplicate],
-        Card::Saved(saved) =>
-            match saved.kind {
-                ThemeKind::Mine => &[Share, Rename, Duplicate, Delete],
-                ThemeKind::Imported | ThemeKind::Library => &[Share, Duplicate, Delete],
-            }
+        Card::Saved(saved) => match saved.kind {
+            ThemeKind::Mine => &[Share, Rename, Duplicate, Delete],
+            ThemeKind::Imported | ThemeKind::Library => &[Share, Duplicate, Delete],
+        },
     }
 }
 
@@ -113,7 +119,11 @@ pub fn ThemesTab() -> Element {
         let editor = editor.clone();
         move |card: Card| {
             if editor.apply_card(&card) == Ok(true) && card == Card::Default {
-                notice::report(NoticeKind::Info, "Default look is on.", Some(NoticeAction::Undo));
+                notice::report(
+                    NoticeKind::Info,
+                    "Default look is on.",
+                    Some(NoticeAction::Undo),
+                );
             }
         }
     };
@@ -145,7 +155,8 @@ pub fn ThemesTab() -> Element {
     let groups: Vec<(&'static str, Vec<Shown>)> = gallery(&saved_themes())
         .into_iter()
         .map(|group| {
-            let shown = group.cards
+            let shown = group
+                .cards
                 .into_iter()
                 .map(|card| Shown {
                     key: card.pointer().unwrap_or_else(|| "default".to_string()),
@@ -242,11 +253,14 @@ mod tests {
     use crate::libs::theme::BuiltInTheme;
     use crate::state::saved_themes::SavedTheme;
     use crate::utils::theme_share::SharedColors;
-    use chrono::{ Duration, Utc };
+    use chrono::{Duration, Utc};
 
     #[test]
     fn the_theme_file_hint_offers_a_double_click_only_where_it_opens_the_file() {
-        assert_eq!(THEME_FILE_HINT.contains("Double-click"), !cfg!(target_os = "macos"));
+        assert_eq!(
+            THEME_FILE_HINT.contains("Double-click"),
+            !cfg!(target_os = "macos")
+        );
     }
 
     fn saved(id: &str, kind: ThemeKind, minutes_ago: i64) -> SavedTheme {
@@ -276,13 +290,16 @@ mod tests {
         let groups = gallery(&SavedThemes::default());
         assert_eq!(groups.len(), 1, "empty groups are left out");
         assert_eq!(groups[0].title, "Ready-made");
-        assert_eq!(pointers(&groups[0]), [
-            None,
-            Some("starter:retro-beige".to_string()),
-            Some("starter:midnight-blue".to_string()),
-            Some("starter:rgb-night".to_string()),
-            Some("starter:rainy-cafe".to_string()),
-        ]);
+        assert_eq!(
+            pointers(&groups[0]),
+            [
+                None,
+                Some("starter:retro-beige".to_string()),
+                Some("starter:midnight-blue".to_string()),
+                Some("starter:rgb-night".to_string()),
+                Some("starter:rainy-cafe".to_string()),
+            ]
+        );
     }
 
     #[test]
@@ -296,8 +313,14 @@ mod tests {
         let groups = gallery(&store);
         let titles: Vec<&str> = groups.iter().map(|group| group.title).collect();
         assert_eq!(titles, ["Ready-made", "My themes", "Installed"]);
-        assert_eq!(pointers(&groups[1]), [Some("new mine".to_string()), Some("old mine".to_string())]);
-        assert_eq!(pointers(&groups[2]), [Some("library".to_string()), Some("file".to_string())]);
+        assert_eq!(
+            pointers(&groups[1]),
+            [Some("new mine".to_string()), Some("old mine".to_string())]
+        );
+        assert_eq!(
+            pointers(&groups[2]),
+            [Some("library".to_string()), Some("file".to_string())]
+        );
     }
 
     #[test]
@@ -306,9 +329,15 @@ mod tests {
         let starter = &starter_themes::all()[0];
         assert_eq!(actions(&Card::Default), [Share, Duplicate]);
         assert_eq!(actions(&Card::Starter(starter)), [Share, Duplicate]);
-        assert_eq!(actions(&Card::Saved(saved("mine", ThemeKind::Mine, 0))), [Share, Rename, Duplicate, Delete]);
+        assert_eq!(
+            actions(&Card::Saved(saved("mine", ThemeKind::Mine, 0))),
+            [Share, Rename, Duplicate, Delete]
+        );
         for kind in [ThemeKind::Imported, ThemeKind::Library] {
-            assert_eq!(actions(&Card::Saved(saved("installed", kind, 0))), [Share, Duplicate, Delete]);
+            assert_eq!(
+                actions(&Card::Saved(saved("installed", kind, 0))),
+                [Share, Duplicate, Delete]
+            );
         }
     }
 }

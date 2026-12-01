@@ -1,10 +1,10 @@
-use crate::libs::audio::{ AudioCommand, AudioContext };
-use crate::libs::device_manager::{ DeviceInfo, DeviceManager };
-use crate::libs::input_device_manager::{ InputDeviceInfo, InputDeviceManager };
+use crate::libs::audio::{AudioCommand, AudioContext};
+use crate::libs::device_manager::{DeviceInfo, DeviceManager};
+use crate::libs::input_device_manager::{InputDeviceInfo, InputDeviceManager};
 use crate::utils::config::use_config;
 use dioxus::prelude::*;
-use lucide_dioxus::{ Headphones, Keyboard, Mouse, RefreshCw };
-use std::sync::{ Arc, Mutex, OnceLock };
+use lucide_dioxus::{Headphones, Keyboard, Mouse, RefreshCw};
+use std::sync::{Arc, Mutex, OnceLock};
 
 #[derive(Clone, PartialEq, Copy)]
 pub enum DeviceType {
@@ -39,7 +39,10 @@ fn mark_devices_enumerated() {
 }
 
 fn have_devices_been_enumerated() -> bool {
-    devices_enumerated_flag().lock().map(|flag| *flag).unwrap_or(false)
+    devices_enumerated_flag()
+        .lock()
+        .map(|flag| *flag)
+        .unwrap_or(false)
 }
 
 fn store_input_devices(devices: &[InputDeviceInfo]) {
@@ -49,7 +52,10 @@ fn store_input_devices(devices: &[InputDeviceInfo]) {
 }
 
 fn cached_input_devices() -> Vec<InputDeviceInfo> {
-    input_device_cache().lock().map(|cache| cache.clone()).unwrap_or_default()
+    input_device_cache()
+        .lock()
+        .map(|cache| cache.clone())
+        .unwrap_or_default()
 }
 
 /// Tells the Windows input worker host to reload its enabled-device filter,
@@ -96,9 +102,7 @@ pub fn DeviceSelector(props: DeviceSelectorProps) -> Element {
         let Some(selected) = current_selection().0 else {
             return true;
         };
-        audio_devices()
-            .iter()
-            .any(|device| device.id == selected)
+        audio_devices().iter().any(|device| device.id == selected)
     });
 
     // Load devices from cache (audio) or fresh (input devices)
@@ -121,13 +125,19 @@ pub fn DeviceSelector(props: DeviceSelectorProps) -> Element {
                         // Use cached audio devices to avoid enumeration interference
                         match DeviceManager::get_cached_output_devices() {
                             Ok(device_list) => {
-                                crate::always_print!("✅ [DeviceSelector] Loaded {} cached audio devices", device_list.len());
+                                crate::always_print!(
+                                    "✅ [DeviceSelector] Loaded {} cached audio devices",
+                                    device_list.len()
+                                );
                                 audio_devices.set(device_list);
                                 mark_devices_enumerated();
                                 has_loaded.set(true);
                             }
                             Err(e) => {
-                                crate::always_print!("❌ [DeviceSelector] Failed to load cached devices: {}", e);
+                                crate::always_print!(
+                                    "❌ [DeviceSelector] Failed to load cached devices: {}",
+                                    e
+                                );
                                 error_message.set(format!("Failed to load audio devices: {}", e));
                                 mark_devices_enumerated();
                                 has_loaded.set(true);
@@ -138,14 +148,20 @@ pub fn DeviceSelector(props: DeviceSelectorProps) -> Element {
                         // Input devices don't interfere with audio, load fresh
                         match InputDeviceManager::get_devices() {
                             Ok(device_list) => {
-                                crate::always_print!("✅ [DeviceSelector] Loaded {} input devices", device_list.len());
+                                crate::always_print!(
+                                    "✅ [DeviceSelector] Loaded {} input devices",
+                                    device_list.len()
+                                );
                                 store_input_devices(&device_list);
                                 input_devices.set(device_list);
                                 mark_devices_enumerated();
                                 has_loaded.set(true);
                             }
                             Err(e) => {
-                                crate::always_print!("❌ [DeviceSelector] Failed to load input devices: {}", e);
+                                crate::always_print!(
+                                    "❌ [DeviceSelector] Failed to load input devices: {}",
+                                    e
+                                );
                                 error_message.set(format!("Failed to load input devices: {}", e));
                                 mark_devices_enumerated();
                                 has_loaded.set(true);
@@ -166,18 +182,25 @@ pub fn DeviceSelector(props: DeviceSelectorProps) -> Element {
 
         use_callback(move |_| {
             spawn(async move {
-                crate::always_print!("🔄 [DeviceSelector] User clicked refresh - re-enumerating devices...");
+                crate::always_print!(
+                    "🔄 [DeviceSelector] User clicked refresh - re-enumerating devices..."
+                );
                 match device_type {
                     DeviceType::AudioOutput => {
                         // Refresh audio device cache
                         match DeviceManager::refresh_cache() {
                             Ok(_) => {
-                                crate::always_print!("✅ [DeviceSelector] Audio cache refreshed successfully");
+                                crate::always_print!(
+                                    "✅ [DeviceSelector] Audio cache refreshed successfully"
+                                );
                                 // Reload from refreshed cache
                                 load_cached.call(());
                             }
                             Err(e) => {
-                                crate::always_print!("❌ [DeviceSelector] Failed to refresh audio cache: {}", e);
+                                crate::always_print!(
+                                    "❌ [DeviceSelector] Failed to refresh audio cache: {}",
+                                    e
+                                );
                             }
                         }
                     }
@@ -281,11 +304,9 @@ pub fn DeviceSelector(props: DeviceSelectorProps) -> Element {
                     } else {
                         Some(device_id_clone.clone())
                     };
-                    update_config(
-                        Box::new(move |config| {
-                            config.selected_audio_device = switch_target.clone();
-                        })
-                    );
+                    update_config(Box::new(move |config| {
+                        config.selected_audio_device = switch_target.clone();
+                    }));
 
                     // Apply at runtime: the audio engine and ambiance
                     // player both switch immediately, not just on next
@@ -300,28 +321,24 @@ pub fn DeviceSelector(props: DeviceSelectorProps) -> Element {
                 }
                 DeviceType::Keyboard => {
                     let device_id_clone = device_id.clone();
-                    update_config(
-                        Box::new(move |config| {
-                            if config.enabled_keyboards.contains(&device_id_clone) {
-                                config.enabled_keyboards.retain(|id| id != &device_id_clone);
-                            } else {
-                                config.enabled_keyboards.push(device_id_clone);
-                            }
-                        })
-                    );
+                    update_config(Box::new(move |config| {
+                        if config.enabled_keyboards.contains(&device_id_clone) {
+                            config.enabled_keyboards.retain(|id| id != &device_id_clone);
+                        } else {
+                            config.enabled_keyboards.push(device_id_clone);
+                        }
+                    }));
                     notify_input_filter_changed();
                 }
                 DeviceType::Mouse => {
                     let device_id_clone = device_id.clone();
-                    update_config(
-                        Box::new(move |config| {
-                            if config.enabled_mice.contains(&device_id_clone) {
-                                config.enabled_mice.retain(|id| id != &device_id_clone);
-                            } else {
-                                config.enabled_mice.push(device_id_clone);
-                            }
-                        })
-                    );
+                    update_config(Box::new(move |config| {
+                        if config.enabled_mice.contains(&device_id_clone) {
+                            config.enabled_mice.retain(|id| id != &device_id_clone);
+                        } else {
+                            config.enabled_mice.push(device_id_clone);
+                        }
+                    }));
                     notify_input_filter_changed();
                 }
             }
@@ -348,21 +365,34 @@ pub fn DeviceSelector(props: DeviceSelectorProps) -> Element {
             DeviceType::Keyboard | DeviceType::Mouse => {
                 let device_count = enabled_devices.len();
                 if device_count == 0 {
-                    format!("All {}s", match props.device_type {
-                        DeviceType::Keyboard => "Keyboard",
-                        DeviceType::Mouse => "Mouse",
-                        _ => "Device",
-                    })
-                } else {
-                    format!("{} {} Selected", device_count, match props.device_type {
-                        DeviceType::Keyboard => if device_count == 1 {
-                            "Keyboard"
-                        } else {
-                            "Keyboards"
+                    format!(
+                        "All {}s",
+                        match props.device_type {
+                            DeviceType::Keyboard => "Keyboard",
+                            DeviceType::Mouse => "Mouse",
+                            _ => "Device",
                         }
-                        DeviceType::Mouse => if device_count == 1 { "Mouse" } else { "Mice" }
-                        _ => "Devices",
-                    })
+                    )
+                } else {
+                    format!(
+                        "{} {} Selected",
+                        device_count,
+                        match props.device_type {
+                            DeviceType::Keyboard =>
+                                if device_count == 1 {
+                                    "Keyboard"
+                                } else {
+                                    "Keyboards"
+                                },
+                            DeviceType::Mouse =>
+                                if device_count == 1 {
+                                    "Mouse"
+                                } else {
+                                    "Mice"
+                                },
+                            _ => "Devices",
+                        }
+                    )
                 }
             }
         }
@@ -382,12 +412,10 @@ pub fn DeviceSelector(props: DeviceSelectorProps) -> Element {
     });
 
     // Get no devices message
-    let no_devices_message = use_memo(move || {
-        match props.device_type {
-            DeviceType::AudioOutput => "No audio devices found".to_string(),
-            DeviceType::Keyboard => "No keyboard devices found".to_string(),
-            DeviceType::Mouse => "No mouse devices found".to_string(),
-        }
+    let no_devices_message = use_memo(move || match props.device_type {
+        DeviceType::AudioOutput => "No audio devices found".to_string(),
+        DeviceType::Keyboard => "No keyboard devices found".to_string(),
+        DeviceType::Mouse => "No mouse devices found".to_string(),
     });
 
     // Combined device list for audio (includes system default)
@@ -420,21 +448,16 @@ pub fn DeviceSelector(props: DeviceSelectorProps) -> Element {
     });
 
     // Helper function to render device icon
-    let device_icon = move || {
-        match props.device_type {
-            DeviceType::AudioOutput =>
-                rsx! {
-                    Headphones { class: "w-4 h-4" }
-                },
-            DeviceType::Keyboard =>
-                rsx! {
-                    Keyboard { class: "w-4 h-4" }
-                },
-            DeviceType::Mouse =>
-                rsx! {
-                    Mouse { class: "w-4 h-4" }
-                },
-        }
+    let device_icon = move || match props.device_type {
+        DeviceType::AudioOutput => rsx! {
+            Headphones { class: "w-4 h-4" }
+        },
+        DeviceType::Keyboard => rsx! {
+            Keyboard { class: "w-4 h-4" }
+        },
+        DeviceType::Mouse => rsx! {
+            Mouse { class: "w-4 h-4" }
+        },
     };
 
     rsx! {
@@ -539,7 +562,7 @@ pub fn DeviceSelector(props: DeviceSelectorProps) -> Element {
                             div { class: "space-y-2",
                                 // Available input devices
                                 for device in input_devices().iter() {
-                                    label { 
+                                    label {
                                         key: "{device.id}",
                                         class: "flex items-center gap-3 p-3 rounded-lg hover:bg-base-100 cursor-pointer transition-colors",
                                         input {

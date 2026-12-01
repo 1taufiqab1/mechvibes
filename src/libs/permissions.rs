@@ -22,10 +22,10 @@
 use block2::RcBlock;
 use macos_accessibility_client::accessibility::application_is_trusted;
 use objc2::msg_send;
-use objc2::rc::{ Allocated, Retained };
+use objc2::rc::{Allocated, Retained};
 use objc2::runtime::AnyClass;
 use objc2::runtime::AnyObject;
-use objc2_foundation::{ NSRange, NSString };
+use objc2_foundation::{NSRange, NSString};
 use std::cell::RefCell;
 use std::ffi::c_void;
 use std::time::Duration;
@@ -48,7 +48,7 @@ unsafe extern "C" {
         when: u64,
         queue: *const c_void,
         context: *mut c_void,
-        work: extern "C" fn(*mut c_void)
+        work: extern "C" fn(*mut c_void),
     );
     fn pthread_main_np() -> i32;
 }
@@ -124,7 +124,9 @@ pub fn wait_until_granted(mut is_granted: impl FnMut() -> bool, mut wait: impl F
 /// it on the next check, so the focused-window listener can start without a
 /// restart.
 pub fn wait_for_accessibility() {
-    wait_until_granted(application_is_trusted, || std::thread::sleep(CHECK_INTERVAL));
+    wait_until_granted(application_is_trusted, || {
+        std::thread::sleep(CHECK_INTERVAL)
+    });
 }
 
 /// Remembers the last status seen. Returns the new status when it differs from
@@ -160,7 +162,9 @@ thread_local! {
 pub fn watch(on_change: impl FnMut(PermissionStatus) + 'static) {
     // SAFETY: a plain query with no arguments.
     if unsafe { pthread_main_np() } != 1 {
-        crate::always_eprint!("❌ Permission watcher must be started on the main thread; not started");
+        crate::always_eprint!(
+            "❌ Permission watcher must be started on the main thread; not started"
+        );
         return;
     }
     WATCHER.with(|watcher| {
@@ -176,7 +180,12 @@ fn schedule_next_check() {
     // SAFETY: schedules a plain C function on the main queue; it takes no context.
     unsafe {
         let when = dispatch_time(DISPATCH_TIME_NOW, CHECK_INTERVAL.as_nanos() as i64);
-        dispatch_after_f(when, &raw const _dispatch_main_q, std::ptr::null_mut(), check_now);
+        dispatch_after_f(
+            when,
+            &raw const _dispatch_main_q,
+            std::ptr::null_mut(),
+            check_now,
+        );
     }
 }
 
@@ -194,7 +203,11 @@ extern "C" fn check_now(_: *mut c_void) {
 /// The tray item text for one permission: a status line when granted, and the
 /// action to take when it is not.
 pub fn menu_text(name: &str, granted: bool) -> String {
-    if granted { format!("{name}: Granted") } else { format!("Grant {name}…") }
+    if granted {
+        format!("{name}: Granted")
+    } else {
+        format!("Grant {name}…")
+    }
 }
 
 /// A colour as 0.0-1.0 sRGB channels.
@@ -219,9 +232,18 @@ struct Pair {
 //
 // The dark red is a lighter coral than a true red on purpose: red is a dark
 // colour, and a saturated one cannot reach 4.5:1 on a dark menu.
-const LABEL: Pair = Pair { light: hex(0x55, 0x55, 0x55), dark: hex(0xD2, 0xD2, 0xD2) };
-const GRANTED_GREEN: Pair = Pair { light: hex(0x0F, 0x6B, 0x2A), dark: hex(0x5C, 0xE6, 0x7A) };
-const MISSING_RED: Pair = Pair { light: hex(0xC4, 0x00, 0x1A), dark: hex(0xFF, 0xA8, 0xA0) };
+const LABEL: Pair = Pair {
+    light: hex(0x55, 0x55, 0x55),
+    dark: hex(0xD2, 0xD2, 0xD2),
+};
+const GRANTED_GREEN: Pair = Pair {
+    light: hex(0x0F, 0x6B, 0x2A),
+    dark: hex(0x5C, 0xE6, 0x7A),
+};
+const MISSING_RED: Pair = Pair {
+    light: hex(0xC4, 0x00, 0x1A),
+    dark: hex(0xFF, 0xA8, 0xA0),
+};
 
 fn srgb_color((r, g, b): Rgb) -> Option<Retained<AnyObject>> {
     let class = AnyClass::get(c"NSColor")?;
@@ -249,7 +271,11 @@ fn is_dark_appearance(appearance: *mut AnyObject) -> bool {
 fn adaptive_color(pair: &'static Pair) -> Option<Retained<AnyObject>> {
     let class = AnyClass::get(c"NSColor")?;
     let provider = RcBlock::new(move |appearance: *mut AnyObject| -> *mut AnyObject {
-        let rgb = if is_dark_appearance(appearance) { pair.dark } else { pair.light };
+        let rgb = if is_dark_appearance(appearance) {
+            pair.dark
+        } else {
+            pair.light
+        };
         match srgb_color(rgb) {
             // A block returns an autoreleased object, so ownership passes to the caller.
             Some(color) => Retained::autorelease_return(color),
@@ -257,7 +283,9 @@ fn adaptive_color(pair: &'static Pair) -> Option<Retained<AnyObject>> {
         }
     });
     // SAFETY: a class method taking an optional name and a block; NSColor copies the block.
-    unsafe { msg_send![class, colorWithName: std::ptr::null::<AnyObject>(), dynamicProvider: &*provider] }
+    unsafe {
+        msg_send![class, colorWithName: std::ptr::null::<AnyObject>(), dynamicProvider: &*provider]
+    }
 }
 
 /// The part of a granted line that is not "Granted".
@@ -291,7 +319,10 @@ fn menu_font() -> Option<Retained<AnyObject>> {
 pub fn granted_word_range(name: &str) -> (usize, usize) {
     let text = menu_text(name, true);
     let prefix = text.len() - GRANTED.len();
-    (text[..prefix].encode_utf16().count(), GRANTED.encode_utf16().count())
+    (
+        text[..prefix].encode_utf16().count(),
+        GRANTED.encode_utf16().count(),
+    )
 }
 
 /// Marks the menu item at `index` with `tag`, so that `style_menu_item` can find
@@ -356,7 +387,11 @@ pub fn style_menu_item(ns_menu: *mut c_void, tag: isize, name: &str, granted: bo
 
         // The base colour of the whole string; the word "Granted" is then picked
         // out on top of it.
-        let base_color = if granted { label_color() } else { missing_color() };
+        let base_color = if granted {
+            label_color()
+        } else {
+            missing_color()
+        };
         let label = menu_text(name, granted);
         let (Some(base_color), Some(font)) = (base_color, menu_font()) else {
             return;
@@ -425,13 +460,19 @@ mod tests {
     #[test]
     fn a_granted_permission_reads_as_a_status() {
         assert_eq!(menu_text("Accessibility", true), "Accessibility: Granted");
-        assert_eq!(menu_text("Input Monitoring", true), "Input Monitoring: Granted");
+        assert_eq!(
+            menu_text("Input Monitoring", true),
+            "Input Monitoring: Granted"
+        );
     }
 
     #[test]
     fn a_missing_permission_reads_as_the_action_to_take() {
         assert_eq!(menu_text("Accessibility", false), "Grant Accessibility…");
-        assert_eq!(menu_text("Input Monitoring", false), "Grant Input Monitoring…");
+        assert_eq!(
+            menu_text("Input Monitoring", false),
+            "Grant Input Monitoring…"
+        );
     }
 
     /// Reading the state must never block on or raise a system prompt, because
@@ -457,7 +498,8 @@ mod tests {
     fn native_menu_with_item(title: &str) -> (Retained<AnyObject>, *mut AnyObject) {
         unsafe {
             let menu: Retained<AnyObject> = msg_send![AnyClass::get(c"NSMenu").unwrap(), new];
-            let allocated: Allocated<AnyObject> = msg_send![AnyClass::get(c"NSMenuItem").unwrap(), alloc];
+            let allocated: Allocated<AnyObject> =
+                msg_send![AnyClass::get(c"NSMenuItem").unwrap(), alloc];
             let item: Retained<AnyObject> = msg_send![
                 allocated,
                 initWithTitle: &*NSString::from_str(title),
@@ -489,10 +531,12 @@ mod tests {
     /// light and dark.
     fn srgba(color: &AnyObject) -> (Rgb, f64) {
         unsafe {
-            let space: Retained<AnyObject> = msg_send![AnyClass::get(c"NSColorSpace").unwrap(), sRGBColorSpace];
+            let space: Retained<AnyObject> =
+                msg_send![AnyClass::get(c"NSColorSpace").unwrap(), sRGBColorSpace];
             let converted: Retained<AnyObject> = msg_send![color, colorUsingColorSpace: &*space];
             let (mut r, mut g, mut b, mut a) = (0f64, 0f64, 0f64, 0f64);
-            let _: () = msg_send![&*converted, getRed: &mut r, green: &mut g, blue: &mut b, alpha: &mut a];
+            let _: () =
+                msg_send![&*converted, getRed: &mut r, green: &mut g, blue: &mut b, alpha: &mut a];
             ((r, g, b), a)
         }
     }
@@ -516,7 +560,8 @@ mod tests {
             let font = attribute(NSFontAttributeName).expect("a font on every character");
             let font_name: Retained<NSString> = msg_send![&*font, fontName];
             let font_size: f64 = msg_send![&*font, pointSize];
-            let (foreground, foreground_alpha) = srgba(&attribute(NSForegroundColorAttributeName).expect("a text colour"));
+            let (foreground, foreground_alpha) =
+                srgba(&attribute(NSForegroundColorAttributeName).expect("a text colour"));
             Drawn {
                 text: text.to_string(),
                 foreground,
@@ -543,7 +588,8 @@ mod tests {
         unsafe {
             let class = AnyClass::get(c"NSAppearance").unwrap();
             let original: Option<Retained<AnyObject>> = msg_send![class, currentAppearance];
-            let appearance: Retained<AnyObject> = msg_send![class, appearanceNamed: &*NSString::from_str(name)];
+            let appearance: Retained<AnyObject> =
+                msg_send![class, appearanceNamed: &*NSString::from_str(name)];
             let _: () = msg_send![class, setCurrentAppearance: &*appearance];
             let result = f();
             if let Some(original) = original {
@@ -565,7 +611,11 @@ mod tests {
     /// WCAG contrast ratio of text `fg` (with alpha) drawn over an opaque `bg`.
     fn contrast(fg: Rgb, alpha: f64, bg: Rgb) -> f64 {
         fn linear(c: f64) -> f64 {
-            if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+            if c <= 0.03928 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
         }
         fn luminance(c: Rgb) -> f64 {
             0.2126 * linear(c.0) + 0.7152 * linear(c.1) + 0.0722 * linear(c.2)
@@ -596,7 +646,11 @@ mod tests {
     /// Contrast of character `index` against the stand-in menu of `appearance`.
     fn contrast_of(item: *mut AnyObject, index: usize, appearance: &str) -> f64 {
         let (rgb, alpha) = resolved(item, index, appearance);
-        let menu = if appearance == DARK { DARK_MENU } else { LIGHT_MENU };
+        let menu = if appearance == DARK {
+            DARK_MENU
+        } else {
+            LIGHT_MENU
+        };
         contrast(rgb, alpha, menu)
     }
 
@@ -613,8 +667,14 @@ mod tests {
 
     #[test]
     fn the_granted_word_is_found_by_its_utf16_range() {
-        assert_eq!(granted_word_range("Accessibility"), ("Accessibility: ".len(), "Granted".len()));
-        assert_eq!(granted_word_range("Input Monitoring"), ("Input Monitoring: ".len(), "Granted".len()));
+        assert_eq!(
+            granted_word_range("Accessibility"),
+            ("Accessibility: ".len(), "Granted".len())
+        );
+        assert_eq!(
+            granted_word_range("Input Monitoring"),
+            ("Input Monitoring: ".len(), "Granted".len())
+        );
     }
 
     /// Clearly green: the green channel well ahead of both others. Not tied to
@@ -632,7 +692,12 @@ mod tests {
     #[test]
     fn a_granted_line_has_a_grey_label_and_only_the_word_granted_in_green() {
         let (menu, item) = native_menu_with_item("placeholder");
-        style_menu_item(Retained::as_ptr(&menu) as *mut c_void, ACCESSIBILITY_TAG, "Accessibility", true);
+        style_menu_item(
+            Retained::as_ptr(&menu) as *mut c_void,
+            ACCESSIBILITY_TAG,
+            "Accessibility",
+            true,
+        );
 
         let (start, _) = granted_word_range("Accessibility");
         let last = start + "Granted".len() - 1;
@@ -644,13 +709,31 @@ mod tests {
             let space = resolved(item, start - 1, appearance).0;
             let first = resolved(item, start, appearance).0;
             let end = resolved(item, last, appearance).0;
-            assert!(is_neutral(label), "{appearance}: the label is a grey, not a hue, was {label:?}");
-            assert!(close(colon, label) && close(space, label), "{appearance}: the colon and space stay the label colour");
-            assert!(is_green(first), "{appearance}: \"Granted\" should read as green, was {first:?}");
-            assert!(close(first, end), "{appearance}: the whole word is one green, to its last letter");
-            assert!(!close(label, first), "{appearance}: the label and the word are different colours");
+            assert!(
+                is_neutral(label),
+                "{appearance}: the label is a grey, not a hue, was {label:?}"
+            );
+            assert!(
+                close(colon, label) && close(space, label),
+                "{appearance}: the colon and space stay the label colour"
+            );
+            assert!(
+                is_green(first),
+                "{appearance}: \"Granted\" should read as green, was {first:?}"
+            );
+            assert!(
+                close(first, end),
+                "{appearance}: the whole word is one green, to its last letter"
+            );
+            assert!(
+                !close(label, first),
+                "{appearance}: the label and the word are different colours"
+            );
         }
-        assert!(!drawn_at(item, 0).has_background, "a granted line has no background fill");
+        assert!(
+            !drawn_at(item, 0).has_background,
+            "a granted line has no background fill"
+        );
         assert!(!drawn_at(item, start).has_background);
     }
 
@@ -659,12 +742,26 @@ mod tests {
     #[test]
     fn every_permission_colour_is_readable_in_both_light_and_dark_menus() {
         let (menu, granted) = native_menu_with_item("placeholder");
-        style_menu_item(Retained::as_ptr(&menu) as *mut c_void, ACCESSIBILITY_TAG, "Accessibility", true);
+        style_menu_item(
+            Retained::as_ptr(&menu) as *mut c_void,
+            ACCESSIBILITY_TAG,
+            "Accessibility",
+            true,
+        );
         let (menu, missing) = native_menu_with_item("placeholder");
-        style_menu_item(Retained::as_ptr(&menu) as *mut c_void, ACCESSIBILITY_TAG, "Accessibility", false);
+        style_menu_item(
+            Retained::as_ptr(&menu) as *mut c_void,
+            ACCESSIBILITY_TAG,
+            "Accessibility",
+            false,
+        );
         let (start, _) = granted_word_range("Accessibility");
 
-        for (what, item, index) in [("label", granted, 0), ("Granted", granted, start), ("Grant line", missing, 0)] {
+        for (what, item, index) in [
+            ("label", granted, 0),
+            ("Granted", granted, start),
+            ("Grant line", missing, 0),
+        ] {
             for appearance in [LIGHT, DARK] {
                 let ratio = contrast_of(item, index, appearance);
                 assert!(
@@ -677,7 +774,10 @@ mod tests {
             let light = resolved(item, index, LIGHT).0;
             let dark = resolved(item, index, DARK).0;
             let brightness = |c: Rgb| c.0 + c.1 + c.2;
-            assert!(brightness(light) < brightness(dark), "{what}: should be darker on light ({light:?}) than on dark ({dark:?})");
+            assert!(
+                brightness(light) < brightness(dark),
+                "{what}: should be darker on light ({light:?}) than on dark ({dark:?})"
+            );
         }
     }
 
@@ -685,9 +785,15 @@ mod tests {
     /// in at least one appearance, or the threshold would prove nothing.
     #[test]
     fn the_system_colours_they_replace_fail_it() {
-        for name in [c"systemGrayColor", c"secondaryLabelColor", c"systemGreenColor", c"systemRedColor"] {
+        for name in [
+            c"systemGrayColor",
+            c"secondaryLabelColor",
+            c"systemGreenColor",
+            c"systemRedColor",
+        ] {
             let selector = objc2::runtime::Sel::register(name);
-            let color: Retained<AnyObject> = unsafe { msg_send![AnyClass::get(c"NSColor").unwrap(), performSelector: selector] };
+            let color: Retained<AnyObject> =
+                unsafe { msg_send![AnyClass::get(c"NSColor").unwrap(), performSelector: selector] };
             let worst = [(LIGHT, LIGHT_MENU), (DARK, DARK_MENU)]
                 .into_iter()
                 .map(|(appearance, menu)| {
@@ -695,7 +801,10 @@ mod tests {
                     contrast(rgb, alpha, menu)
                 })
                 .fold(f64::MAX, f64::min);
-            assert!(worst < MIN_CONTRAST, "{name:?} measured {worst:.2}:1 at worst, so it should have failed");
+            assert!(
+                worst < MIN_CONTRAST,
+                "{name:?} measured {worst:.2}:1 at worst, so it should have failed"
+            );
         }
     }
 
@@ -708,7 +817,8 @@ mod tests {
         let menu_ptr = Retained::as_ptr(&menu) as *mut c_void;
 
         let above = unsafe {
-            let allocated: Allocated<AnyObject> = msg_send![AnyClass::get(c"NSMenuItem").unwrap(), alloc];
+            let allocated: Allocated<AnyObject> =
+                msg_send![AnyClass::get(c"NSMenuItem").unwrap(), alloc];
             let item: Retained<AnyObject> = msg_send![
                 allocated,
                 initWithTitle: &*NSString::from_str("added later"),
@@ -718,15 +828,23 @@ mod tests {
             let _: () = msg_send![&*menu, insertItem: &*item, atIndex: 0isize];
             item
         };
-        let index_of_tagged: isize = unsafe { msg_send![&*menu, indexOfItemWithTag: ACCESSIBILITY_TAG] };
+        let index_of_tagged: isize =
+            unsafe { msg_send![&*menu, indexOfItemWithTag: ACCESSIBILITY_TAG] };
         assert_eq!(index_of_tagged, 1, "the tagged item moved down one place");
 
         style_menu_item(menu_ptr, ACCESSIBILITY_TAG, "Accessibility", true);
 
-        assert_eq!(drawn_at(tagged, 0).text, "Accessibility: Granted", "the tagged item was styled");
+        assert_eq!(
+            drawn_at(tagged, 0).text,
+            "Accessibility: Granted",
+            "the tagged item was styled"
+        );
         let above_title: Option<Retained<AnyObject>> =
             unsafe { msg_send![Retained::as_ptr(&above) as *mut AnyObject, attributedTitle] };
-        assert!(above_title.is_none(), "the item that took the old index was left alone");
+        assert!(
+            above_title.is_none(),
+            "the item that took the old index was left alone"
+        );
     }
 
     #[test]
@@ -750,31 +868,56 @@ mod tests {
                 checks += 1;
                 checks > 3 // missing for three checks, granted on the fourth
             },
-            || waits += 1
+            || waits += 1,
         );
         assert!(waited, "it had to wait");
         assert_eq!(waits, 3, "one wait after each failed check");
-        assert_eq!(checks, 4, "and it stopped checking as soon as it was granted");
+        assert_eq!(
+            checks, 4,
+            "and it stopped checking as soon as it was granted"
+        );
     }
 
     fn status(accessibility: bool, input_monitoring: bool) -> PermissionStatus {
-        PermissionStatus { accessibility, input_monitoring }
+        PermissionStatus {
+            accessibility,
+            input_monitoring,
+        }
     }
 
     #[test]
     fn a_change_is_reported_once_and_a_repeat_is_not() {
         let mut last = Some(status(false, false));
         assert_eq!(observe(&mut last, status(false, false)), None, "unchanged");
-        assert_eq!(observe(&mut last, status(true, false)), Some(status(true, false)), "granted");
-        assert_eq!(observe(&mut last, status(true, false)), None, "the same again");
-        assert_eq!(observe(&mut last, status(true, true)), Some(status(true, true)), "the other one granted");
-        assert_eq!(observe(&mut last, status(false, true)), Some(status(false, true)), "revoked");
+        assert_eq!(
+            observe(&mut last, status(true, false)),
+            Some(status(true, false)),
+            "granted"
+        );
+        assert_eq!(
+            observe(&mut last, status(true, false)),
+            None,
+            "the same again"
+        );
+        assert_eq!(
+            observe(&mut last, status(true, true)),
+            Some(status(true, true)),
+            "the other one granted"
+        );
+        assert_eq!(
+            observe(&mut last, status(false, true)),
+            Some(status(false, true)),
+            "revoked"
+        );
     }
 
     #[test]
     fn the_first_reading_is_always_reported() {
         let mut last = None;
-        assert_eq!(observe(&mut last, status(true, true)), Some(status(true, true)));
+        assert_eq!(
+            observe(&mut last, status(true, true)),
+            Some(status(true, true))
+        );
     }
 
     /// Control for the "no background" assertions: the check must be able to see
@@ -783,13 +926,17 @@ mod tests {
     fn the_background_check_does_see_a_background_when_there_is_one() {
         let (_menu, item) = native_menu_with_item("placeholder");
         unsafe {
-            let attributes: Retained<AnyObject> = msg_send![AnyClass::get(c"NSMutableDictionary").unwrap(), new];
+            let attributes: Retained<AnyObject> =
+                msg_send![AnyClass::get(c"NSMutableDictionary").unwrap(), new];
             let red = missing_color().unwrap();
-            let _: () = msg_send![&*attributes, setObject: &*red, forKey: NSBackgroundColorAttributeName];
-            let _: () = msg_send![&*attributes, setObject: &*red, forKey: NSForegroundColorAttributeName];
+            let _: () =
+                msg_send![&*attributes, setObject: &*red, forKey: NSBackgroundColorAttributeName];
+            let _: () =
+                msg_send![&*attributes, setObject: &*red, forKey: NSForegroundColorAttributeName];
             let font = menu_font().unwrap();
             let _: () = msg_send![&*attributes, setObject: &*font, forKey: NSFontAttributeName];
-            let allocated: Allocated<AnyObject> = msg_send![AnyClass::get(c"NSAttributedString").unwrap(), alloc];
+            let allocated: Allocated<AnyObject> =
+                msg_send![AnyClass::get(c"NSAttributedString").unwrap(), alloc];
             let title: Retained<AnyObject> = msg_send![
                 allocated,
                 initWithString: &*NSString::from_str("with a background"),
@@ -803,18 +950,32 @@ mod tests {
     #[test]
     fn a_missing_permission_is_plain_red_text_with_no_background() {
         let (menu, item) = native_menu_with_item("placeholder");
-        style_menu_item(Retained::as_ptr(&menu) as *mut c_void, ACCESSIBILITY_TAG, "Input Monitoring", false);
+        style_menu_item(
+            Retained::as_ptr(&menu) as *mut c_void,
+            ACCESSIBILITY_TAG,
+            "Input Monitoring",
+            false,
+        );
 
         let first = drawn_at(item, 0);
         let last = drawn_at(item, "Grant Input Monitoring…".encode_utf16().count() - 1);
-        assert_eq!(first.text, "Grant Input Monitoring…", "the text is the plain label, unpadded");
+        assert_eq!(
+            first.text, "Grant Input Monitoring…",
+            "the text is the plain label, unpadded"
+        );
         for drawn in [&first, &last] {
-            assert!(!drawn.has_background, "same plain background as a granted line");
+            assert!(
+                !drawn.has_background,
+                "same plain background as a granted line"
+            );
         }
         for appearance in [LIGHT, DARK] {
             for index in [0, "Grant Input Monitoring…".encode_utf16().count() - 1] {
                 let red = resolved(item, index, appearance).0;
-                assert!(is_red(red), "{appearance}: the text should be red, was {red:?}");
+                assert!(
+                    is_red(red),
+                    "{appearance}: the text should be red, was {red:?}"
+                );
             }
         }
     }
@@ -824,17 +985,39 @@ mod tests {
     #[test]
     fn both_states_use_the_regular_menu_font_and_size() {
         let (expected_name, expected_size) = menu_font_name_and_size();
-        assert!(!expected_name.to_lowercase().contains("bold"), "the menu font itself is not bold");
+        assert!(
+            !expected_name.to_lowercase().contains("bold"),
+            "the menu font itself is not bold"
+        );
 
-        for (name, granted) in [("Accessibility", true), ("Input Monitoring", true), ("Accessibility", false)] {
+        for (name, granted) in [
+            ("Accessibility", true),
+            ("Input Monitoring", true),
+            ("Accessibility", false),
+        ] {
             let (menu, item) = native_menu_with_item("placeholder");
-            style_menu_item(Retained::as_ptr(&menu) as *mut c_void, ACCESSIBILITY_TAG, name, granted);
+            style_menu_item(
+                Retained::as_ptr(&menu) as *mut c_void,
+                ACCESSIBILITY_TAG,
+                name,
+                granted,
+            );
             let (word_start, _) = granted_word_range(name);
-            let points = if granted { vec![0, word_start] } else { vec![0, 3] };
+            let points = if granted {
+                vec![0, word_start]
+            } else {
+                vec![0, 3]
+            };
             for index in points {
                 let drawn = drawn_at(item, index);
-                assert_eq!(drawn.font_name, expected_name, "{name} granted={granted} at {index}");
-                assert_eq!(drawn.font_size, expected_size, "{name} granted={granted} at {index}");
+                assert_eq!(
+                    drawn.font_name, expected_name,
+                    "{name} granted={granted} at {index}"
+                );
+                assert_eq!(
+                    drawn.font_size, expected_size,
+                    "{name} granted={granted} at {index}"
+                );
             }
         }
     }
@@ -843,16 +1026,34 @@ mod tests {
     fn styling_an_item_that_does_not_exist_does_nothing() {
         let (menu, _item) = native_menu_with_item("only item");
         // A tag nothing carries, and a null menu: neither may crash.
-        style_menu_item(Retained::as_ptr(&menu) as *mut c_void, 0x1234, "Accessibility", true);
-        style_menu_item(std::ptr::null_mut(), ACCESSIBILITY_TAG, "Accessibility", true);
-        tag_menu_item(Retained::as_ptr(&menu) as *mut c_void, 9, INPUT_MONITORING_TAG);
+        style_menu_item(
+            Retained::as_ptr(&menu) as *mut c_void,
+            0x1234,
+            "Accessibility",
+            true,
+        );
+        style_menu_item(
+            std::ptr::null_mut(),
+            ACCESSIBILITY_TAG,
+            "Accessibility",
+            true,
+        );
+        tag_menu_item(
+            Retained::as_ptr(&menu) as *mut c_void,
+            9,
+            INPUT_MONITORING_TAG,
+        );
         tag_menu_item(std::ptr::null_mut(), 0, INPUT_MONITORING_TAG);
     }
 
     #[test]
     fn the_panes_are_real_privacy_deep_links() {
         for pane in [ACCESSIBILITY_PANE, INPUT_MONITORING_PANE] {
-            assert!(pane.starts_with("x-apple.systempreferences:com.apple.preference.security?Privacy_"));
+            assert!(
+                pane.starts_with(
+                    "x-apple.systempreferences:com.apple.preference.security?Privacy_"
+                )
+            );
         }
         assert_ne!(ACCESSIBILITY_PANE, INPUT_MONITORING_PANE);
     }

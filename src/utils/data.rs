@@ -1,37 +1,36 @@
-use serde::{ Deserialize, Serialize };
+use serde::{Deserialize, Serialize};
 /// Data serialization and file management utilities
 use std::fs;
 use std::path::Path;
 
 /// Generic function to load JSON data from file
 pub fn load_json_from_file<T>(file_path: &Path) -> Result<T, String>
-    where T: for<'de> Deserialize<'de>
+where
+    T: for<'de> Deserialize<'de>,
 {
-    let contents = fs
-        ::read_to_string(file_path)
+    let contents = fs::read_to_string(file_path)
         .map_err(|e| format!("Failed to read file '{}': {}", file_path.display(), e))?;
 
-    serde_json
-        ::from_str::<T>(&contents)
+    serde_json::from_str::<T>(&contents)
         .map_err(|e| format!("Failed to parse JSON from '{}': {}", file_path.display(), e))
 }
 
 /// Generic function to save data as JSON to file
-pub fn save_json_to_file<T>(data: &T, file_path: &Path) -> Result<(), String> where T: Serialize {
+pub fn save_json_to_file<T>(data: &T, file_path: &Path) -> Result<(), String>
+where
+    T: Serialize,
+{
     // Ensure parent directory exists
     if let Some(parent) = file_path.parent() {
-        fs
-            ::create_dir_all(parent)
+        fs::create_dir_all(parent)
             .map_err(|e| format!("Failed to create directory '{}': {}", parent.display(), e))?;
     }
 
-    let contents = serde_json
-        ::to_string_pretty(data)
+    let contents = serde_json::to_string_pretty(data)
         .map_err(|e| format!("Failed to serialize data: {}", e))?;
 
-    fs::write(file_path, contents).map_err(|e|
-        format!("Failed to write file '{}': {}", file_path.display(), e)
-    )
+    fs::write(file_path, contents)
+        .map_err(|e| format!("Failed to write file '{}': {}", file_path.display(), e))
 }
 
 /// Save data as JSON, leaving either the old file or the complete new one at
@@ -48,16 +47,15 @@ pub fn save_json_to_file<T>(data: &T, file_path: &Path) -> Result<(), String> wh
 /// The temp file is a sibling rather than in the system temp dir so the rename
 /// stays within one filesystem, where it is atomic.
 pub fn save_json_to_file_atomically<T>(data: &T, file_path: &Path) -> Result<(), String>
-    where T: Serialize
+where
+    T: Serialize,
 {
     if let Some(parent) = file_path.parent() {
-        fs
-            ::create_dir_all(parent)
+        fs::create_dir_all(parent)
             .map_err(|e| format!("Failed to create directory '{}': {}", parent.display(), e))?;
     }
 
-    let contents = serde_json
-        ::to_string_pretty(data)
+    let contents = serde_json::to_string_pretty(data)
         .map_err(|e| format!("Failed to serialize data: {}", e))?;
 
     // Process id in the name so two copies of the app pointed at the same data
@@ -68,9 +66,8 @@ pub fn save_json_to_file_atomically<T>(data: &T, file_path: &Path) -> Result<(),
         std::path::PathBuf::from(name)
     };
 
-    fs::write(&temp_path, contents).map_err(|e|
-        format!("Failed to write file '{}': {}", temp_path.display(), e)
-    )?;
+    fs::write(&temp_path, contents)
+        .map_err(|e| format!("Failed to write file '{}': {}", temp_path.display(), e))?;
 
     fs::rename(&temp_path, file_path).map_err(|e| {
         // Leaving the temp file behind would accumulate one per failed save.

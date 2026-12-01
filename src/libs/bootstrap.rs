@@ -33,16 +33,15 @@ pub fn start_input_capture_with_focus(
     keyboard_tx: Sender<String>,
     mouse_tx: Sender<String>,
     hotkey_tx: Sender<String>,
-    window_focused: std::sync::Arc<std::sync::Mutex<bool>>
+    window_focused: std::sync::Arc<std::sync::Mutex<bool>>,
 ) {
     #[cfg(target_os = "linux")]
     {
-        use crate::libs::input_listener::start_unified_input_listener;
         use crate::libs::focused_input_listener::start_focused_keyboard_listener;
+        use crate::libs::input_listener::start_unified_input_listener;
 
-        let display_server = std::env
-            ::var("XDG_SESSION_TYPE")
-            .unwrap_or_else(|_| "x11".to_string());
+        let display_server =
+            std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "x11".to_string());
         crate::debug_print!("🔍 Detected display server: {}", display_server);
 
         // One input source per session, picked once here, so no key or click
@@ -60,7 +59,7 @@ pub fn start_input_capture_with_focus(
             crate::libs::evdev_input_listener::start_evdev_input_listener(
                 keyboard_tx,
                 mouse_tx,
-                hotkey_tx
+                hotkey_tx,
             );
         } else if display_server == "wayland" {
             // No readable device, so keys stay silent on Wayland until the
@@ -76,7 +75,7 @@ pub fn start_input_capture_with_focus(
                 mouse_tx,
                 hotkey_tx,
                 Some(always_focused),
-                None
+                None,
             );
         } else {
             // X11 without access to /dev/input: the older hybrid, which still
@@ -91,7 +90,7 @@ pub fn start_input_capture_with_focus(
                 mouse_tx,
                 hotkey_tx,
                 Some(window_focused.clone()),
-                None
+                None,
             );
 
             crate::debug_print!("🎮 Starting focused keyboard listener (X11 mode - focused)...");
@@ -107,8 +106,8 @@ pub fn start_input_capture_with_focus(
     // which works while unfocused only.
     #[cfg(target_os = "windows")]
     {
-        use crate::libs::input_listener::start_unified_input_listener;
         use crate::libs::focused_input_listener::start_focused_keyboard_listener;
+        use crate::libs::input_listener::start_unified_input_listener;
 
         let fallback_keyboard_tx = keyboard_tx.clone();
         let fallback_mouse_tx = mouse_tx.clone();
@@ -126,10 +125,10 @@ pub fn start_input_capture_with_focus(
                     fallback_mouse_tx,
                     fallback_hotkey_tx,
                     Some(fallback_focus.clone()),
-                    None
+                    None,
                 );
                 start_focused_keyboard_listener(fallback_keyboard_tx, fallback_focus);
-            })
+            }),
         );
     }
 
@@ -137,8 +136,8 @@ pub fn start_input_capture_with_focus(
     // when unfocused, device_query when focused.
     #[cfg(target_os = "macos")]
     {
-        use crate::libs::input_listener::start_unified_input_listener;
         use crate::libs::focused_input_listener::start_focused_keyboard_listener;
+        use crate::libs::input_listener::start_unified_input_listener;
 
         crate::debug_print!("🎮 Starting unified input listener (unfocused)...");
         start_unified_input_listener(
@@ -146,7 +145,7 @@ pub fn start_input_capture_with_focus(
             mouse_tx,
             hotkey_tx,
             Some(window_focused.clone()),
-            None
+            None,
         );
 
         crate::debug_print!("🎮 Starting focused keyboard listener (focused)...");
@@ -162,13 +161,13 @@ pub fn start_input_capture_with_focus(
 pub fn start_input_capture(
     keyboard_tx: Sender<String>,
     mouse_tx: Sender<String>,
-    hotkey_tx: Sender<String>
+    hotkey_tx: Sender<String>,
 ) {
     start_input_capture_with_focus(
         keyboard_tx,
         mouse_tx,
         hotkey_tx,
-        std::sync::Arc::new(std::sync::Mutex::new(false))
+        std::sync::Arc::new(std::sync::Mutex::new(false)),
     );
 }
 
@@ -208,7 +207,10 @@ mod tests {
     #[test]
     fn windows_capture_starts_the_raw_input_worker_not_rdev() {
         const SOURCE: &str = include_str!("bootstrap.rs");
-        let runtime = SOURCE.split("#[cfg(test)]").next().expect("runtime code precedes tests");
+        let runtime = SOURCE
+            .split("#[cfg(test)]")
+            .next()
+            .expect("runtime code precedes tests");
 
         let windows_block = runtime
             .split("#[cfg(target_os = \"windows\")]")
@@ -238,7 +240,10 @@ mod tests {
     #[test]
     fn the_headless_entry_point_delegates_to_the_shared_wiring() {
         const SOURCE: &str = include_str!("bootstrap.rs");
-        let runtime = SOURCE.split("#[cfg(test)]").next().expect("runtime code precedes tests");
+        let runtime = SOURCE
+            .split("#[cfg(test)]")
+            .next()
+            .expect("runtime code precedes tests");
 
         let headless_fn = runtime
             .split("pub fn start_input_capture(")
@@ -261,7 +266,10 @@ mod tests {
     #[test]
     fn linux_runs_evdev_alone_or_the_older_listeners_never_both() {
         const SOURCE: &str = include_str!("bootstrap.rs");
-        let runtime = SOURCE.split("#[cfg(test)]").next().expect("runtime code precedes tests");
+        let runtime = SOURCE
+            .split("#[cfg(test)]")
+            .next()
+            .expect("runtime code precedes tests");
 
         let evdev_branch = runtime
             .split("if crate::libs::evdev_input_listener::has_readable_input_device() {")
@@ -279,8 +287,8 @@ mod tests {
             );
         }
         assert!(
-            !evdev_branch.contains("start_unified_input_listener") &&
-                !evdev_branch.contains("start_focused_keyboard_listener"),
+            !evdev_branch.contains("start_unified_input_listener")
+                && !evdev_branch.contains("start_focused_keyboard_listener"),
             "nothing may run beside evdev, or every key plays twice"
         );
 
@@ -313,7 +321,10 @@ mod tests {
     #[test]
     fn the_platforms_without_evdev_must_pass_no_pointer_gate() {
         const SOURCE: &str = include_str!("bootstrap.rs");
-        let runtime = SOURCE.split("#[cfg(test)]").next().expect("runtime code precedes tests");
+        let runtime = SOURCE
+            .split("#[cfg(test)]")
+            .next()
+            .expect("runtime code precedes tests");
 
         for platform in ["windows", "macos"] {
             let block = runtime

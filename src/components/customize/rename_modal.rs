@@ -1,7 +1,7 @@
 //! Renames a theme of the user's own.
 
 use crate::state::saved_themes;
-use crate::utils::theme_share::{ clean_name, MAX_NAME_CHARS };
+use crate::utils::theme_share::{MAX_NAME_CHARS, clean_name};
 use dioxus::prelude::*;
 
 /// Said when the name box is left empty.
@@ -83,7 +83,13 @@ mod tests {
     #[test]
     fn a_new_name_is_cleaned_like_every_theme_name() {
         assert_eq!(new_name("  Rainy \n  evening ").unwrap(), "Rainy evening");
-        assert_eq!(new_name(&"A".repeat(MAX_NAME_CHARS + 10)).unwrap().chars().count(), MAX_NAME_CHARS);
+        assert_eq!(
+            new_name(&"A".repeat(MAX_NAME_CHARS + 10))
+                .unwrap()
+                .chars()
+                .count(),
+            MAX_NAME_CHARS
+        );
     }
 
     #[test]

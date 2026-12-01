@@ -32,7 +32,7 @@ unsafe extern "C" {
         address: *const AudioObjectPropertyAddress,
         qualifier_size: u32,
         qualifier: *const c_void,
-        data_size: *mut u32
+        data_size: *mut u32,
     ) -> i32;
 
     fn AudioObjectGetPropertyData(
@@ -41,7 +41,7 @@ unsafe extern "C" {
         qualifier_size: u32,
         qualifier: *const c_void,
         data_size: *mut u32,
-        data: *mut c_void
+        data: *mut c_void,
     ) -> i32;
 }
 
@@ -77,7 +77,10 @@ impl Detector {
     /// A failed call counts as "not recording".
     pub(super) fn microphone_in_use(&mut self) -> bool {
         match object_list(SYSTEM_OBJECT, PROCESS_OBJECT_LIST) {
-            Some(processes) => processes.into_iter().any(|process| u32_property(process, PROCESS_IS_RUNNING_INPUT, SCOPE_GLOBAL).is_some_and(|running| running != 0)),
+            Some(processes) => processes.into_iter().any(|process| {
+                u32_property(process, PROCESS_IS_RUNNING_INPUT, SCOPE_GLOBAL)
+                    .is_some_and(|running| running != 0)
+            }),
             // Before macOS 14 the process list is an unknown property.
             None => input_only_device_in_use(),
         }
@@ -90,14 +93,23 @@ fn input_only_device_in_use() -> bool {
         return false;
     };
     devices.into_iter().any(|device| {
-        let has_inputs = data_size(device, DEVICE_STREAMS, SCOPE_INPUT).is_some_and(|size| size > 0);
-        let has_outputs = data_size(device, DEVICE_STREAMS, SCOPE_OUTPUT).is_none_or(|size| size > 0);
-        has_inputs && !has_outputs && u32_property(device, DEVICE_IS_RUNNING_SOMEWHERE, SCOPE_GLOBAL).is_some_and(|running| running != 0)
+        let has_inputs =
+            data_size(device, DEVICE_STREAMS, SCOPE_INPUT).is_some_and(|size| size > 0);
+        let has_outputs =
+            data_size(device, DEVICE_STREAMS, SCOPE_OUTPUT).is_none_or(|size| size > 0);
+        has_inputs
+            && !has_outputs
+            && u32_property(device, DEVICE_IS_RUNNING_SOMEWHERE, SCOPE_GLOBAL)
+                .is_some_and(|running| running != 0)
     })
 }
 
 fn address(selector: u32, scope: u32) -> AudioObjectPropertyAddress {
-    AudioObjectPropertyAddress { selector, scope, element: ELEMENT_MAIN }
+    AudioObjectPropertyAddress {
+        selector,
+        scope,
+        element: ELEMENT_MAIN,
+    }
 }
 
 /// The size in bytes of a property's value, or `None` when the object does
@@ -106,7 +118,8 @@ fn data_size(object: AudioObjectId, selector: u32, scope: u32) -> Option<u32> {
     let address = address(selector, scope);
     let mut size = 0u32;
     // SAFETY: `address` and `size` are valid for the call; no qualifier.
-    let status = unsafe { AudioObjectGetPropertyDataSize(object, &address, 0, std::ptr::null(), &mut size) };
+    let status =
+        unsafe { AudioObjectGetPropertyDataSize(object, &address, 0, std::ptr::null(), &mut size) };
     (status == 0).then_some(size)
 }
 
@@ -119,7 +132,14 @@ fn object_list(object: AudioObjectId, selector: u32) -> Option<Vec<AudioObjectId
     // SAFETY: `ids` has room for `size` bytes, and CoreAudio writes at most
     // that many and reports how many it wrote.
     let status = unsafe {
-        AudioObjectGetPropertyData(object, &address, 0, std::ptr::null(), &mut size, ids.as_mut_ptr().cast())
+        AudioObjectGetPropertyData(
+            object,
+            &address,
+            0,
+            std::ptr::null(),
+            &mut size,
+            ids.as_mut_ptr().cast(),
+        )
     };
     if status != 0 {
         return None;
@@ -135,7 +155,14 @@ fn u32_property(object: AudioObjectId, selector: u32, scope: u32) -> Option<u32>
     let mut size = std::mem::size_of::<u32>() as u32;
     // SAFETY: `value` is a `u32` and `size` says so.
     let status = unsafe {
-        AudioObjectGetPropertyData(object, &address, 0, std::ptr::null(), &mut size, (&mut value as *mut u32).cast())
+        AudioObjectGetPropertyData(
+            object,
+            &address,
+            0,
+            std::ptr::null(),
+            &mut size,
+            (&mut value as *mut u32).cast(),
+        )
     };
     (status == 0).then_some(value)
 }

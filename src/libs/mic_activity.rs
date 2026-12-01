@@ -13,7 +13,7 @@
 
 use std::time::Duration;
 
-use crate::libs::audio::engine::{ AudioCommand, AudioEngineHandle };
+use crate::libs::audio::engine::{AudioCommand, AudioEngineHandle};
 
 const POLL_INTERVAL: Duration = Duration::from_secs(1);
 
@@ -42,7 +42,11 @@ pub fn spawn_watcher(engine: AudioEngineHandle) {
             if let Some(command) = command_for_change(last_sent, wanted) {
                 crate::always_print!(
                     "🎙️ [MicActivity] {}",
-                    if wanted { "Microphone in use, muting" } else { "Unmuting" }
+                    if wanted {
+                        "Microphone in use, muting"
+                    } else {
+                        "Unmuting"
+                    }
                 );
                 engine.send(command);
                 last_sent = wanted;
@@ -74,12 +78,10 @@ mod tests {
     #[test]
     fn the_switch_off_never_mutes_and_never_asks_the_microphone() {
         let mut asked = false;
-        assert!(
-            !wanted_mic_mute(false, || {
-                asked = true;
-                true
-            })
-        );
+        assert!(!wanted_mic_mute(false, || {
+            asked = true;
+            true
+        }));
         assert!(!asked, "with the switch off the detector must not run");
     }
 
@@ -93,8 +95,14 @@ mod tests {
     fn the_engine_hears_only_about_changes() {
         assert!(command_for_change(false, false).is_none());
         assert!(command_for_change(true, true).is_none());
-        assert!(matches!(command_for_change(false, true), Some(AudioCommand::SetMicMuted(true))));
-        assert!(matches!(command_for_change(true, false), Some(AudioCommand::SetMicMuted(false))));
+        assert!(matches!(
+            command_for_change(false, true),
+            Some(AudioCommand::SetMicMuted(true))
+        ));
+        assert!(matches!(
+            command_for_change(true, false),
+            Some(AudioCommand::SetMicMuted(false))
+        ));
     }
 
     /// Needs a real microphone, so it only runs on demand:

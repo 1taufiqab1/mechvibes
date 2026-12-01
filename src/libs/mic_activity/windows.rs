@@ -7,15 +7,12 @@
 //! that ended weeks ago.
 
 use windows::Win32::Media::Audio::{
-    eCapture,
-    AudioSessionStateActive,
-    IAudioSessionManager2,
-    IMMDevice,
-    IMMDeviceEnumerator,
-    MMDeviceEnumerator,
-    DEVICE_STATE_ACTIVE,
+    AudioSessionStateActive, DEVICE_STATE_ACTIVE, IAudioSessionManager2, IMMDevice,
+    IMMDeviceEnumerator, MMDeviceEnumerator, eCapture,
 };
-use windows::Win32::System::Com::{ CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED };
+use windows::Win32::System::Com::{
+    CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+};
 
 pub(super) struct Detector {
     enumerator: Option<IMMDeviceEnumerator>,
@@ -33,9 +30,14 @@ impl Detector {
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
         };
         match enumerator {
-            Ok(enumerator) => Self { enumerator: Some(enumerator) },
+            Ok(enumerator) => Self {
+                enumerator: Some(enumerator),
+            },
             Err(e) => {
-                crate::always_eprint!("❌ [MicActivity] Could not open the audio device list: {}", e);
+                crate::always_eprint!(
+                    "❌ [MicActivity] Could not open the audio device list: {}",
+                    e
+                );
                 Self { enumerator: None }
             }
         }

@@ -8,7 +8,7 @@
 
 use crate::state::paths;
 use crate::utils::custom_images;
-use crate::utils::theme_share::{ self, Look, SharedTheme };
+use crate::utils::theme_share::{self, Look, SharedTheme};
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -17,10 +17,22 @@ pub const POINTER_PREFIX: &str = "starter:";
 
 /// The starters, in the order the gallery shows them.
 const FILES: [(&str, &[u8]); 4] = [
-    ("retro-beige", include_bytes!("../../assets/starter-themes/retro-beige.mvtheme")),
-    ("midnight-blue", include_bytes!("../../assets/starter-themes/midnight-blue.mvtheme")),
-    ("rgb-night", include_bytes!("../../assets/starter-themes/rgb-night.mvtheme")),
-    ("rainy-cafe", include_bytes!("../../assets/starter-themes/rainy-cafe.mvtheme")),
+    (
+        "retro-beige",
+        include_bytes!("../../assets/starter-themes/retro-beige.mvtheme"),
+    ),
+    (
+        "midnight-blue",
+        include_bytes!("../../assets/starter-themes/midnight-blue.mvtheme"),
+    ),
+    (
+        "rgb-night",
+        include_bytes!("../../assets/starter-themes/rgb-night.mvtheme"),
+    ),
+    (
+        "rainy-cafe",
+        include_bytes!("../../assets/starter-themes/rainy-cafe.mvtheme"),
+    ),
 ];
 
 /// The address the window loads a starter's images from, for its card.
@@ -45,13 +57,11 @@ pub fn all() -> &'static [StarterTheme] {
 fn read(files: &[(&'static str, &'static [u8])]) -> Vec<StarterTheme> {
     files
         .iter()
-        .filter_map(|&(slug, bytes)| {
-            match theme_share::from_bytes(bytes) {
-                Ok(theme) => Some(StarterTheme { slug, bytes, theme }),
-                Err(e) => {
-                    crate::always_eprint!("❌ The starter theme '{}' could not be read: {}", slug, e);
-                    None
-                }
+        .filter_map(|&(slug, bytes)| match theme_share::from_bytes(bytes) {
+            Ok(theme) => Some(StarterTheme { slug, bytes, theme }),
+            Err(e) => {
+                crate::always_eprint!("❌ The starter theme '{}' could not be read: {}", slug, e);
+                None
             }
         })
         .collect()
@@ -63,7 +73,8 @@ pub fn image(slug: &str, name: &str) -> Option<(&'static [u8], &'static str)> {
     let bytes = all()
         .iter()
         .find(|starter| starter.slug == slug)?
-        .theme.image(name)?;
+        .theme
+        .image(name)?;
     Some((bytes, media_type(bytes)?))
 }
 
@@ -100,12 +111,17 @@ impl StarterTheme {
 
     /// The look its card shows, with its images loaded straight from the app.
     pub fn preview_look(&self) -> Look {
-        self.theme.look_at(|name, _| Some(format!("/{}/{}/{}", IMAGE_ROUTE, self.slug, name)))
+        self.theme
+            .look_at(|name, _| Some(format!("/{}/{}/{}", IMAGE_ROUTE, self.slug, name)))
     }
 
     /// Save its images to the images folder, where `look` says they are.
     pub fn save_images(&self) -> Result<(), String> {
-        self.save_images_in(&paths::data::custom_images_dir(), &paths::data::owned_images_json()).map(|_| ())
+        self.save_images_in(
+            &paths::data::custom_images_dir(),
+            &paths::data::owned_images_json(),
+        )
+        .map(|_| ())
     }
 
     /// `save_images` into `dir`, noting the images it made in the list of
@@ -114,8 +130,7 @@ impl StarterTheme {
     pub(crate) fn save_images_in(&self, dir: &Path, owned: &Path) -> Result<Vec<String>, String> {
         let mut made = Vec::new();
         for (_, bytes) in self.theme.images() {
-            let (name, created) = custom_images
-                ::save_in(dir, owned, bytes, None)
+            let (name, created) = custom_images::save_in(dir, owned, bytes, None)
                 .map_err(|e| format!("Could not save the theme's images. {}", e))?;
             if created {
                 made.push(name);
@@ -129,7 +144,7 @@ impl StarterTheme {
 mod tests {
     use super::*;
     use crate::components::customize::colors_editor_modal::THEME_DEFAULT_CSS;
-    use crate::utils::theme_share::{ safe_theme_css, SharedColors };
+    use crate::utils::theme_share::{SharedColors, safe_theme_css};
     use std::io::Read;
 
     const MAX_FILE_BYTES: usize = 150 * 1024;
@@ -138,11 +153,15 @@ mod tests {
     #[test]
     fn every_starter_reads() {
         for (slug, bytes) in FILES {
-            theme_share::from_bytes(bytes).unwrap_or_else(|e| panic!("'{}' does not read: {}", slug, e));
+            theme_share::from_bytes(bytes)
+                .unwrap_or_else(|e| panic!("'{}' does not read: {}", slug, e));
         }
         assert_eq!(all().len(), FILES.len());
         let names: Vec<&str> = all().iter().map(StarterTheme::name).collect();
-        assert_eq!(names, ["Retro Beige", "Midnight Blue", "RGB Night", "Rainy Cafe"]);
+        assert_eq!(
+            names,
+            ["Retro Beige", "Midnight Blue", "RGB Night", "Rainy Cafe"]
+        );
     }
 
     #[test]
@@ -159,7 +178,11 @@ mod tests {
         slugs.dedup();
         assert_eq!(slugs.len(), FILES.len());
         for slug in slugs {
-            assert!(slug.chars().all(|c| c.is_ascii_lowercase() || c == '-'), "'{}' is a plain slug", slug);
+            assert!(
+                slug.chars().all(|c| c.is_ascii_lowercase() || c == '-'),
+                "'{}' is a plain slug",
+                slug
+            );
         }
     }
 
@@ -170,9 +193,12 @@ mod tests {
 
     /// The images of `starter` that are neither WebP nor JPEG.
     fn heavy_images(starter: &StarterTheme) -> Vec<&str> {
-        starter.theme
+        starter
+            .theme
             .images()
-            .filter(|(_, bytes)| !matches!(theme_share::image_extension(bytes), Some("webp" | "jpg")))
+            .filter(|(_, bytes)| {
+                !matches!(theme_share::image_extension(bytes), Some("webp" | "jpg"))
+            })
             .map(|(name, _)| name)
             .collect()
     }
@@ -180,14 +206,32 @@ mod tests {
     #[test]
     fn starter_images_are_webp_or_jpeg() {
         for starter in all() {
-            assert_eq!(heavy_images(starter), Vec::<&str>::new(), "{}", starter.slug);
+            assert_eq!(
+                heavy_images(starter),
+                Vec::<&str>::new(),
+                "{}",
+                starter.slug
+            );
             for (name, bytes) in starter.theme.images() {
-                assert_eq!(image(starter.slug, name).map(|(served, _)| served), Some(bytes));
+                assert_eq!(
+                    image(starter.slug, name).map(|(served, _)| served),
+                    Some(bytes)
+                );
             }
         }
         // Today no starter has an image, so this shows the check would catch one.
-        let theme = theme_share::from_bytes(include_bytes!("theme_share/fixtures/v1/custom-full.mvtheme")).unwrap();
-        assert_eq!(heavy_images(&StarterTheme { slug: "night", bytes: &[], theme }), ["logo.png"]);
+        let theme = theme_share::from_bytes(include_bytes!(
+            "theme_share/fixtures/v1/custom-full.mvtheme"
+        ))
+        .unwrap();
+        assert_eq!(
+            heavy_images(&StarterTheme {
+                slug: "night",
+                bytes: &[],
+                theme
+            }),
+            ["logo.png"]
+        );
     }
 
     #[test]
@@ -200,18 +244,33 @@ mod tests {
     #[test]
     fn starters_stay_within_the_size_budget() {
         for (slug, bytes) in FILES {
-            assert!(bytes.len() <= MAX_FILE_BYTES, "'{}' is {} bytes", slug, bytes.len());
+            assert!(
+                bytes.len() <= MAX_FILE_BYTES,
+                "'{}' is {} bytes",
+                slug,
+                bytes.len()
+            );
         }
         let total: usize = FILES.iter().map(|(_, bytes)| bytes.len()).sum();
-        assert!(total <= MAX_TOTAL_BYTES, "the starters take {} bytes", total);
+        assert!(
+            total <= MAX_TOTAL_BYTES,
+            "the starters take {} bytes",
+            total
+        );
     }
 
     /// Variables the new-colors template sets, so a starter never leaves one
     /// to whatever theme was on before.
     #[test]
     fn starter_colors_set_every_default_variable() {
-        let property = |line: &str| line.split_once(':').map(|(property, _)| property.trim().to_string());
-        let defaults: Vec<String> = safe_theme_css(THEME_DEFAULT_CSS).lines().filter_map(property).collect();
+        let property = |line: &str| {
+            line.split_once(':')
+                .map(|(property, _)| property.trim().to_string())
+        };
+        let defaults: Vec<String> = safe_theme_css(THEME_DEFAULT_CSS)
+            .lines()
+            .filter_map(property)
+            .collect();
         assert!(defaults.len() > 20, "the template has its variables");
         for starter in all() {
             let SharedColors::Custom { css } = &starter.theme.colors else {
@@ -219,7 +278,12 @@ mod tests {
             };
             let set: Vec<String> = css.lines().filter_map(property).collect();
             for variable in &defaults {
-                assert!(set.contains(variable), "'{}' leaves out {}", starter.slug, variable);
+                assert!(
+                    set.contains(variable),
+                    "'{}' leaves out {}",
+                    starter.slug,
+                    variable
+                );
             }
         }
     }
@@ -227,7 +291,11 @@ mod tests {
     #[test]
     fn starter_names_have_no_dash_punctuation() {
         for starter in all() {
-            assert!(!starter.name().contains(['\u{2013}', '\u{2014}']), "{}", starter.name());
+            assert!(
+                !starter.name().contains(['\u{2013}', '\u{2014}']),
+                "{}",
+                starter.name()
+            );
         }
     }
 
@@ -238,7 +306,11 @@ mod tests {
         for starter in all() {
             let mut archive = zip::ZipArchive::new(std::io::Cursor::new(starter.bytes)).unwrap();
             let mut manifest = Vec::new();
-            archive.by_name("theme.json").unwrap().read_to_end(&mut manifest).unwrap();
+            archive
+                .by_name("theme.json")
+                .unwrap()
+                .read_to_end(&mut manifest)
+                .unwrap();
             assert_eq!(
                 String::from_utf8(manifest).unwrap(),
                 String::from_utf8(theme_share::manifest_json(&starter.theme).unwrap()).unwrap(),
@@ -246,7 +318,12 @@ mod tests {
                 starter.slug
             );
             let names: Vec<&str> = archive.file_names().collect();
-            assert_eq!(names.len(), 1 + starter.theme.images().count(), "{} holds only what it names", starter.slug);
+            assert_eq!(
+                names.len(),
+                1 + starter.theme.images().count(),
+                "{} holds only what it names",
+                starter.slug
+            );
         }
     }
 
@@ -264,9 +341,21 @@ mod tests {
                 assert_eq!(starter.look(), starter.preview_look(), "{}", starter.slug);
             }
         }
-        let theme = theme_share::from_bytes(include_bytes!("theme_share/fixtures/v1/custom-full.mvtheme")).unwrap();
-        let starter = StarterTheme { slug: "night", bytes: &[], theme };
-        let shown = starter.preview_look().background.unwrap().background_image.unwrap();
+        let theme = theme_share::from_bytes(include_bytes!(
+            "theme_share/fixtures/v1/custom-full.mvtheme"
+        ))
+        .unwrap();
+        let starter = StarterTheme {
+            slug: "night",
+            bytes: &[],
+            theme,
+        };
+        let shown = starter
+            .preview_look()
+            .background
+            .unwrap()
+            .background_image
+            .unwrap();
         assert!(shown.starts_with("/starter-themes/night/"), "{}", shown);
         let worn = starter.look().background.unwrap().background_image.unwrap();
         assert!(worn.starts_with("/custom-images/img-"), "{}", worn);

@@ -9,7 +9,7 @@
 use crate::components::theme_share::undo_look;
 use crate::libs::theme::use_theme;
 use crate::utils::config::use_config;
-use crate::utils::notice::{ Notice, NoticeAction, NoticeKind };
+use crate::utils::notice::{Notice, NoticeAction, NoticeKind};
 use dioxus::prelude::*;
 use lucide_dioxus::X;
 
@@ -24,7 +24,10 @@ pub fn show_notices(mut shown: Signal<Vec<Notice>>, new: Vec<Notice>) {
     {
         let mut list = shown.write();
         for notice in new {
-            let repeated = notice.kind == NoticeKind::Error && list.iter().any(|old| old.kind == notice.kind && old.text == notice.text);
+            let repeated = notice.kind == NoticeKind::Error
+                && list
+                    .iter()
+                    .any(|old| old.kind == notice.kind && old.text == notice.text);
             if repeated {
                 continue;
             }

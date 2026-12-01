@@ -1,13 +1,13 @@
-use serde::{ Deserialize, Serialize };
+use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink, Source};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::sync::{ Arc, Mutex };
-use std::sync::atomic::{ AtomicBool, Ordering };
-use std::sync::mpsc;
-use std::thread;
-use rodio::{ Decoder, OutputStream, OutputStreamHandle, Sink, Source };
 use std::fs::File;
 use std::io::BufReader;
-use std::path::{ Path, PathBuf };
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
+use std::thread;
 
 use crate::libs::device_manager::DeviceManager;
 use crate::state::config::CustomMoodSound;
@@ -47,12 +47,12 @@ enum AmbianceEngineCommand {
     },
 }
 
-static AMBIANCE_ENGINE_TX: std::sync::OnceLock<
-    Mutex<Option<mpsc::Sender<AmbianceEngineCommand>>>
-> = std::sync::OnceLock::new();
+static AMBIANCE_ENGINE_TX: std::sync::OnceLock<Mutex<Option<mpsc::Sender<AmbianceEngineCommand>>>> =
+    std::sync::OnceLock::new();
 
 // Global ambiance player state
-static GLOBAL_AMBIANCE_PLAYER_STATE: std::sync::OnceLock<Arc<Mutex<AmbiancePlayerState>>> = std::sync::OnceLock::new();
+static GLOBAL_AMBIANCE_PLAYER_STATE: std::sync::OnceLock<Arc<Mutex<AmbiancePlayerState>>> =
+    std::sync::OnceLock::new();
 
 /// The whole app is muted: the user's own mute (tray, Ctrl+Alt+M, the Home
 /// toggle) or the microphone mute. Set by the audio engine, see `set_app_muted`.
@@ -91,12 +91,16 @@ fn apply_silence() {
 }
 
 fn current_silence() -> bool {
-    mood_silenced(APP_MUTED.load(Ordering::SeqCst), MOOD_FOLLOWS_APP_MUTE.load(Ordering::SeqCst))
+    mood_silenced(
+        APP_MUTED.load(Ordering::SeqCst),
+        MOOD_FOLLOWS_APP_MUTE.load(Ordering::SeqCst),
+    )
 }
 
 /// Mood's own mute and the global silence, read without copying the state.
 pub fn ambiance_mute_flags() -> Option<(bool, bool)> {
-    GLOBAL_AMBIANCE_PLAYER_STATE.get()?
+    GLOBAL_AMBIANCE_PLAYER_STATE
+        .get()?
         .lock()
         .ok()
         .map(|state| (state.is_muted, state.silenced))
@@ -141,17 +145,14 @@ pub fn switch_ambiance_player_device(device_id: Option<String>) {
 fn build_ambiance_sink(
     stream_handle: &OutputStreamHandle,
     path: &Path,
-    volume: f32
+    volume: f32,
 ) -> Result<Sink, String> {
-    let file = File::open(path).map_err(|e|
-        format!("Failed to open audio file {}: {}", path.display(), e)
-    )?;
-    let decoder = Decoder::new(BufReader::new(file)).map_err(|e|
-        format!("Failed to decode audio: {}", e)
-    )?;
-    let sink = Sink::try_new(stream_handle).map_err(|e|
-        format!("Failed to create audio sink: {}", e)
-    )?;
+    let file = File::open(path)
+        .map_err(|e| format!("Failed to open audio file {}: {}", path.display(), e))?;
+    let decoder =
+        Decoder::new(BufReader::new(file)).map_err(|e| format!("Failed to decode audio: {}", e))?;
+    let sink =
+        Sink::try_new(stream_handle).map_err(|e| format!("Failed to create audio sink: {}", e))?;
     sink.set_volume(volume.clamp(0.0, 1.0));
     sink.append(decoder.repeat_infinite());
     Ok(sink)
@@ -165,10 +166,12 @@ fn open_stream(device_id: Option<&str>) -> Result<(OutputStream, OutputStreamHan
                 return Ok(pair);
             }
         }
-        crate::always_eprint!("❌ [Ambiance] Failed to open device {}, falling back to default", id);
+        crate::always_eprint!(
+            "❌ [Ambiance] Failed to open device {}, falling back to default",
+            id
+        );
     }
-    rodio::OutputStream
-        ::try_default()
+    rodio::OutputStream::try_default()
         .map_err(|e| format!("Failed to create audio output stream: {}", e))
 }
 
@@ -176,12 +179,14 @@ fn open_stream(device_id: Option<&str>) -> Result<(OutputStream, OutputStreamHan
 pub fn initialize_global_ambiance_player() {
     let (tx, rx) = mpsc::channel::<AmbianceEngineCommand>();
     AMBIANCE_ENGINE_TX.get_or_init(|| Mutex::new(Some(tx)));
-    MOOD_FOLLOWS_APP_MUTE.store(crate::state::config_writer::current().mute_mood_with_sounds, Ordering::SeqCst);
+    MOOD_FOLLOWS_APP_MUTE.store(
+        crate::state::config_writer::current().mute_mood_with_sounds,
+        Ordering::SeqCst,
+    );
 
     // Initialize global state
-    let _state_ref = GLOBAL_AMBIANCE_PLAYER_STATE.get_or_init(|| {
-        Arc::new(Mutex::new(AmbiancePlayerState::initialize()))
-    });
+    let _state_ref = GLOBAL_AMBIANCE_PLAYER_STATE
+        .get_or_init(|| Arc::new(Mutex::new(AmbiancePlayerState::initialize())));
 
     // One thread owns the shared OutputStream for its whole lifetime -
     // OutputStream (via cpal::Stream) is not Send, so it must be created on
@@ -199,7 +204,11 @@ pub fn initialize_global_ambiance_player() {
 
         while let Ok(command) = rx.recv() {
             match command {
-                AmbianceEngineCommand::Play { sound_id, path, volume } => {
+                AmbianceEngineCommand::Play {
+                    sound_id,
+                    path,
+                    volume,
+                } => {
                     if let Some(old) = sinks.remove(&sound_id) {
                         old.stop();
                     }
@@ -207,9 +216,16 @@ pub fn initialize_global_ambiance_player() {
                     match build_ambiance_sink(&stream_handle, &path, volume) {
                         Ok(sink) => {
                             sinks.insert(sound_id.clone(), sink);
-                            crate::always_print!("🎵 [Ambiance] Started playing sound: {}", sound_id);
+                            crate::always_print!(
+                                "🎵 [Ambiance] Started playing sound: {}",
+                                sound_id
+                            );
                         }
-                        Err(e) => crate::always_eprint!("❌ [Ambiance] Failed to play sound {}: {}", sound_id, e),
+                        Err(e) => crate::always_eprint!(
+                            "❌ [Ambiance] Failed to play sound {}: {}",
+                            sound_id,
+                            e
+                        ),
                     }
                 }
                 AmbianceEngineCommand::Stop(sound_id) => {
@@ -254,17 +270,18 @@ pub fn initialize_global_ambiance_player() {
                                     Ok(sink) => {
                                         sinks.insert(sound_id, sink);
                                     }
-                                    Err(e) =>
-                                        crate::always_eprint!(
-                                            "❌ [Ambiance] Failed to resume sound {} after device switch: {}",
-                                            sound_id,
-                                            e
-                                        ),
+                                    Err(e) => crate::always_eprint!(
+                                        "❌ [Ambiance] Failed to resume sound {} after device switch: {}",
+                                        sound_id,
+                                        e
+                                    ),
                                 }
                             }
                             crate::always_print!("🎵 [Ambiance] Switched output device");
                         }
-                        Err(e) => crate::always_eprint!("❌ [Ambiance] Failed to switch device: {}", e),
+                        Err(e) => {
+                            crate::always_eprint!("❌ [Ambiance] Failed to switch device: {}", e)
+                        }
                     }
                 }
             }
@@ -279,16 +296,18 @@ pub fn initialize_global_ambiance_player() {
 
 // Initialize global ambiance player state (call from main component)
 pub fn initialize_global_ambiance_player_state() {
-    let state_ref = GLOBAL_AMBIANCE_PLAYER_STATE.get_or_init(|| {
-        Arc::new(Mutex::new(AmbiancePlayerState::initialize()))
-    });
+    let state_ref = GLOBAL_AMBIANCE_PLAYER_STATE
+        .get_or_init(|| Arc::new(Mutex::new(AmbiancePlayerState::initialize())));
 
     // Force initialization
     let _state_lock = state_ref.lock().unwrap();
 }
 
 // Update global ambiance player state
-pub fn update_global_ambiance_player_state<F>(f: F) where F: FnOnce(&mut AmbiancePlayerState) {
+pub fn update_global_ambiance_player_state<F>(f: F)
+where
+    F: FnOnce(&mut AmbiancePlayerState),
+{
     if let Some(state_ref) = GLOBAL_AMBIANCE_PLAYER_STATE.get() {
         if let Ok(mut state_lock) = state_ref.lock() {
             f(&mut *state_lock);
@@ -298,12 +317,9 @@ pub fn update_global_ambiance_player_state<F>(f: F) where F: FnOnce(&mut Ambianc
 
 // Get a copy of global ambiance player state
 pub fn get_global_ambiance_player_state_copy() -> Option<AmbiancePlayerState> {
-    GLOBAL_AMBIANCE_PLAYER_STATE.get().and_then(|state_ref| {
-        state_ref
-            .lock()
-            .ok()
-            .map(|state| state.clone())
-    })
+    GLOBAL_AMBIANCE_PLAYER_STATE
+        .get()
+        .and_then(|state_ref| state_ref.lock().ok().map(|state| state.clone()))
 }
 
 // Send the commands one user action produced, in order
@@ -386,7 +402,7 @@ impl AmbianceSound {
 pub struct AmbiancePlayerState {
     pub sounds: Vec<AmbianceSound>,
     pub active_sounds: HashMap<String, f32>, // sound_id -> individual volume (0.0 to 1.0)
-    pub global_volume: f32, // 0.0 to 1.0 - global multiplier for all sounds
+    pub global_volume: f32,                  // 0.0 to 1.0 - global multiplier for all sounds
     pub is_muted: bool,
     pub is_playing: bool, // Global play/pause state for all ambiance sounds
     /// The whole app is muted and Mood follows it, see `set_app_muted`.
@@ -454,7 +470,10 @@ impl AmbiancePlayerState {
 
     /// The config entries of the sounds the user added, in list order.
     fn custom_sounds(&self) -> Vec<CustomMoodSound> {
-        self.sounds.iter().filter_map(AmbianceSound::to_custom).collect()
+        self.sounds
+            .iter()
+            .filter_map(AmbianceSound::to_custom)
+            .collect()
     }
 
     /// Add a sound from the user's own file, switched on and, when sound is
@@ -470,7 +489,10 @@ impl AmbiancePlayerState {
     }
 
     /// The state change behind `add_custom_sound`.
-    fn add_custom_sound_commands(&mut self, sound: CustomMoodSound) -> Option<Vec<AmbianceEngineCommand>> {
+    fn add_custom_sound_commands(
+        &mut self,
+        sound: CustomMoodSound,
+    ) -> Option<Vec<AmbianceEngineCommand>> {
         if self.get_sound_by_id(&sound.id).is_some() {
             return None;
         }
@@ -491,8 +513,14 @@ impl AmbiancePlayerState {
     }
 
     /// The state change behind `remove_custom_sound`, with the file to delete.
-    fn remove_custom_sound_commands(&mut self, sound_id: &str) -> Option<(Vec<AmbianceEngineCommand>, String)> {
-        let index = self.sounds.iter().position(|sound| sound.id == sound_id && sound.custom)?;
+    fn remove_custom_sound_commands(
+        &mut self,
+        sound_id: &str,
+    ) -> Option<(Vec<AmbianceEngineCommand>, String)> {
+        let index = self
+            .sounds
+            .iter()
+            .position(|sound| sound.id == sound_id && sound.custom)?;
         let sound = self.sounds.remove(index);
         let commands = if self.active_sounds.remove(sound_id).is_some() {
             vec![AmbianceEngineCommand::Stop(sound_id.to_string())]
@@ -584,7 +612,7 @@ impl AmbiancePlayerState {
                 audio_url: "assets/sounds/chatter.mp3".to_string(),
                 icon: "coffee".to_string(),
                 custom: false,
-            }
+            },
         ]
     }
 
@@ -629,12 +657,11 @@ impl AmbiancePlayerState {
             return Vec::new();
         }
         match self.get_sound_by_id(&sound_id) {
-            Some(sound) =>
-                vec![AmbianceEngineCommand::Play {
-                    path: sound.file_path(),
-                    volume: effective_volume(volume, self.global_volume),
-                    sound_id,
-                }],
+            Some(sound) => vec![AmbianceEngineCommand::Play {
+                path: sound.file_path(),
+                volume: effective_volume(volume, self.global_volume),
+                sound_id,
+            }],
             None => Vec::new(),
         }
     }
@@ -643,7 +670,12 @@ impl AmbiancePlayerState {
     pub fn effective_volumes(&self) -> Vec<(String, f32)> {
         self.active_sounds
             .iter()
-            .map(|(sound_id, &volume)| (sound_id.clone(), effective_volume(volume, self.global_volume)))
+            .map(|(sound_id, &volume)| {
+                (
+                    sound_id.clone(),
+                    effective_volume(volume, self.global_volume),
+                )
+            })
             .collect()
     }
 
@@ -660,7 +692,7 @@ impl AmbiancePlayerState {
             if self.is_audible() {
                 let _ = set_ambiance_sound_volume(
                     &sound_id,
-                    effective_volume(clamped_volume, self.global_volume)
+                    effective_volume(clamped_volume, self.global_volume),
                 );
             }
         }
@@ -728,7 +760,11 @@ impl AmbiancePlayerState {
             .into_iter()
             .filter_map(|(sound_id, volume)| {
                 let path = self.get_sound_by_id(&sound_id)?.file_path();
-                Some(AmbianceEngineCommand::Play { sound_id, path, volume })
+                Some(AmbianceEngineCommand::Play {
+                    sound_id,
+                    path,
+                    volume,
+                })
             })
             .collect()
     }
@@ -761,7 +797,10 @@ mod tests {
         let mut volumes = state.effective_volumes();
         volumes.sort_by(|a, b| a.0.cmp(&b.0));
 
-        assert_eq!(volumes, vec![("fire".to_string(), 0.2), ("rain".to_string(), 0.4)]);
+        assert_eq!(
+            volumes,
+            vec![("fire".to_string(), 0.2), ("rain".to_string(), 0.4)]
+        );
     }
 
     fn playing_state() -> AmbiancePlayerState {
@@ -774,7 +813,10 @@ mod tests {
     fn play(sound_id: &str, volume: f32) -> AmbianceEngineCommand {
         AmbianceEngineCommand::Play {
             sound_id: sound_id.to_string(),
-            path: crate::state::paths::bundled_assets::asset_path(&format!("assets/sounds/{}.mp3", sound_id)),
+            path: crate::state::paths::bundled_assets::asset_path(&format!(
+                "assets/sounds/{}.mp3",
+                sound_id
+            )),
             volume,
         }
     }
@@ -791,16 +833,28 @@ mod tests {
     fn an_added_sound_joins_the_list_on_and_plays_from_the_mood_sounds_folder() {
         let mut state = playing_state();
 
-        let commands = state.add_custom_sound_commands(lofi()).expect("a new sound is added");
+        let commands = state
+            .add_custom_sound_commands(lofi())
+            .expect("a new sound is added");
 
-        assert_eq!(commands, vec![AmbianceEngineCommand::Play {
-            sound_id: lofi().id,
-            path: crate::utils::mood_sounds::path_of(&lofi().file_name),
-            volume: 0.4,
-        }]);
+        assert_eq!(
+            commands,
+            vec![AmbianceEngineCommand::Play {
+                sound_id: lofi().id,
+                path: crate::utils::mood_sounds::path_of(&lofi().file_name),
+                volume: 0.4,
+            }]
+        );
         assert!(state.is_sound_active(&lofi().id));
-        assert_eq!(state.sounds.last().map(|sound| sound.name.as_str()), Some("Lofi"));
-        assert_eq!(state.custom_sounds(), vec![lofi()], "the config gets the entry back as it came");
+        assert_eq!(
+            state.sounds.last().map(|sound| sound.name.as_str()),
+            Some("Lofi")
+        );
+        assert_eq!(
+            state.custom_sounds(),
+            vec![lofi()],
+            "the config gets the entry back as it came"
+        );
     }
 
     #[test]
@@ -815,7 +869,10 @@ mod tests {
     fn an_added_sound_waits_while_paused() {
         let mut state = AmbiancePlayerState::new();
         assert_eq!(state.add_custom_sound_commands(lofi()), Some(vec![]));
-        assert!(state.is_sound_active(&lofi().id), "it starts with the rest on play");
+        assert!(
+            state.is_sound_active(&lofi().id),
+            "it starts with the rest on play"
+        );
     }
 
     #[test]
@@ -866,7 +923,10 @@ mod tests {
 
         let commands = state.toggle_sound_commands("rain".to_string());
 
-        assert_eq!(commands, vec![AmbianceEngineCommand::Stop("rain".to_string())]);
+        assert_eq!(
+            commands,
+            vec![AmbianceEngineCommand::Stop("rain".to_string())]
+        );
         assert!(!state.is_sound_active("rain"));
     }
 
@@ -885,7 +945,10 @@ mod tests {
         let mut state = playing_state();
         state.active_sounds.insert("rain".to_string(), 0.5);
 
-        assert_eq!(state.toggle_mute_commands(), vec![AmbianceEngineCommand::PauseAll]);
+        assert_eq!(
+            state.toggle_mute_commands(),
+            vec![AmbianceEngineCommand::PauseAll]
+        );
         assert!(state.is_muted);
     }
 
@@ -905,7 +968,10 @@ mod tests {
         state.active_sounds.insert("rain".to_string(), 0.5);
 
         assert_eq!(state.toggle_play_pause_commands(), vec![play("rain", 0.4)]);
-        assert_eq!(state.toggle_play_pause_commands(), vec![AmbianceEngineCommand::PauseAll]);
+        assert_eq!(
+            state.toggle_play_pause_commands(),
+            vec![AmbianceEngineCommand::PauseAll]
+        );
     }
 
     #[test]
@@ -942,7 +1008,10 @@ mod tests {
     #[test]
     fn mood_goes_quiet_with_the_app_only_when_the_user_chose_so() {
         assert!(mood_silenced(true, true));
-        assert!(!mood_silenced(true, false), "switched off in Settings: Mood keeps playing");
+        assert!(
+            !mood_silenced(true, false),
+            "switched off in Settings: Mood keeps playing"
+        );
         assert!(!mood_silenced(false, true));
         assert!(!mood_silenced(false, false));
     }
@@ -952,9 +1021,19 @@ mod tests {
         let mut state = playing_state();
         state.active_sounds.insert("rain".to_string(), 0.5);
 
-        assert_eq!(state.set_silenced_commands(true), vec![AmbianceEngineCommand::PauseAll]);
-        assert!(!state.is_muted, "a global mute must not become Mood's own mute");
-        assert_eq!(state.set_silenced_commands(true), vec![], "already silenced");
+        assert_eq!(
+            state.set_silenced_commands(true),
+            vec![AmbianceEngineCommand::PauseAll]
+        );
+        assert!(
+            !state.is_muted,
+            "a global mute must not become Mood's own mute"
+        );
+        assert_eq!(
+            state.set_silenced_commands(true),
+            vec![],
+            "already silenced"
+        );
         assert_eq!(state.set_silenced_commands(false), vec![play("rain", 0.4)]);
         assert!(!state.is_muted);
     }
@@ -979,8 +1058,16 @@ mod tests {
         let mut state = AmbiancePlayerState::new();
         state.active_sounds.insert("rain".to_string(), 0.5);
         state.silenced = true;
-        assert_eq!(state.toggle_play_pause_commands(), vec![], "play while muted stays quiet");
+        assert_eq!(
+            state.toggle_play_pause_commands(),
+            vec![],
+            "play while muted stays quiet"
+        );
         assert_eq!(state.toggle_sound_commands("fire".to_string()), vec![]);
-        assert_eq!(state.toggle_mute_commands(), vec![], "Mood's own mute changes nothing audible");
+        assert_eq!(
+            state.toggle_mute_commands(),
+            vec![],
+            "Mood's own mute changes nothing audible"
+        );
     }
 }

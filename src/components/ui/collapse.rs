@@ -58,8 +58,7 @@ fn should_render_children(lazy: bool, is_open: bool) -> bool {
 pub fn Collapse(props: CollapseProps) -> Element {
     let container_class = format!(
         "collapse relative w-full collapse-arrow {} {}",
-        props.variant,
-        props.class
+        props.variant, props.class
     );
 
     // Open/closed is owned here, not by the browser, so a click on the open

@@ -7,8 +7,8 @@
 
 use crate::libs::audio::AudioContext;
 use crate::state::app::use_state_trigger;
-use crate::utils::library_client::{ self, LibraryPack };
-use crate::utils::soundpack_installer::{ self, LibraryInstall };
+use crate::utils::library_client::{self, LibraryPack};
+use crate::utils::soundpack_installer::{self, LibraryInstall};
 use dioxus::prelude::*;
 use lucide_dioxus::Download;
 use std::sync::Arc;
@@ -64,24 +64,21 @@ pub fn LibraryInstallModal() -> Element {
                 return;
             };
             while let Some(id) = ids.recv().await {
-                if
-                    matches!(
-                        *stage.peek(),
-                        Stage::Loading | Stage::Confirm { .. } | Stage::Working { .. }
-                    )
-                {
+                if matches!(
+                    *stage.peek(),
+                    Stage::Loading | Stage::Confirm { .. } | Stage::Working { .. }
+                ) {
                     continue;
                 }
                 stage.set(Stage::Loading);
                 match library_client::fetch_pack(&id).await {
                     Ok(pack) => {
                         let kind = match pack.soundpack_type() {
-                            Some(soundpack_type) =>
-                                soundpack_installer::library_install_kind(
-                                    &pack.id,
-                                    soundpack_type,
-                                    pack.revision
-                                ),
+                            Some(soundpack_type) => soundpack_installer::library_install_kind(
+                                &pack.id,
+                                soundpack_type,
+                                pack.revision,
+                            ),
                             None => LibraryInstall::New,
                         };
                         stage.set(Stage::Confirm { pack, kind });
@@ -97,7 +94,10 @@ pub fn LibraryInstallModal() -> Element {
             return;
         };
         let updating = matches!(kind, LibraryInstall::Update { .. });
-        stage.set(Stage::Working { pack: pack.clone(), updating });
+        stage.set(Stage::Working {
+            pack: pack.clone(),
+            updating,
+        });
         let audio_ctx = audio_ctx.clone();
         spawn(async move {
             let result = match library_client::download_pack(&pack).await {
@@ -105,26 +105,29 @@ pub fn LibraryInstallModal() -> Element {
                     let zip_path = zip.to_string_lossy().to_string();
                     // The same structure check a ZIP import runs, then the
                     // unpacking off the UI thread.
-                    let installed = match
-                        crate::utils::soundpack_validator::validate_soundpack_structure(
-                            &zip_path
-                        ).await
-                    {
-                        Ok(_) => {
-                            let (id, soundpack_type) = (pack.id.clone(), pack.soundpack_type());
-                            let zip_path = zip_path.clone();
-                            tokio::task
-                                ::spawn_blocking(move || {
+                    let installed =
+                        match crate::utils::soundpack_validator::validate_soundpack_structure(
+                            &zip_path,
+                        )
+                        .await
+                        {
+                            Ok(_) => {
+                                let (id, soundpack_type) = (pack.id.clone(), pack.soundpack_type());
+                                let zip_path = zip_path.clone();
+                                tokio::task::spawn_blocking(move || {
                                     soundpack_installer::install_library_pack(
                                         &zip_path,
                                         &id,
-                                        soundpack_type
+                                        soundpack_type,
                                     )
-                                }).await
-                                .unwrap_or_else(|_| Err("The install stopped unexpectedly.".to_string()))
-                        }
-                        Err(e) => Err(e),
-                    };
+                                })
+                                .await
+                                .unwrap_or_else(|_| {
+                                    Err("The install stopped unexpectedly.".to_string())
+                                })
+                            }
+                            Err(e) => Err(e),
+                        };
                     let _ = std::fs::remove_file(&zip);
                     installed
                 }
@@ -138,7 +141,10 @@ pub fn LibraryInstallModal() -> Element {
                     state_trigger.call(());
                     let verb = if updating { "Updated" } else { "Installed" };
                     stage.set(Stage::Done {
-                        message: format!("{} {}. Pick it on the Home page to hear it.", verb, info.name),
+                        message: format!(
+                            "{} {}. Pick it on the Home page to hear it.",
+                            verb, info.name
+                        ),
                         updating,
                     });
                 }

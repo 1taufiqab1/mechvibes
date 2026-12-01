@@ -1,6 +1,6 @@
+use crate::utils::constants::{APP_NAME, APP_PROTOCOL};
 use std::env;
 use std::process::Command;
-use crate::utils::constants::{ APP_PROTOCOL, APP_NAME };
 
 #[cfg(target_os = "linux")]
 use crate::utils::constants::APP_NAME_LOWERCASE;
@@ -11,7 +11,11 @@ use crate::utils::constants::APP_NAME_LOWERCASE;
 pub fn register_protocol() -> Result<(), Box<dyn std::error::Error>> {
     let exe_path = env::current_exe()?;
     let exe_path_str = exe_path.to_string_lossy();
-    crate::always_print!("🔗 Registering {}// protocol... {}", APP_PROTOCOL, exe_path_str); // Store formatted strings to avoid temporary value issues
+    crate::always_print!(
+        "🔗 Registering {}// protocol... {}",
+        APP_PROTOCOL,
+        exe_path_str
+    ); // Store formatted strings to avoid temporary value issues
     let icon_path = format!("\"{}\"", exe_path_str);
     let command_path = format!("\"{}\" \"%1\"", exe_path_str); // Registry commands to register the protocol
     let protocol_key = format!("HKCU\\Software\\Classes\\{}", APP_PROTOCOL);
@@ -20,15 +24,46 @@ pub fn register_protocol() -> Result<(), Box<dyn std::error::Error>> {
     let shell_command_key = format!("{}\\shell\\open\\command", protocol_key);
 
     let commands = vec![
-        vec!["reg", "add", &protocol_key, "/ve", "/d", &protocol_description, "/f"],
-        vec!["reg", "add", &protocol_key, "/v", "URL Protocol", "/d", "", "/f"],
-        vec!["reg", "add", &default_icon_key, "/ve", "/d", &icon_path, "/f"],
-        vec!["reg", "add", &shell_command_key, "/ve", "/d", &command_path, "/f"]
+        vec![
+            "reg",
+            "add",
+            &protocol_key,
+            "/ve",
+            "/d",
+            &protocol_description,
+            "/f",
+        ],
+        vec![
+            "reg",
+            "add",
+            &protocol_key,
+            "/v",
+            "URL Protocol",
+            "/d",
+            "",
+            "/f",
+        ],
+        vec![
+            "reg",
+            "add",
+            &default_icon_key,
+            "/ve",
+            "/d",
+            &icon_path,
+            "/f",
+        ],
+        vec![
+            "reg",
+            "add",
+            &shell_command_key,
+            "/ve",
+            "/d",
+            &command_path,
+            "/f",
+        ],
     ];
     for cmd in commands {
-        let output = Command::new(cmd[0])
-            .args(&cmd[1..])
-            .output()?;
+        let output = Command::new(cmd[0]).args(&cmd[1..]).output()?;
 
         if !output.status.success() {
             let error = String::from_utf8_lossy(&output.stderr);
@@ -42,7 +77,9 @@ pub fn register_protocol() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(target_os = "macos")]
 pub fn register_protocol() -> Result<(), Box<dyn std::error::Error>> {
-    crate::always_print!("🍎 Protocol registration on macOS requires app bundle configuration in Info.plist");
+    crate::always_print!(
+        "🍎 Protocol registration on macOS requires app bundle configuration in Info.plist"
+    );
     crate::always_print!("Add the following to your Info.plist:");
     crate::always_print!(
         r#"
@@ -122,7 +159,8 @@ const THEME_MIME_XML: &str = include_str!("../../packaging/linux/mechvibes.xml")
 /// The icon of a theme file, named after `THEME_MIME_TYPE` as the icon spec
 /// asks. The `.deb` ships the same file.
 #[cfg(target_os = "linux")]
-const THEME_ICON_PNG: &[u8] = include_bytes!("../../packaging/linux/application-x-mechvibes-theme.png");
+const THEME_ICON_PNG: &[u8] =
+    include_bytes!("../../packaging/linux/application-x-mechvibes-theme.png");
 
 /// Make an AppImage the handler for `mechvibes://` links and `.mvtheme` theme
 /// files.
@@ -147,9 +185,8 @@ pub fn register_protocol() -> Result<(), Box<dyn std::error::Error>> {
     let icon_dir = format!("{}/.local/share/icons/hicolor/256x256/mimetypes", home);
     let icon_path = format!("{}/{}.png", icon_dir, THEME_MIME_TYPE.replace('/', "-"));
     let exe_path = appimage_file().ok_or("not an AppImage")?;
-    let exec = desktop_exec_quote(&exe_path.to_string_lossy()).ok_or(
-        "the AppImage path has a line break in it"
-    )?;
+    let exec = desktop_exec_quote(&exe_path.to_string_lossy())
+        .ok_or("the AppImage path has a line break in it")?;
 
     let desktop_content = format!(
         r#"[Desktop Entry]
@@ -161,35 +198,38 @@ Type=Application
 NoDisplay=true
 MimeType=x-scheme-handler/{};{};
 "#,
-        APP_NAME,
-        exec,
-        APP_NAME_LOWERCASE,
-        APP_PROTOCOL,
-        THEME_MIME_TYPE
+        APP_NAME, exec, APP_NAME_LOWERCASE, APP_PROTOCOL, THEME_MIME_TYPE
     );
 
     // Each file is rewritten only when it changed, so an unchanged AppImage
     // starts without touching the desktop or MIME databases.
-    let unchanged = |path: &str, content: &str| fs::read_to_string(path).ok().as_deref() == Some(content);
+    let unchanged =
+        |path: &str, content: &str| fs::read_to_string(path).ok().as_deref() == Some(content);
     let entry_changed = !unchanged(desktop_file_path.as_str(), desktop_content.as_str());
     let mime_changed = !unchanged(mime_file_path.as_str(), THEME_MIME_XML);
     let icon_changed = fs::read(&icon_path).ok().as_deref() != Some(THEME_ICON_PNG);
     if !entry_changed && !mime_changed && !icon_changed {
         return Ok(());
     }
-    crate::always_print!("🐧 Registering {}// protocol and theme files on Linux...", APP_PROTOCOL);
+    crate::always_print!(
+        "🐧 Registering {}// protocol and theme files on Linux...",
+        APP_PROTOCOL
+    );
 
     // The entry first: links matter most.
     if entry_changed {
         fs::create_dir_all(&apps_dir)?;
         fs::write(&desktop_file_path, desktop_content)?;
-        let _ = Command::new("update-desktop-database").arg(&apps_dir).output();
+        let _ = Command::new("update-desktop-database")
+            .arg(&apps_dir)
+            .output();
     }
     // A MIME folder that cannot be written must not keep links from opening
     // here, so its error waits until the defaults below are set. The MIME
     // file is then tried again on the next start.
     let mime_written = if mime_changed {
-        let written = fs::create_dir_all(&mime_packages_dir).and_then(|()| fs::write(&mime_file_path, THEME_MIME_XML));
+        let written = fs::create_dir_all(&mime_packages_dir)
+            .and_then(|()| fs::write(&mime_file_path, THEME_MIME_XML));
         if written.is_ok() {
             // Best effort: a minimal system may not have shared-mime-info.
             let _ = Command::new("update-mime-database").arg(&mime_dir).output();
@@ -202,19 +242,26 @@ MimeType=x-scheme-handler/{};{};
     if icon_changed {
         let _ = fs::create_dir_all(&icon_dir).and_then(|()| fs::write(&icon_path, THEME_ICON_PNG));
     }
-    for mime_type in [format!("x-scheme-handler/{}", APP_PROTOCOL), THEME_MIME_TYPE.to_string()] {
-        let _ = Command::new("xdg-mime").args(["default", &entry_name, &mime_type]).output();
+    for mime_type in [
+        format!("x-scheme-handler/{}", APP_PROTOCOL),
+        THEME_MIME_TYPE.to_string(),
+    ] {
+        let _ = Command::new("xdg-mime")
+            .args(["default", &entry_name, &mime_type])
+            .output();
     }
     mime_written?;
 
-    crate::always_print!("✅ Protocol {}// and theme files registered successfully", APP_PROTOCOL);
+    crate::always_print!(
+        "✅ Protocol {}// and theme files registered successfully",
+        APP_PROTOCOL
+    );
     Ok(())
 }
 
-
 #[cfg(test)]
 mod tests {
-    use super::{ desktop_exec_quote, THEME_MIME_TYPE, THEME_MIME_XML };
+    use super::{THEME_MIME_TYPE, THEME_MIME_XML, desktop_exec_quote};
 
     /// File managers look a type's icon up by the name the MIME file gives,
     /// which the icon spec derives from the type itself.
@@ -222,7 +269,8 @@ mod tests {
     fn the_theme_file_icon_is_named_after_its_type() {
         let name = THEME_MIME_TYPE.replace('/', "-");
         assert!(THEME_MIME_XML.contains(&format!("<icon name=\"{}\"/>", name)));
-        let png = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("packaging/linux/{}.png", name));
+        let png = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("packaging/linux/{}.png", name));
         assert!(png.is_file(), "{}", png.display());
     }
 
@@ -231,25 +279,27 @@ mod tests {
     #[test]
     fn the_theme_file_type_is_declared_the_same_everywhere() {
         assert!(THEME_MIME_XML.contains(&format!("<mime-type type=\"{}\">", THEME_MIME_TYPE)));
-        assert!(
-            THEME_MIME_XML.contains(
-                &format!("<glob pattern=\"*.{}\"/>", crate::utils::theme_share::FILE_EXTENSION)
-            )
-        );
+        assert!(THEME_MIME_XML.contains(&format!(
+            "<glob pattern=\"*.{}\"/>",
+            crate::utils::theme_share::FILE_EXTENSION
+        )));
         let desktop = include_str!("../../mechvibes.desktop");
-        assert!(
-            desktop
-                .lines()
-                .any(|line| line.trim_end() == format!("MimeType=x-scheme-handler/mechvibes;{};", THEME_MIME_TYPE))
-        );
+        assert!(desktop.lines().any(|line| line.trim_end()
+            == format!("MimeType=x-scheme-handler/mechvibes;{};", THEME_MIME_TYPE)));
     }
 
     #[test]
     fn an_exec_path_is_quoted_and_escaped_for_a_desktop_file() {
-        assert_eq!(desktop_exec_quote("/home/me/Mechvibes.AppImage").as_deref(), Some("\"/home/me/Mechvibes.AppImage\""));
+        assert_eq!(
+            desktop_exec_quote("/home/me/Mechvibes.AppImage").as_deref(),
+            Some("\"/home/me/Mechvibes.AppImage\"")
+        );
         // `$` `"` `` ` `` take a backslash inside the quotes, which the value's
         // own escaping doubles; `%` is doubled; `\` ends up as four.
-        assert_eq!(desktop_exec_quote("/a b/$x\"`%").as_deref(), Some(r#""/a b/\\$x\\"\\`%%""#));
+        assert_eq!(
+            desktop_exec_quote("/a b/$x\"`%").as_deref(),
+            Some(r#""/a b/\\$x\\"\\`%%""#)
+        );
         assert_eq!(desktop_exec_quote(r"/a\b").as_deref(), Some(r#""/a\\\\b""#));
         assert_eq!(desktop_exec_quote("/a\nExec=evil"), None);
     }

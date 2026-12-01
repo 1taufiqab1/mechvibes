@@ -1,9 +1,9 @@
 //! The Logo tab: the user's own logo colours and backgrounds.
 
 use crate::components::customize::look_editor::use_look_editor;
-use crate::components::customize::part_panel::{ edit_part, starting_point, PartPanel };
+use crate::components::customize::part_panel::{PartPanel, edit_part, starting_point};
 use crate::components::logo::logo_style;
-use crate::components::ui::{ ColorPicker, FillField, Toggler, THEME_COLOR_OPTIONS };
+use crate::components::ui::{ColorPicker, FillField, THEME_COLOR_OPTIONS, Toggler};
 use crate::state::config::LogoCustomization;
 use crate::utils::config::use_config;
 use dioxus::prelude::*;
@@ -17,7 +17,11 @@ pub fn LogoTab() -> Element {
     let saved = config().logo_customization.clone();
     // The config is the single source of truth: every field reads it and
     // every change writes it, with no local copy to fall out of step.
-    let logo = if enabled { saved.clone() } else { starting_point(&saved, LogoCustomization::theme_look()) };
+    let logo = if enabled {
+        saved.clone()
+    } else {
+        starting_point(&saved, LogoCustomization::theme_look())
+    };
 
     let edit: Rc<dyn Fn(Box<dyn FnOnce(&mut LogoCustomization)>)> = {
         let editor = editor.clone();
@@ -27,7 +31,7 @@ pub fn LogoTab() -> Element {
                     &mut cfg.logo_customization,
                     &mut cfg.enable_logo_customization,
                     LogoCustomization::theme_look(),
-                    change
+                    change,
                 );
             });
         })
@@ -50,8 +54,7 @@ pub fn LogoTab() -> Element {
     };
 
     // The preview is the logo on screen, only smaller.
-    let preview_base =
-        "select-none border-3 font-black py-2 px-4 text-2xl rounded-box flex justify-center items-center w-full mt-1 ";
+    let preview_base = "select-none border-3 font-black py-2 px-4 text-2xl rounded-box flex justify-center items-center w-full mt-1 ";
     let on_screen = enabled.then(|| saved.clone());
     let (normal_class, normal_style) = logo_style(on_screen.as_ref(), true, false);
     let (muted_class, muted_style) = logo_style(on_screen.as_ref(), false, false);

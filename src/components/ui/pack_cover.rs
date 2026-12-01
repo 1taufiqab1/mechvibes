@@ -3,7 +3,9 @@ use dioxus::prelude::*;
 /// The two letters a generated cover shows: the first letter of the first two words of the pack's name,
 /// or the first two letters when the name is one word.
 pub fn pack_initials(name: &str) -> (char, char) {
-    let mut words = name.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty());
+    let mut words = name
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty());
     let first = words.next().unwrap_or("?");
     let mut first_chars = first.chars();
     let a = first_chars.next().unwrap_or('?');
@@ -21,7 +23,8 @@ fn upper(c: char) -> char {
 
 /// The hue a pack's cover is drawn in, worked out from its name so a pack keeps its colour everywhere.
 pub fn pack_hue(name: &str) -> u32 {
-    name.chars().fold(0u32, |hue, c| (hue * 31 + c as u32) % 360)
+    name.chars()
+        .fold(0u32, |hue, c| (hue * 31 + c as u32) % 360)
 }
 
 #[derive(Props, PartialEq, Clone)]
@@ -80,7 +83,10 @@ mod tests {
     fn initials_come_from_the_first_two_words() {
         assert_eq!(pack_initials("amazin keychron q3 bluex"), ('A', 'K'));
         assert_eq!(pack_initials("ASMR Programming Soundpack"), ('A', 'P'));
-        assert_eq!(pack_initials("(THAT IS THE CREAMIEST) WOB Rainy 75"), ('T', 'I'));
+        assert_eq!(
+            pack_initials("(THAT IS THE CREAMIEST) WOB Rainy 75"),
+            ('T', 'I')
+        );
         assert_eq!(pack_initials("BFDI: TPOT Recovery Center"), ('B', 'T'));
     }
 

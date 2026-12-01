@@ -76,7 +76,10 @@ mod tests {
     impl Shared {
         fn new() -> Self {
             let config = AppConfig::default();
-            Self { authority: config.clone(), signal: config }
+            Self {
+                authority: config.clone(),
+                signal: config,
+            }
         }
 
         /// Mirrors `config_writer::apply`: mutate the authoritative state,
@@ -170,7 +173,10 @@ mod tests {
         let mut shared = Shared::new();
         let original_volume = shared.authority.volume;
         let new_volume = 0.35;
-        assert_ne!(original_volume, new_volume, "the test must actually move the slider");
+        assert_ne!(
+            original_volume, new_volume,
+            "the test must actually move the slider"
+        );
 
         // The app launches and the startup check reads the config, then blocks
         // on the GitHub request for as long as the network takes.
@@ -185,9 +191,8 @@ mod tests {
 
         // The user picks a theme on the other tab.
         shared.update_config(|config| {
-            config.theme = crate::libs::theme::Theme::BuiltIn(
-                crate::libs::theme::BuiltInTheme::Dark,
-            );
+            config.theme =
+                crate::libs::theme::Theme::BuiltIn(crate::libs::theme::BuiltInTheme::Dark);
         });
 
         // The update check finally comes back and saves the struct it read at
@@ -195,8 +200,7 @@ mod tests {
         check.finish_and_save(&mut shared, 1_700_000_000);
 
         assert_eq!(
-            shared.authority.volume,
-            new_volume,
+            shared.authority.volume, new_volume,
             "the volume changed during the update check must survive it"
         );
         assert_eq!(
@@ -260,10 +264,12 @@ mod tests {
 
         // The debounced task is now cancelled by the tab switch.
 
-        assert_eq!(shared.authority.volume, 0.2, "the audio path persisted the new volume");
         assert_eq!(
-            shared.signal.volume,
-            0.2,
+            shared.authority.volume, 0.2,
+            "the audio path persisted the new volume"
+        );
+        assert_eq!(
+            shared.signal.volume, 0.2,
             "the shared signal must not lag behind what was persisted"
         );
         assert_eq!(

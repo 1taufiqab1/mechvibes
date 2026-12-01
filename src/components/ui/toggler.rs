@@ -23,11 +23,14 @@ pub struct TogglerProps {
 
 #[component]
 pub fn Toggler(props: TogglerProps) -> Element {
-    let toggle_class = format!("toggle toggle-sm {}", if !props.variant.is_empty() {
-        format!("toggle-{}", props.variant)
-    } else {
-        "toggle-primary".to_string()
-    });
+    let toggle_class = format!(
+        "toggle toggle-sm {}",
+        if !props.variant.is_empty() {
+            format!("toggle-{}", props.variant)
+        } else {
+            "toggle-primary".to_string()
+        }
+    );
 
     rsx! {
       label { class: format!("label w-full justify-between cursor-pointer {}", props.class),

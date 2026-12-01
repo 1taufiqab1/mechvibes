@@ -1,21 +1,22 @@
 //! The Colors tab: the ready-made colors, the user's own, and the editor
 //! for new ones.
 
-use crate::components::customize::colors_editor_modal::{ ColorsEditor, ColorsEditorModal };
-use crate::components::customize::look_editor::{ use_look_editor, use_saved_themes };
+use crate::components::customize::colors_editor_modal::{ColorsEditor, ColorsEditorModal};
+use crate::components::customize::look_editor::{use_look_editor, use_saved_themes};
 use crate::components::ui::ConfirmModal;
-use crate::libs::theme::{ BuiltInTheme, Theme };
+use crate::libs::theme::{BuiltInTheme, Theme};
 use crate::state::config::AppConfig;
 use crate::state::themes::ThemesConfig;
 use crate::utils::config::use_config;
-use crate::utils::notice::{ self, NoticeKind };
+use crate::utils::notice::{self, NoticeKind};
 use crate::utils::theme::use_themes;
-use crate::utils::theme_library::{ cards, palette_in_use };
+use crate::utils::theme_library::{cards, palette_in_use};
 use dioxus::prelude::*;
-use lucide_dioxus::{ Ellipsis, Palette, Pencil, Trash2 };
+use lucide_dioxus::{Ellipsis, Palette, Pencil, Trash2};
 
 /// Said instead of deleting the colors the theme in use shows.
-const COLORS_IN_USE: &str = "These colors belong to the theme you are using. Pick other colors first, then delete them.";
+const COLORS_IN_USE: &str =
+    "These colors belong to the theme you are using. Pick other colors first, then delete them.";
 
 /// After colors are deleted: if they were the ones in use, the app goes back
 /// to the default colors rather than pointing at colors that are gone.
@@ -213,7 +214,11 @@ mod tests {
         let mut config = AppConfig::default();
         config.theme = Theme::Custom("night".to_string());
         after_deleting_colors(&mut config, "day");
-        assert_eq!(config.theme, Theme::Custom("night".to_string()), "other colors in use stay on");
+        assert_eq!(
+            config.theme,
+            Theme::Custom("night".to_string()),
+            "other colors in use stay on"
+        );
 
         after_deleting_colors(&mut config, "night");
         assert_eq!(config.theme, Theme::BuiltIn(BuiltInTheme::System));

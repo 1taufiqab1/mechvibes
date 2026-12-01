@@ -11,13 +11,13 @@ mod utils;
 #[path = "build_support/old_webkit_colors.rs"]
 mod old_webkit_colors;
 
-use dioxus::desktop::{ Config, LogicalSize, WindowBuilder };
+use dioxus::desktop::{Config, LogicalSize, WindowBuilder};
 use dioxus::prelude::*;
-use utils::constants::{ APP_NAME };
+use libs::input_manager::{get_window_focus_state, init_window_focus_state_with_value};
 use libs::ui;
-use libs::window_manager::{ WindowAction, WINDOW_MANAGER };
-use libs::input_manager::{ init_window_focus_state_with_value, get_window_focus_state };
+use libs::window_manager::{WINDOW_MANAGER, WindowAction};
 use std::sync::mpsc;
+use utils::constants::APP_NAME;
 
 // Platform-specific icon files for optimal quality
 #[cfg(target_os = "windows")]
@@ -54,16 +54,35 @@ fn load_icon() -> Option<dioxus::desktop::tao::window::Icon> {
             let target_size = 64u32;
 
             let final_rgba = if width != target_size || height != target_size {
-                debug_print!("🔄 Resizing icon from {}x{} to {}x{}", width, height, target_size, target_size);
-                image::imageops::resize(&rgba, target_size, target_size, image::imageops::FilterType::Lanczos3)
+                debug_print!(
+                    "🔄 Resizing icon from {}x{} to {}x{}",
+                    width,
+                    height,
+                    target_size,
+                    target_size
+                );
+                image::imageops::resize(
+                    &rgba,
+                    target_size,
+                    target_size,
+                    image::imageops::FilterType::Lanczos3,
+                )
             } else {
                 debug_print!("✅ Icon already at optimal size ({}x{})", width, height);
                 rgba
             };
 
-            match dioxus::desktop::tao::window::Icon::from_rgba(final_rgba.into_raw(), target_size, target_size) {
+            match dioxus::desktop::tao::window::Icon::from_rgba(
+                final_rgba.into_raw(),
+                target_size,
+                target_size,
+            ) {
                 Ok(icon) => {
-                    debug_print!("✅ Successfully created window icon ({}x{})", target_size, target_size);
+                    debug_print!(
+                        "✅ Successfully created window icon ({}x{})",
+                        target_size,
+                        target_size
+                    );
                     Some(icon)
                 }
                 Err(e) => {
@@ -151,7 +170,10 @@ fn main() {
                 }
             }
             libs::single_instance::signal_running_instance();
-            always_eprint!("⚠️ {} is already running - raising its window instead", APP_NAME);
+            always_eprint!(
+                "⚠️ {} is already running - raising its window instead",
+                APP_NAME
+            );
             return;
         }
     };
@@ -223,11 +245,10 @@ fn main() {
     let startup_config = state::config_writer::current();
     // A library link or theme file always opens the window: its dialog is
     // the point of the launch, even when "start minimized" is on.
-    let should_start_minimized =
-        !opened_by_link &&
-        (cli.minimized ||
-            startup_config.start_hidden ||
-            (startup_config.auto_start && startup_config.start_minimized));
+    let should_start_minimized = !opened_by_link
+        && (cli.minimized
+            || startup_config.start_hidden
+            || (startup_config.auto_start && startup_config.start_minimized));
 
     // Before anything shows the look: save a look of the user's own that no
     // theme holds yet as "My theme", point at the theme the look on screen
@@ -253,7 +274,10 @@ fn main() {
     #[cfg(target_os = "linux")]
     if libs::protocol::should_self_register() {
         if let Err(e) = libs::protocol::register_protocol() {
-            always_eprint!("⚠️  Could not register mechvibes:// links and theme files: {}", e);
+            always_eprint!(
+                "⚠️  Could not register mechvibes:// links and theme files: {}",
+                e
+            );
         }
     }
 
@@ -288,7 +312,14 @@ fn main() {
     // If window starts visible (not minimized), it will be focused
     let initial_focus_state = !should_start_minimized;
     init_window_focus_state_with_value(initial_focus_state);
-    debug_print!("🔍 Initial window focus state: {}", if initial_focus_state { "FOCUSED" } else { "UNFOCUSED" });
+    debug_print!(
+        "🔍 Initial window focus state: {}",
+        if initial_focus_state {
+            "FOCUSED"
+        } else {
+            "UNFOCUSED"
+        }
+    );
 
     // Start platform input capture. Shared with headless mode
     // (`libs::bootstrap`) so both launch paths get the same listeners - on
@@ -298,7 +329,7 @@ fn main() {
         keyboard_tx,
         mouse_tx,
         hotkey_tx,
-        get_window_focus_state()
+        get_window_focus_state(),
     );
 
     // Create window action channel
@@ -324,7 +355,9 @@ fn main() {
     // On Linux, disable transparency to ensure proper border-radius and shadow rendering
     #[cfg(target_os = "linux")]
     let window_builder = {
-        debug_print!("🐧 Linux detected: Configuring window without transparency for proper CSS rendering");
+        debug_print!(
+            "🐧 Linux detected: Configuring window without transparency for proper CSS rendering"
+        );
         WindowBuilder::default()
             .with_title(APP_NAME)
             .with_transparent(false) // Disable transparency on Linux for better CSS rendering
@@ -353,9 +386,7 @@ fn main() {
         .with_window_icon(window_icon); // Set window icon for taskbar
 
     // Create config with our window settings and custom protocol handlers
-    let config = Config::new()
-        .with_window(window_builder)
-        .with_menu(None);
+    let config = Config::new().with_window(window_builder).with_menu(None);
 
     // macOS: an app that starts hidden in the menu bar starts without its Dock
     // icon, the same as one hidden there later. The bundle still launches it as
@@ -370,7 +401,9 @@ fn main() {
     };
 
     // Launch the app with our config
-    dioxus::LaunchBuilder::desktop().with_cfg(config).launch(app_with_stylesheets)
+    dioxus::LaunchBuilder::desktop()
+        .with_cfg(config)
+        .launch(app_with_stylesheets)
 }
 
 fn app_with_stylesheets() -> Element {

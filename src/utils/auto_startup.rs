@@ -1,10 +1,10 @@
-use std::path::PathBuf;
 use crate::utils::constants::APP_NAME;
+use std::path::PathBuf;
 
 #[cfg(target_os = "windows")]
-use winreg::enums::*;
-#[cfg(target_os = "windows")]
 use winreg::RegKey;
+#[cfg(target_os = "windows")]
+use winreg::enums::*;
 
 /// Get the current executable path
 fn get_exe_path() -> Result<PathBuf, String> {
@@ -15,7 +15,9 @@ fn get_exe_path() -> Result<PathBuf, String> {
 #[cfg(target_os = "windows")]
 pub fn enable_auto_startup() -> Result<(), String> {
     let exe_path = get_exe_path()?;
-    let exe_path_str = exe_path.to_str().ok_or("Failed to convert executable path to string")?;
+    let exe_path_str = exe_path
+        .to_str()
+        .ok_or("Failed to convert executable path to string")?;
 
     // Check if we should start minimized. Read from the config authority, not
     // the file: the Settings toggle calls this immediately after writing
@@ -29,7 +31,10 @@ pub fn enable_auto_startup() -> Result<(), String> {
 
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let run_key = hkcu
-        .open_subkey_with_flags("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", KEY_WRITE)
+        .open_subkey_with_flags(
+            "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run",
+            KEY_WRITE,
+        )
         .map_err(|e| format!("Failed to open registry key: {}", e))?;
 
     run_key
@@ -45,7 +50,10 @@ pub fn enable_auto_startup() -> Result<(), String> {
 pub fn disable_auto_startup() -> Result<(), String> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let run_key = hkcu
-        .open_subkey_with_flags("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", KEY_WRITE)
+        .open_subkey_with_flags(
+            "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run",
+            KEY_WRITE,
+        )
         .map_err(|e| format!("Failed to open registry key: {}", e))?;
 
     match run_key.delete_value(APP_NAME) {
@@ -78,7 +86,7 @@ pub fn migrate_legacy_run_entry() {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let Ok(run_key) = hkcu.open_subkey_with_flags(
         "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run",
-        KEY_READ | KEY_WRITE
+        KEY_READ | KEY_WRITE,
     ) else {
         return;
     };
@@ -100,7 +108,11 @@ pub fn migrate_legacy_run_entry() {
         return;
     }
     let _ = run_key.delete_value(LEGACY_RUN_VALUE);
-    crate::always_print!("🔄 Auto startup entry moved from {} to {}", LEGACY_RUN_VALUE, APP_NAME);
+    crate::always_print!(
+        "🔄 Auto startup entry moved from {} to {}",
+        LEGACY_RUN_VALUE,
+        APP_NAME
+    );
 }
 
 /// The Run command that replaces `legacy_command` for the exe at
@@ -197,9 +209,9 @@ pub fn is_auto_startup_enabled() -> bool {
 /// no bundle, so registering fails and reports not-enabled.
 #[cfg(target_os = "macos")]
 mod macos {
-    use objc2::rc::Retained;
-    use objc2::runtime::{ AnyClass, AnyObject };
     use objc2::msg_send;
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyClass, AnyObject};
     use objc2_foundation::NSError;
 
     // Nothing in the Rust code references the framework directly (everything
@@ -214,9 +226,8 @@ mod macos {
 
     fn service_class() -> Result<&'static AnyClass, String> {
         // Missing before macOS 13.
-        AnyClass::get(c"SMAppService").ok_or_else(||
-            "Start at login needs macOS 13 or later".to_string()
-        )
+        AnyClass::get(c"SMAppService")
+            .ok_or_else(|| "Start at login needs macOS 13 or later".to_string())
     }
 
     fn main_app_service() -> Result<Retained<AnyObject>, String> {
@@ -243,16 +254,22 @@ mod macos {
         if status(&service) != STATUS_ENABLED {
             // SAFETY: `-registerAndReturnError:` returns BOOL and fills in an
             // NSError on failure, which `msg_send!` turns into the Result.
-            let result: Result<(), Retained<NSError>> = unsafe {
-                msg_send![&*service, registerAndReturnError: _]
-            };
-            result.map_err(|e| format!("Failed to register login item: {}", e.localizedDescription()))?;
+            let result: Result<(), Retained<NSError>> =
+                unsafe { msg_send![&*service, registerAndReturnError: _] };
+            result.map_err(|e| {
+                format!(
+                    "Failed to register login item: {}",
+                    e.localizedDescription()
+                )
+            })?;
         }
 
         // The user can have switched this app off under Login Items. register()
         // succeeds but it stays disabled until they approve it, so take them there.
         if status(&service) == STATUS_REQUIRES_APPROVAL {
-            crate::always_print!("ℹ️ Login item needs approval in System Settings > General > Login Items");
+            crate::always_print!(
+                "ℹ️ Login item needs approval in System Settings > General > Login Items"
+            );
             if let Ok(class) = service_class() {
                 // SAFETY: class method with no arguments and no return value.
                 unsafe {
@@ -274,9 +291,8 @@ mod macos {
             return Ok(());
         }
         // SAFETY: as in `enable`.
-        let result: Result<(), Retained<NSError>> = unsafe {
-            msg_send![&*service, unregisterAndReturnError: _]
-        };
+        let result: Result<(), Retained<NSError>> =
+            unsafe { msg_send![&*service, unregisterAndReturnError: _] };
         result.map_err(|e| format!("Failed to remove login item: {}", e.localizedDescription()))?;
         crate::always_print!("✅ Auto startup disabled");
         Ok(())
@@ -287,12 +303,20 @@ mod macos {
 pub fn set_auto_startup(enable: bool) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
-        if enable { enable_auto_startup() } else { disable_auto_startup() }
+        if enable {
+            enable_auto_startup()
+        } else {
+            disable_auto_startup()
+        }
     }
 
     #[cfg(target_os = "macos")]
     {
-        if enable { macos::enable() } else { macos::disable() }
+        if enable {
+            macos::enable()
+        } else {
+            macos::disable()
+        }
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -321,7 +345,7 @@ pub fn get_auto_startup_state() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{ exe_path_from_run_command, migrated_run_command };
+    use super::{exe_path_from_run_command, migrated_run_command};
 
     /// A test binary is not an app bundle, so it can never be a registered
     /// login item. This also proves the SMAppService lookup and the framework
@@ -403,7 +427,10 @@ mod tests {
             Some(format!("\"{}\" --minimized", exe))
         );
         // Windows paths ignore case, and so does the comparison.
-        assert_eq!(migrated_run_command(&bare.to_uppercase(), exe), Some(exe.to_string()));
+        assert_eq!(
+            migrated_run_command(&bare.to_uppercase(), exe),
+            Some(exe.to_string())
+        );
     }
 
     /// A legacy entry for a copy somewhere else (a portable build, a second
@@ -411,7 +438,10 @@ mod tests {
     #[test]
     fn a_legacy_entry_in_another_folder_is_left_alone() {
         let exe = r"C:\Users\me\AppData\Local\Programs\MechvibesDX\mechvibes.exe";
-        assert_eq!(migrated_run_command(r"D:\portable\mechvibes-dx.exe", exe), None);
+        assert_eq!(
+            migrated_run_command(r"D:\portable\mechvibes-dx.exe", exe),
+            None
+        );
         assert_eq!(migrated_run_command("mechvibes-dx.exe", exe), None);
     }
 }

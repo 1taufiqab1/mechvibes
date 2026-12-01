@@ -58,10 +58,11 @@ fn copy_changed(src: &Path, dst: &Path) -> io::Result<()> {
         let from_meta = entry.metadata()?;
         let up_to_date = fs::metadata(&to)
             .map(|m| {
-                m.len() == from_meta.len() && matches!(
-                    (m.modified(), from_meta.modified()),
-                    (Ok(a), Ok(b)) if a >= b
-                )
+                m.len() == from_meta.len()
+                    && matches!(
+                        (m.modified(), from_meta.modified()),
+                        (Ok(a), Ok(b)) if a >= b
+                    )
             })
             .unwrap_or(false);
         if !up_to_date {
@@ -92,7 +93,11 @@ fn write_stylesheet() -> io::Result<()> {
         .join("style.css");
 
     let for_macos = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos");
-    let css = if for_macos { lower_for_old_webkit(&css).map_err(io::Error::other)? } else { css };
+    let css = if for_macos {
+        lower_for_old_webkit(&css).map_err(io::Error::other)?
+    } else {
+        css
+    };
     fs::write(out, css)
 }
 
@@ -101,16 +106,25 @@ fn lower_for_old_webkit(css: &str) -> Result<String, String> {
     use lightningcss::targets::{Browsers, Targets};
 
     // Version bytes are major, minor, patch: Safari 15.0.
-    let targets = Targets::from(Browsers { safari: Some(15 << 16), ..Browsers::default() });
+    let targets = Targets::from(Browsers {
+        safari: Some(15 << 16),
+        ..Browsers::default()
+    });
 
     let css = old_webkit_colors::replace_color_mix(css);
     let mut sheet = StyleSheet::parse(&css, ParserOptions::default())
         .map_err(|e| format!("could not parse assets/style.css: {e}"))?;
     sheet
-        .minify(MinifyOptions { targets, ..MinifyOptions::default() })
+        .minify(MinifyOptions {
+            targets,
+            ..MinifyOptions::default()
+        })
         .map_err(|e| format!("could not lower assets/style.css: {e}"))?;
     let printed = sheet
-        .to_css(PrinterOptions { targets, ..PrinterOptions::default() })
+        .to_css(PrinterOptions {
+            targets,
+            ..PrinterOptions::default()
+        })
         .map_err(|e| format!("could not print assets/style.css: {e}"))?;
     Ok(printed.code)
 }

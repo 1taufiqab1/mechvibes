@@ -1,13 +1,10 @@
 use crate::utils::soundpack_validator::{
-    entry_file_name,
-    is_portable_name,
-    locate_pack_config,
-    read_pack_config,
+    entry_file_name, is_portable_name, locate_pack_config, read_pack_config,
 };
 use serde_json::Value;
 use std::fs::File;
 use std::io::Read;
-use std::path::{ Path, PathBuf };
+use std::path::{Path, PathBuf};
 use uuid::Uuid;
 use zip::ZipArchive;
 
@@ -17,7 +14,10 @@ fn validate_soundpack_id(id: &str) -> Result<(), String> {
     if is_portable_name(id) {
         Ok(())
     } else {
-        Err(format!("The sound pack ID '{}' is not a valid folder name.", id))
+        Err(format!(
+            "The sound pack ID '{}' is not a valid folder name.",
+            id
+        ))
     }
 }
 
@@ -25,9 +25,8 @@ fn validate_soundpack_id(id: &str) -> Result<(), String> {
 /// `locate_pack_config` allows, the same one the validator checked.
 fn read_config_from_zip(file_path: &str) -> Result<Value, String> {
     let file = File::open(file_path).map_err(|e| format!("Failed to open ZIP file: {}", e))?;
-    let mut archive = ZipArchive::new(file).map_err(|e|
-        format!("Failed to read ZIP archive: {}", e)
-    )?;
+    let mut archive =
+        ZipArchive::new(file).map_err(|e| format!("Failed to read ZIP archive: {}", e))?;
     let index = locate_pack_config(&mut archive)?;
     let content = read_pack_config(&mut archive, index)?;
     serde_json::from_str(&content).map_err(|e| format!("Failed to parse config.json: {}", e))
@@ -66,7 +65,7 @@ pub fn get_soundpack_id_from_zip(file_path: &str) -> Result<String, String> {
 /// Resolve the soundpack type exactly as the installer does.
 fn resolve_soundpack_type(
     config: &Value,
-    target_type: Option<crate::state::soundpack::SoundpackType>
+    target_type: Option<crate::state::soundpack::SoundpackType>,
 ) -> &'static str {
     if let Some(target) = target_type {
         match target {
@@ -89,7 +88,7 @@ fn resolve_soundpack_type(
 pub fn resolve_soundpack_install_dir(
     file_path: &str,
     target_type: Option<crate::state::soundpack::SoundpackType>,
-    base: &Path
+    base: &Path,
 ) -> Result<PathBuf, String> {
     let config = read_config_from_zip(file_path)?;
     let soundpack_id = soundpack_id_from_config(&config);
@@ -139,7 +138,9 @@ fn already_installed_message(soundpack_id: &str) -> String {
 /// installer only needs to refuse. Two copies of these conditions would drift.
 fn soundpack_conflict_at(install_dir: &Path, folder_path: &str) -> Option<SoundpackConflict> {
     if install_dir.exists() {
-        return Some(SoundpackConflict::AlreadyInstalled(install_dir.to_path_buf()));
+        return Some(SoundpackConflict::AlreadyInstalled(
+            install_dir.to_path_buf(),
+        ));
     }
     if crate::state::paths::soundpacks::is_builtin_soundpack(folder_path) {
         return Some(SoundpackConflict::ShadowsBuiltin {
@@ -157,8 +158,7 @@ fn conflict_message(conflict: &SoundpackConflict, soundpack_id: &str) -> String 
             let builtin_id = folder_path.rsplit('/').next().unwrap_or(folder_path);
             format!(
                 "The ID '{}' belongs to a sound pack that ships with Mechvibes ({}).\nImporting it would install a pack that never plays.\nPlease use a different ID.",
-                builtin_id,
-                folder_path
+                builtin_id, folder_path
             )
         }
     }
@@ -168,7 +168,7 @@ fn conflict_message(conflict: &SoundpackConflict, soundpack_id: &str) -> String 
 pub fn check_soundpack_conflict(
     file_path: &str,
     target_type: Option<crate::state::soundpack::SoundpackType>,
-    base: &Path
+    base: &Path,
 ) -> Result<Option<SoundpackConflict>, String> {
     let install_dir = resolve_soundpack_install_dir(file_path, target_type, base)?;
 
@@ -194,12 +194,12 @@ pub struct SoundpackInfo {
 
 pub fn extract_and_install_soundpack_with_type(
     file_path: &str,
-    target_type: Option<crate::state::soundpack::SoundpackType>
+    target_type: Option<crate::state::soundpack::SoundpackType>,
 ) -> Result<SoundpackInfo, String> {
     let info = extract_and_install_into(
         file_path,
         target_type,
-        &crate::state::paths::soundpacks::get_custom_soundpacks_dir()
+        &crate::state::paths::soundpacks::get_custom_soundpacks_dir(),
     )?;
 
     // Stamp the arrival so the lists can sort by it and badge it as new. This
@@ -209,7 +209,7 @@ pub fn extract_and_install_soundpack_with_type(
     crate::state::config_writer::apply(|config| {
         crate::state::soundpack_library::mark_added(
             &mut config.soundpack_added_at,
-            &info.folder_path
+            &info.folder_path,
         );
     });
 
@@ -242,8 +242,7 @@ pub fn library_install_at(install_dir: &Path, revision: u64) -> LibraryInstall {
     if !install_dir.exists() {
         return LibraryInstall::New;
     }
-    let installed = std::fs
-        ::read_to_string(install_dir.join("config.json"))
+    let installed = std::fs::read_to_string(install_dir.join("config.json"))
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
         .and_then(|config| config_revision(&config));
@@ -257,10 +256,15 @@ pub fn library_install_at(install_dir: &Path, revision: u64) -> LibraryInstall {
 pub fn library_install_kind(
     id: &str,
     soundpack_type: crate::state::soundpack::SoundpackType,
-    revision: u64
+    revision: u64,
 ) -> LibraryInstall {
     let base = crate::state::paths::soundpacks::get_custom_soundpacks_dir();
-    library_install_at(&base.join(resolve_soundpack_type(&Value::Null, Some(soundpack_type))).join(id), revision)
+    library_install_at(
+        &base
+            .join(resolve_soundpack_type(&Value::Null, Some(soundpack_type)))
+            .join(id),
+        revision,
+    )
 }
 
 /// The revision inside a pack zip, for comparing an import with what is
@@ -278,18 +282,18 @@ pub fn zip_revision(file_path: &str) -> Result<Option<u64>, String> {
 pub fn install_library_pack(
     zip_path: &str,
     id: &str,
-    target_type: Option<crate::state::soundpack::SoundpackType>
+    target_type: Option<crate::state::soundpack::SoundpackType>,
 ) -> Result<SoundpackInfo, String> {
     let info = install_library_pack_into(
         zip_path,
         id,
         target_type,
-        &crate::state::paths::soundpacks::get_custom_soundpacks_dir()
+        &crate::state::paths::soundpacks::get_custom_soundpacks_dir(),
     )?;
     crate::state::config_writer::apply(|config| {
         crate::state::soundpack_library::mark_added(
             &mut config.soundpack_added_at,
-            &info.folder_path
+            &info.folder_path,
         );
     });
     Ok(info)
@@ -299,7 +303,7 @@ fn install_library_pack_into(
     zip_path: &str,
     id: &str,
     target_type: Option<crate::state::soundpack::SoundpackType>,
-    soundpacks_dir: &Path
+    soundpacks_dir: &Path,
 ) -> Result<SoundpackInfo, String> {
     let config = read_config_from_zip(zip_path)?;
     if soundpack_id_from_config(&config) != id {
@@ -320,21 +324,18 @@ fn install_library_pack_into(
     let result = (|| {
         let info = extract_and_install_into(zip_path, target_type, &staging)?;
         let fresh = staging.join(soundpack_type).join(id);
-        rename_with_retry(&install_dir, &previous).map_err(|e|
-            format!("Could not replace the installed sound pack: {}", e)
-        )?;
+        rename_with_retry(&install_dir, &previous)
+            .map_err(|e| format!("Could not replace the installed sound pack: {}", e))?;
         if let Err(e) = rename_with_retry(&fresh, &install_dir) {
             if rename_with_retry(&previous, &install_dir).is_err() {
                 // The installed copy now only exists inside the staging
                 // folder, so that folder must not be removed below.
                 keep_staging = true;
-                return Err(
-                    format!(
-                        "Could not replace the installed sound pack ({}). Your previous copy is in {}.",
-                        e,
-                        previous.display()
-                    )
-                );
+                return Err(format!(
+                    "Could not replace the installed sound pack ({}). Your previous copy is in {}.",
+                    e,
+                    previous.display()
+                ));
             }
             return Err(format!("Could not replace the installed sound pack: {}", e));
         }
@@ -372,7 +373,7 @@ fn rename_with_retry(from: &Path, to: &Path) -> std::io::Result<()> {
 pub(crate) fn extract_and_install_into(
     file_path: &str,
     target_type: Option<crate::state::soundpack::SoundpackType>,
-    soundpacks_dir: &Path
+    soundpacks_dir: &Path,
 ) -> Result<SoundpackInfo, String> {
     let config = read_config_from_zip(file_path)?;
     install_into(config, target_type, soundpacks_dir, |install_dir| {
@@ -389,13 +390,11 @@ pub(crate) fn extract_and_install_into(
 pub(crate) fn install_folder_into(
     source_dir: &Path,
     target_type: Option<crate::state::soundpack::SoundpackType>,
-    soundpacks_dir: &Path
+    soundpacks_dir: &Path,
 ) -> Result<SoundpackInfo, String> {
-    let content = std::fs
-        ::read_to_string(source_dir.join("config.json"))
+    let content = std::fs::read_to_string(source_dir.join("config.json"))
         .map_err(|e| format!("Failed to read config.json: {}", e))?;
-    let config: Value = serde_json
-        ::from_str(&content)
+    let config: Value = serde_json::from_str(&content)
         .map_err(|e| format!("Failed to parse config.json: {}", e))?;
     install_into(config, target_type, soundpacks_dir, |install_dir| {
         copy_folder_into(source_dir, install_dir, true)
@@ -411,7 +410,7 @@ fn install_into(
     mut config: Value,
     target_type: Option<crate::state::soundpack::SoundpackType>,
     soundpacks_dir: &Path,
-    fill: impl FnOnce(&Path) -> Result<(), String>
+    fill: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<SoundpackInfo, String> {
     let soundpack_name = config
         .get("name")
@@ -452,9 +451,8 @@ fn install_into(
     // settles the conflict, so an import that raced past the check above still
     // cannot write into a folder it does not own.
     if let Some(parent) = install_dir.parent() {
-        std::fs::create_dir_all(parent).map_err(|e|
-            format!("Failed to create soundpack directory: {}", e)
-        )?;
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed to create soundpack directory: {}", e))?;
     }
     match std::fs::create_dir(&install_dir) {
         Ok(()) => {}
@@ -487,9 +485,9 @@ fn install_into(
 /// filling the disk.
 fn extract_files_into(install_dir: &Path, file_path: &str) -> Result<(), String> {
     // Extract all files
-    let mut archive = ZipArchive::new(
-        File::open(file_path).map_err(|e| format!("Failed to reopen ZIP: {}", e))?
-    ).map_err(|e| format!("Failed to reread ZIP archive: {}", e))?;
+    let mut archive =
+        ZipArchive::new(File::open(file_path).map_err(|e| format!("Failed to reopen ZIP: {}", e))?)
+            .map_err(|e| format!("Failed to reread ZIP archive: {}", e))?;
 
     let mut unpacked: u64 = 0;
     for i in 0..archive.len() {
@@ -505,12 +503,10 @@ fn extract_files_into(install_dir: &Path, file_path: &str) -> Result<(), String>
         let output_path = install_dir.join(filename);
 
         // Extract file
-        let mut output_file = File::create(&output_path).map_err(|e|
-            format!("Failed to create output file: {}", e)
-        )?;
+        let mut output_file = File::create(&output_path)
+            .map_err(|e| format!("Failed to create output file: {}", e))?;
         let room = MAX_UNPACKED_BYTES - unpacked;
-        unpacked += std::io
-            ::copy(&mut (&mut file).take(room + 1), &mut output_file)
+        unpacked += std::io::copy(&mut (&mut file).take(room + 1), &mut output_file)
             .map_err(|e| format!("Failed to extract file: {}", e))?;
         if unpacked > MAX_UNPACKED_BYTES {
             return Err("The sound pack is too large once unpacked.".to_string());
@@ -527,22 +523,19 @@ const MAX_UNPACKED_BYTES: u64 = 200 * 1024 * 1024;
 /// `config.json` is left out at the top level, because the installer writes
 /// the one it resolved.
 fn copy_folder_into(from: &Path, to: &Path, is_top_level: bool) -> Result<(), String> {
-    let entries = std::fs
-        ::read_dir(from)
-        .map_err(|e| format!("Failed to read {}: {}", from.display(), e))?;
+    let entries =
+        std::fs::read_dir(from).map_err(|e| format!("Failed to read {}: {}", from.display(), e))?;
     for entry in entries {
         let entry = entry.map_err(|e| format!("Failed to read {}: {}", from.display(), e))?;
         let source = entry.path();
         let target = to.join(entry.file_name());
         if source.is_dir() {
-            std::fs::create_dir(&target).map_err(|e|
-                format!("Failed to create {}: {}", target.display(), e)
-            )?;
+            std::fs::create_dir(&target)
+                .map_err(|e| format!("Failed to create {}: {}", target.display(), e))?;
             copy_folder_into(&source, &target, false)?;
         } else if !(is_top_level && entry.file_name() == "config.json") {
-            std::fs::copy(&source, &target).map_err(|e|
-                format!("Failed to copy {}: {}", source.display(), e)
-            )?;
+            std::fs::copy(&source, &target)
+                .map_err(|e| format!("Failed to copy {}: {}", source.display(), e))?;
         }
     }
     Ok(())
@@ -551,11 +544,9 @@ fn copy_folder_into(from: &Path, to: &Path, is_top_level: bool) -> Result<(), St
 /// Save the resolved config, which carries the ID when one had to be minted.
 fn write_config_into(install_dir: &Path, config: &Value) -> Result<(), String> {
     let config_path = install_dir.join("config.json");
-    let updated_config = serde_json
-        ::to_string_pretty(config)
+    let updated_config = serde_json::to_string_pretty(config)
         .map_err(|e| format!("Failed to serialize updated config: {}", e))?;
-    std::fs
-        ::write(&config_path, updated_config)
+    std::fs::write(&config_path, updated_config)
         .map_err(|e| format!("Failed to write updated config.json: {}", e))
 }
 
@@ -571,10 +562,7 @@ fn determine_soundpack_type(config: &serde_json::Value) -> bool {
     if let Some(defs) = config.get("defs") {
         if let Some(defs_obj) = defs.as_object() {
             for key in defs_obj.keys() {
-                if
-                    key.starts_with("Mouse") ||
-                    key.starts_with("Button") ||
-                    key.starts_with("Wheel")
+                if key.starts_with("Mouse") || key.starts_with("Button") || key.starts_with("Wheel")
                 {
                     return true;
                 }
@@ -592,16 +580,13 @@ mod tests {
     use crate::state::soundpack::SoundpackType;
     use std::io::Write;
 
-    const MOUSE_CONFIG: &str =
-        r#"{"id":"custom-sound-pack-77777732","defs":{"MouseLeft":{"type":"single","file":"a.ogg"}}}"#;
+    const MOUSE_CONFIG: &str = r#"{"id":"custom-sound-pack-77777732","defs":{"MouseLeft":{"type":"single","file":"a.ogg"}}}"#;
     const KEYBOARD_CONFIG: &str =
         r#"{"id":"thocky","defs":{"KeyA":{"type":"single","file":"a.ogg"}}}"#;
 
     /// A unique scratch directory per test, so the real data dir is never read.
     fn scratch_dir() -> PathBuf {
-        let dir = std::env::temp_dir().join(
-            format!("mechvibes-soundpack-test-{}", Uuid::new_v4())
-        );
+        let dir = std::env::temp_dir().join(format!("mechvibes-soundpack-test-{}", Uuid::new_v4()));
         std::fs::create_dir_all(&dir).expect("scratch dir");
         dir
     }
@@ -623,10 +608,11 @@ mod tests {
     fn mouse_config_without_target_type_resolves_to_mouse_dir() {
         let base = scratch_dir();
         let pack_zip = zip_with_config(&base, "pack.zip", MOUSE_CONFIG);
-        let install_dir = resolve_soundpack_install_dir(&pack_zip, None, &base).expect(
-            "resolve"
+        let install_dir = resolve_soundpack_install_dir(&pack_zip, None, &base).expect("resolve");
+        assert_eq!(
+            install_dir,
+            base.join("mouse").join("custom-sound-pack-77777732")
         );
-        assert_eq!(install_dir, base.join("mouse").join("custom-sound-pack-77777732"));
     }
 
     #[test]
@@ -634,28 +620,27 @@ mod tests {
         let base = scratch_dir();
         let pack_zip = zip_with_config(&base, "pack.zip", MOUSE_CONFIG);
 
-        let mouse_dir = resolve_soundpack_install_dir(
-            &pack_zip,
-            Some(SoundpackType::Mouse),
-            &base
-        ).expect("resolve mouse");
-        assert_eq!(mouse_dir, base.join("mouse").join("custom-sound-pack-77777732"));
+        let mouse_dir = resolve_soundpack_install_dir(&pack_zip, Some(SoundpackType::Mouse), &base)
+            .expect("resolve mouse");
+        assert_eq!(
+            mouse_dir,
+            base.join("mouse").join("custom-sound-pack-77777732")
+        );
 
-        let keyboard_dir = resolve_soundpack_install_dir(
-            &pack_zip,
-            Some(SoundpackType::Keyboard),
-            &base
-        ).expect("resolve keyboard");
-        assert_eq!(keyboard_dir, base.join("keyboard").join("custom-sound-pack-77777732"));
+        let keyboard_dir =
+            resolve_soundpack_install_dir(&pack_zip, Some(SoundpackType::Keyboard), &base)
+                .expect("resolve keyboard");
+        assert_eq!(
+            keyboard_dir,
+            base.join("keyboard").join("custom-sound-pack-77777732")
+        );
     }
 
     #[test]
     fn keyboard_config_auto_detects_keyboard() {
         let base = scratch_dir();
         let pack_zip = zip_with_config(&base, "pack.zip", KEYBOARD_CONFIG);
-        let install_dir = resolve_soundpack_install_dir(&pack_zip, None, &base).expect(
-            "resolve"
-        );
+        let install_dir = resolve_soundpack_install_dir(&pack_zip, None, &base).expect("resolve");
         assert_eq!(install_dir, base.join("keyboard").join("thocky"));
     }
 
@@ -664,16 +649,17 @@ mod tests {
         let base = scratch_dir();
         let pack_zip = zip_with_config(&base, "pack.zip", MOUSE_CONFIG);
 
-        assert_eq!(check_soundpack_conflict(&pack_zip, None, &base).expect("free check"), None);
+        assert_eq!(
+            check_soundpack_conflict(&pack_zip, None, &base).expect("free check"),
+            None
+        );
     }
 
     #[test]
     fn an_existing_destination_is_a_conflict() {
         let base = scratch_dir();
         let pack_zip = zip_with_config(&base, "pack.zip", MOUSE_CONFIG);
-        let install_dir = resolve_soundpack_install_dir(&pack_zip, None, &base).expect(
-            "resolve"
-        );
+        let install_dir = resolve_soundpack_install_dir(&pack_zip, None, &base).expect("resolve");
 
         std::fs::create_dir_all(&install_dir).expect("existing pack dir");
 
@@ -692,12 +678,14 @@ mod tests {
         let pack_zip = zip_with_config(
             &base,
             "pack.zip",
-            r#"{"id":"ping","type":"mouse","defs":{"MouseLeft":{"type":"single","file":"a.ogg"}}}"#
+            r#"{"id":"ping","type":"mouse","defs":{"MouseLeft":{"type":"single","file":"a.ogg"}}}"#,
         );
 
         assert_eq!(
             check_soundpack_conflict(&pack_zip, None, &base).expect("builtin check"),
-            Some(SoundpackConflict::ShadowsBuiltin { folder_path: "mouse/ping".to_string() })
+            Some(SoundpackConflict::ShadowsBuiltin {
+                folder_path: "mouse/ping".to_string()
+            })
         );
     }
 
@@ -708,9 +696,8 @@ mod tests {
         let install_dir = base.join("mouse").join("custom-sound-pack-77777732");
 
         std::fs::create_dir_all(&install_dir).expect("existing pack dir");
-        let error = extract_and_install_into(&pack_zip, None, &base).expect_err(
-            "an existing destination must be refused"
-        );
+        let error = extract_and_install_into(&pack_zip, None, &base)
+            .expect_err("an existing destination must be refused");
         assert!(
             error.contains("custom-sound-pack-77777732"),
             "the error must name the ID so the user can find the pack, got: {error}"
@@ -726,12 +713,11 @@ mod tests {
         let pack_zip = zip_with_config(
             &base,
             "pack.zip",
-            r#"{"id":"ping","type":"mouse","defs":{"MouseLeft":{"type":"single","file":"a.ogg"}}}"#
+            r#"{"id":"ping","type":"mouse","defs":{"MouseLeft":{"type":"single","file":"a.ogg"}}}"#,
         );
 
-        let error = extract_and_install_into(&pack_zip, None, &base).expect_err(
-            "an ID a built-in pack owns must be refused"
-        );
+        let error = extract_and_install_into(&pack_zip, None, &base)
+            .expect_err("an ID a built-in pack owns must be refused");
         assert!(
             error.contains("ping"),
             "the error must name the pack it collided with, got: {error}"
@@ -751,9 +737,8 @@ mod tests {
         let pack_zip = zip_with_a_refused_entry(&base, "pack.zip", MOUSE_CONFIG);
         let install_dir = base.join("mouse").join("custom-sound-pack-77777732");
 
-        extract_and_install_into(&pack_zip, None, &base).expect_err(
-            "a refused entry name must fail the import"
-        );
+        extract_and_install_into(&pack_zip, None, &base)
+            .expect_err("a refused entry name must fail the import");
         assert!(
             !install_dir.exists(),
             "the folder this import created must be removed when it fails"
@@ -769,9 +754,8 @@ mod tests {
         let pack_zip = zip_with_config_and_audio(&base, "pack.zip", MOUSE_CONFIG);
         let install_dir = base.join("mouse").join("custom-sound-pack-77777732");
 
-        let info = extract_and_install_into(&pack_zip, None, &base).expect(
-            "a first install must succeed"
-        );
+        let info =
+            extract_and_install_into(&pack_zip, None, &base).expect("a first install must succeed");
         assert_eq!(info.id, "custom-sound-pack-77777732");
         assert_eq!(info.folder_path, "mouse/custom-sound-pack-77777732");
         assert_eq!(
@@ -779,13 +763,11 @@ mod tests {
             vec!["audio.ogg".to_string(), "config.json".to_string()],
             "the pack must hold exactly the files the ZIP carried"
         );
-        let saved: Value = serde_json
-            ::from_str(
-                &std::fs::read_to_string(install_dir.join("config.json")).expect(
-                    "read the saved config"
-                )
-            )
-            .expect("the saved config must be valid JSON");
+        let saved: Value = serde_json::from_str(
+            &std::fs::read_to_string(install_dir.join("config.json"))
+                .expect("read the saved config"),
+        )
+        .expect("the saved config must be valid JSON");
         assert_eq!(
             saved.get("id").and_then(|v| v.as_str()),
             Some("custom-sound-pack-77777732"),
@@ -804,9 +786,8 @@ mod tests {
         let installed = install_dir.join("audio.ogg");
         std::fs::write(&installed, b"original").expect("write installed file");
 
-        extract_and_install_into(&pack_zip, None, &base).expect_err(
-            "an existing destination must be refused"
-        );
+        extract_and_install_into(&pack_zip, None, &base)
+            .expect_err("an existing destination must be refused");
         assert_eq!(
             std::fs::read(&installed).expect("the installed file must survive"),
             b"original",
@@ -822,10 +803,15 @@ mod tests {
     /// The file names inside `dir`, sorted, so a test can state exactly what a
     /// folder holds.
     fn file_names(dir: &Path) -> Vec<String> {
-        let mut names: Vec<String> = std::fs
-            ::read_dir(dir)
+        let mut names: Vec<String> = std::fs::read_dir(dir)
             .expect("read dir")
-            .map(|entry| entry.expect("dir entry").file_name().to_string_lossy().to_string())
+            .map(|entry| {
+                entry
+                    .expect("dir entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .to_string()
+            })
             .collect();
         names.sort();
         names
@@ -869,14 +855,29 @@ mod tests {
 
     #[test]
     fn ordinary_ids_are_accepted() {
-        for id in ["cherrymx-black-abs", "imported-1b4e28ba-2fa1-11d2-883f-0016d3cca427", "My Pack 2"] {
+        for id in [
+            "cherrymx-black-abs",
+            "imported-1b4e28ba-2fa1-11d2-883f-0016d3cca427",
+            "My Pack 2",
+        ] {
             assert!(validate_soundpack_id(id).is_ok(), "{id}");
         }
     }
 
     #[test]
     fn ids_that_leave_the_sound_packs_folder_are_refused() {
-        for id in ["..", ".", "../x", "..\\..\\x", "a/b", "a\\b", "/etc", "C:\\x", "C:x", ""] {
+        for id in [
+            "..",
+            ".",
+            "../x",
+            "..\\..\\x",
+            "a/b",
+            "a\\b",
+            "/etc",
+            "C:\\x",
+            "C:x",
+            "",
+        ] {
             assert!(validate_soundpack_id(id).is_err(), "{id}");
         }
     }
@@ -908,7 +909,9 @@ mod tests {
     fn library_zip(dir: &Path, name: &str, revision: &str, audio: &[u8]) -> String {
         let zip_path = dir.join(name);
         let mut writer = zip::ZipWriter::new(File::create(&zip_path).expect("zip file"));
-        writer.start_file("config.json", zip::write::SimpleFileOptions::default()).expect("config entry");
+        writer
+            .start_file("config.json", zip::write::SimpleFileOptions::default())
+            .expect("config entry");
         writer
             .write_all(
                 format!(
@@ -918,7 +921,9 @@ mod tests {
                 ).as_bytes()
             )
             .expect("config");
-        writer.start_file("sound.ogg", zip::write::SimpleFileOptions::default()).expect("audio entry");
+        writer
+            .start_file("sound.ogg", zip::write::SimpleFileOptions::default())
+            .expect("audio entry");
         writer.write_all(audio).expect("audio");
         writer.finish().expect("finish zip");
         zip_path.to_string_lossy().to_string()
@@ -926,9 +931,15 @@ mod tests {
 
     #[test]
     fn the_revision_is_read_from_a_string_or_a_number() {
-        assert_eq!(config_revision(&serde_json::json!({"version": "3"})), Some(3));
+        assert_eq!(
+            config_revision(&serde_json::json!({"version": "3"})),
+            Some(3)
+        );
         assert_eq!(config_revision(&serde_json::json!({"version": 4})), Some(4));
-        assert_eq!(config_revision(&serde_json::json!({"version": "1.0.0"})), None);
+        assert_eq!(
+            config_revision(&serde_json::json!({"version": "1.0.0"})),
+            None
+        );
         assert_eq!(config_revision(&serde_json::json!({})), None);
     }
 
@@ -940,21 +951,36 @@ mod tests {
         install_library_pack_into(&first, LIBRARY_ID, keyboard, &base).expect("first install");
         let install_dir = base.join("keyboard").join(LIBRARY_ID);
 
-        assert_eq!(library_install_at(&install_dir, 1), LibraryInstall::Current { installed: 1 });
-        assert_eq!(library_install_at(&install_dir, 2), LibraryInstall::Update { installed: Some(1) });
+        assert_eq!(
+            library_install_at(&install_dir, 1),
+            LibraryInstall::Current { installed: 1 }
+        );
+        assert_eq!(
+            library_install_at(&install_dir, 2),
+            LibraryInstall::Update { installed: Some(1) }
+        );
 
         let second = library_zip(&base, "r2.zip", "2", b"two");
         install_library_pack_into(&second, LIBRARY_ID, keyboard, &base).expect("update");
 
-        assert_eq!(std::fs::read(install_dir.join("sound.ogg")).expect("audio"), b"two");
-        assert_eq!(library_install_at(&install_dir, 2), LibraryInstall::Current { installed: 2 });
-        let leftovers: Vec<_> = std::fs
-            ::read_dir(&base)
+        assert_eq!(
+            std::fs::read(install_dir.join("sound.ogg")).expect("audio"),
+            b"two"
+        );
+        assert_eq!(
+            library_install_at(&install_dir, 2),
+            LibraryInstall::Current { installed: 2 }
+        );
+        let leftovers: Vec<_> = std::fs::read_dir(&base)
             .expect("base")
             .map(|e| e.expect("entry").file_name().to_string_lossy().to_string())
             .filter(|name| name.starts_with(".staging"))
             .collect();
-        assert!(leftovers.is_empty(), "the staging folder must be cleaned up: {:?}", leftovers);
+        assert!(
+            leftovers.is_empty(),
+            "the staging folder must be cleaned up: {:?}",
+            leftovers
+        );
     }
 
     #[test]
@@ -965,9 +991,13 @@ mod tests {
         install_library_pack_into(&first, LIBRARY_ID, keyboard, &base).expect("first install");
 
         let other = library_zip(&base, "r2.zip", "2", b"two");
-        install_library_pack_into(&other, "mv-ffffffffffffffffffffffffffffffff", keyboard, &base).expect_err(
-            "a zip whose id differs from the one asked for must be refused"
-        );
+        install_library_pack_into(
+            &other,
+            "mv-ffffffffffffffffffffffffffffffff",
+            keyboard,
+            &base,
+        )
+        .expect_err("a zip whose id differs from the one asked for must be refused");
         let installed = base.join("keyboard").join(LIBRARY_ID).join("sound.ogg");
         assert_eq!(std::fs::read(installed).expect("audio"), b"one");
     }
@@ -975,7 +1005,10 @@ mod tests {
     #[test]
     fn a_pack_that_is_not_installed_is_new() {
         let base = scratch_dir();
-        assert_eq!(library_install_at(&base.join("keyboard").join(LIBRARY_ID), 1), LibraryInstall::New);
+        assert_eq!(
+            library_install_at(&base.join("keyboard").join(LIBRARY_ID), 1),
+            LibraryInstall::New
+        );
     }
 
     /// A config.json that unpacks past the limit is refused rather than read
@@ -983,9 +1016,11 @@ mod tests {
     #[test]
     fn an_oversized_config_is_refused() {
         let base = scratch_dir();
-        let padding = " ".repeat((crate::utils::soundpack_validator::MAX_CONFIG_BYTES as usize) + 1);
+        let padding =
+            " ".repeat((crate::utils::soundpack_validator::MAX_CONFIG_BYTES as usize) + 1);
         let pack_zip = zip_with_config(&base, "big.zip", &format!("{{\"id\":\"big\"{}}}", padding));
-        let error = get_soundpack_id_from_zip(&pack_zip).expect_err("an oversized config must be refused");
+        let error =
+            get_soundpack_id_from_zip(&pack_zip).expect_err("an oversized config must be refused");
         assert!(error.contains("too large"), "got: {}", error);
     }
 }

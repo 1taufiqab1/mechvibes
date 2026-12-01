@@ -29,8 +29,8 @@
 //! and errors - all of them rare and none of them latency-critical.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{ AtomicBool, AtomicU64, Ordering };
-use std::sync::{ Mutex, OnceLock };
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 /// How many lines are kept. At a typical ~120 bytes per line this is roughly
 /// 240 KB worst case, which is a rounding error against the app's soundpack
@@ -100,7 +100,11 @@ pub fn push(line: &str) {
         if buffer.len() >= CAPACITY {
             buffer.pop_front();
         }
-        buffer.push_back(format!("{} {}", timestamp_now(), part.trim_end_matches('\r')));
+        buffer.push_back(format!(
+            "{} {}",
+            timestamp_now(),
+            part.trim_end_matches('\r')
+        ));
     }
 
     drop(buffer);
@@ -269,8 +273,7 @@ fn mask_name_in_paths(line: &str, user: &str) -> String {
         };
         let after = at + needle.len();
         let after_ok =
-            after == rest.len() ||
-            matches!(rest[after..].chars().next(), Some('/') | Some('\\'));
+            after == rest.len() || matches!(rest[after..].chars().next(), Some('/') | Some('\\'));
 
         out.push_str(&rest[..at]);
         if before_ok && after_ok {
@@ -337,12 +340,12 @@ fn export_file_name(at: chrono::DateTime<chrono::Local>) -> String {
 /// accumulate inside the app's own data.
 pub fn export_to_file() -> Result<std::path::PathBuf, String> {
     let dir = std::env::temp_dir().join("mechvibes-logs");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create {}: {}", dir.display(), e))?;
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| format!("Could not create {}: {}", dir.display(), e))?;
 
     let path = dir.join(export_file_name(chrono::Local::now()));
-    std::fs::write(&path, export_contents()).map_err(|e|
-        format!("Could not write {}: {}", path.display(), e)
-    )?;
+    std::fs::write(&path, export_contents())
+        .map_err(|e| format!("Could not write {}: {}", path.display(), e))?;
 
     Ok(path)
 }
@@ -359,11 +362,13 @@ pub fn reveal_in_file_manager(path: &std::path::Path) {
         .spawn();
 
     #[cfg(target_os = "macos")]
-    let spawned = std::process::Command::new("open").arg("-R").arg(path).spawn();
+    let spawned = std::process::Command::new("open")
+        .arg("-R")
+        .arg(path)
+        .spawn();
 
     #[cfg(target_os = "linux")]
-    let spawned = std::process::Command
-        ::new("xdg-open")
+    let spawned = std::process::Command::new("xdg-open")
         .arg(path.parent().unwrap_or(path))
         .spawn();
 
@@ -420,7 +425,11 @@ mod tests {
             .find(|l| l.contains("ordertest 0"))
             .expect("pushed line must be present");
         // HH:MM:SS.mmm prefix.
-        assert!(first.chars().take(2).all(|c| c.is_ascii_digit()), "{}", first);
+        assert!(
+            first.chars().take(2).all(|c| c.is_ascii_digit()),
+            "{}",
+            first
+        );
     }
 
     #[test]
@@ -434,10 +443,17 @@ mod tests {
             push(&format!("rotcap {}", i));
         }
 
-        assert_eq!(len(), CAPACITY, "a long-running app must not grow without bound");
+        assert_eq!(
+            len(),
+            CAPACITY,
+            "a long-running app must not grow without bound"
+        );
 
         let ours = our_indices("rotcap ");
-        assert!(ours.windows(2).all(|w| w[0] < w[1]), "retained lines must keep push order");
+        assert!(
+            ours.windows(2).all(|w| w[0] < w[1]),
+            "retained lines must keep push order"
+        );
         assert_eq!(
             *ours.last().unwrap(),
             CAPACITY + 49,
@@ -445,7 +461,10 @@ mod tests {
         );
         // At least the oldest 50 are gone; foreign lines from parallel tests
         // can push a few more of ours out, never fewer.
-        assert!(*ours.first().unwrap() >= 50, "the oldest lines must be dropped first");
+        assert!(
+            *ours.first().unwrap() >= 50,
+            "the oldest lines must be dropped first"
+        );
     }
 
     #[test]
@@ -464,8 +483,15 @@ mod tests {
             .iter()
             .filter_map(|line| line.split("tailtest ").nth(1)?.trim().parse().ok())
             .collect();
-        assert!(ours.len() >= 3, "tail must contain our newest lines: {:?}", tail);
-        assert!(ours.windows(2).all(|w| w[0] < w[1]), "tail must be oldest first");
+        assert!(
+            ours.len() >= 3,
+            "tail must contain our newest lines: {:?}",
+            tail
+        );
+        assert!(
+            ours.windows(2).all(|w| w[0] < w[1]),
+            "tail must be oldest first"
+        );
         assert_eq!(*ours.last().unwrap(), 9, "tail must end at the newest line");
     }
 
@@ -501,7 +527,12 @@ mod tests {
             .filter(|line| line.contains("multiline-"))
             .collect();
 
-        assert_eq!(ours.len(), 2, "one push with a newline must become two entries: {:?}", lines);
+        assert_eq!(
+            ours.len(),
+            2,
+            "one push with a newline must become two entries: {:?}",
+            lines
+        );
         assert!(ours[0].ends_with("multiline-alpha"), "{}", ours[0]);
         assert!(ours[1].ends_with("multiline-beta"), "{}", ours[1]);
     }
@@ -513,7 +544,9 @@ mod tests {
         let at = chrono::Local.with_ymd_and_hms(2026, 1, 2, 3, 4, 5).unwrap();
         assert_eq!(format_timestamp(at), "03:04:05.000");
 
-        let at = chrono::Local.with_ymd_and_hms(2026, 1, 2, 13, 45, 59).unwrap();
+        let at = chrono::Local
+            .with_ymd_and_hms(2026, 1, 2, 13, 45, 59)
+            .unwrap();
         assert_eq!(format_timestamp(at), "13:45:59.000");
     }
 
@@ -524,7 +557,10 @@ mod tests {
 
         let before = generation();
         push("something");
-        assert!(generation() > before, "the viewer polls this to know it must redraw");
+        assert!(
+            generation() > before,
+            "the viewer polls this to know it must redraw"
+        );
     }
 
     #[test]
@@ -535,7 +571,11 @@ mod tests {
 
         assert!(!masked.contains("KeyA"), "{}", masked);
         assert!(masked.contains("key=***"), "{}", masked);
-        assert!(masked.contains("total=     3.1ms"), "timing must survive: {}", masked);
+        assert!(
+            masked.contains("total=     3.1ms"),
+            "timing must survive: {}",
+            masked
+        );
         assert!(masked.contains("worker->engine=0.2ms"), "{}", masked);
     }
 
@@ -591,7 +631,11 @@ mod tests {
             .find(|line| line.contains("total=3.1ms"))
             .unwrap_or_else(|| panic!("the verbose line never reached the buffer: {:?}", lines));
 
-        assert!(!ours.contains("KeyA"), "raw key reached the buffer: {}", ours);
+        assert!(
+            !ours.contains("KeyA"),
+            "raw key reached the buffer: {}",
+            ours
+        );
         assert!(ours.contains("key=***"), "{}", ours);
 
         VERBOSE.store(false, Ordering::Relaxed);
@@ -611,7 +655,12 @@ mod tests {
 
         let joined = snapshot().join("\n");
         for code in ["KeyA", "KeyZ", "ControlLeft", "MouseLeft", "Numpad7"] {
-            assert!(!joined.contains(code), "`{}` leaked into the buffer:\n{}", code, joined);
+            assert!(
+                !joined.contains(code),
+                "`{}` leaked into the buffer:\n{}",
+                code,
+                joined
+            );
         }
 
         VERBOSE.store(false, Ordering::Relaxed);
@@ -637,7 +686,10 @@ mod tests {
         // Header: the context a bug report would otherwise have to ask for.
         assert!(contents.contains("Mechvibes log export"), "{}", contents);
         assert!(
-            contents.contains(&format!("App version: {}", crate::utils::constants::APP_VERSION)),
+            contents.contains(&format!(
+                "App version: {}",
+                crate::utils::constants::APP_VERSION
+            )),
             "{}",
             contents
         );
@@ -652,7 +704,11 @@ mod tests {
             .and_then(|rest| rest.split_whitespace().next())
             .and_then(|count| count.parse::<usize>().ok())
             .unwrap_or_else(|| panic!("header must report a line count: {}", contents));
-        assert!(reported >= 5, "reported {} lines, expected at least 5", reported);
+        assert!(
+            reported >= 5,
+            "reported {} lines, expected at least 5",
+            reported
+        );
 
         // Body: all of it, not just the viewer's window.
         for i in 0..5 {
@@ -676,8 +732,14 @@ mod tests {
             return; // No usable name here; nothing to assert.
         };
 
-        push(&format!(r"soundpack_dir: C:\Users\{}\AppData\Local\Mechvibes", user));
-        push(&format!("config: /home/{}/.config/mechvibes/config.json", user));
+        push(&format!(
+            r"soundpack_dir: C:\Users\{}\AppData\Local\Mechvibes",
+            user
+        ));
+        push(&format!(
+            "config: /home/{}/.config/mechvibes/config.json",
+            user
+        ));
 
         let contents = export_contents();
 
@@ -688,8 +750,16 @@ mod tests {
         );
         assert!(contents.contains("[username]"), "{}", contents);
         // The rest of the path is the diagnostic part and has to survive.
-        assert!(contents.contains(r"\AppData\Local\Mechvibes"), "{}", contents);
-        assert!(contents.contains("/.config/mechvibes/config.json"), "{}", contents);
+        assert!(
+            contents.contains(r"\AppData\Local\Mechvibes"),
+            "{}",
+            contents
+        );
+        assert!(
+            contents.contains("/.config/mechvibes/config.json"),
+            "{}",
+            contents
+        );
     }
 
     #[test]
@@ -707,10 +777,8 @@ mod tests {
     fn masking_ignores_case_and_covers_both_path_separators() {
         // Windows hands back the same account in either case depending on
         // which API produced the path, and both separators show up in logs.
-        let masked = super::mask_name_in_paths(
-            r"C:\Users\AroCodes\x and /home/arocodes/y",
-            "arocodes"
-        );
+        let masked =
+            super::mask_name_in_paths(r"C:\Users\AroCodes\x and /home/arocodes/y", "arocodes");
 
         assert!(!masked.to_lowercase().contains("arocodes"), "{}", masked);
         assert_eq!(masked, r"C:\Users\[username]\x and /home/[username]/y");
@@ -739,13 +807,23 @@ mod tests {
 
         let contents = export_contents();
         // A line the viewer would never have shown must still be exported.
-        assert!(contents.contains("event 0"), "export must not be limited to the viewer window");
+        assert!(
+            contents.contains("event 0"),
+            "export must not be limited to the viewer window"
+        );
         assert!(contents.contains(&format!("event {}", total - 1)));
         // Foreign lines from parallel tests may land between our pushes, so
         // the reported count is a floor, never an exact match.
         let captured: usize = contents
             .lines()
-            .find_map(|l| l.split("Lines captured: ").nth(1)?.split(' ').next()?.parse().ok())
+            .find_map(|l| {
+                l.split("Lines captured: ")
+                    .nth(1)?
+                    .split(' ')
+                    .next()?
+                    .parse()
+                    .ok()
+            })
             .expect("export header must report a line count");
         assert!(
             captured >= total,
@@ -771,10 +849,14 @@ mod tests {
     fn export_file_names_are_timestamped_and_do_not_collide() {
         use chrono::TimeZone;
 
-        let at = chrono::Local.with_ymd_and_hms(2026, 8, 4, 15, 30, 45).unwrap();
+        let at = chrono::Local
+            .with_ymd_and_hms(2026, 8, 4, 15, 30, 45)
+            .unwrap();
         assert_eq!(export_file_name(at), "mechvibes-log-20260804-153045.txt");
 
-        let later = chrono::Local.with_ymd_and_hms(2026, 8, 4, 15, 30, 46).unwrap();
+        let later = chrono::Local
+            .with_ymd_and_hms(2026, 8, 4, 15, 30, 46)
+            .unwrap();
         assert_ne!(export_file_name(at), export_file_name(later));
     }
 
@@ -791,7 +873,12 @@ mod tests {
         let engine = ENGINE.split("#[cfg(test)]").next().unwrap();
         let worker_host = WORKER_HOST.split("#[cfg(test)]").next().unwrap();
 
-        let logging = ["always_print!", "always_eprint!", "debug_print!", "debug_eprint!"];
+        let logging = [
+            "always_print!",
+            "always_eprint!",
+            "debug_print!",
+            "debug_eprint!",
+        ];
 
         // Every keystroke and click runs through these two.
         for handler in ["fn handle_key_event(", "fn handle_mouse_event("] {
@@ -831,7 +918,7 @@ mod tests {
     /// Trace points stay disabled even when verbose mode is requested.
     #[test]
     fn trace_points_are_not_captured_even_when_verbose_is_requested() {
-        use crate::libs::trace::{ Point, record };
+        use crate::libs::trace::{Point, record};
 
         let _guard = super::buffer_test_guard();
         reset();
@@ -850,9 +937,7 @@ mod tests {
 
     /// Whether any line in the buffer carries `marker`.
     fn buffer_mentions(marker: &str) -> bool {
-        snapshot()
-            .iter()
-            .any(|line| line.contains(marker))
+        snapshot().iter().any(|line| line.contains(marker))
     }
 
     /// And the other direction: once off, further recorded points must not
@@ -867,7 +952,7 @@ mod tests {
     /// writer moving the generation would leave a line with the marker here.
     #[test]
     fn turning_verbose_off_stops_the_flow() {
-        use crate::libs::trace::{ Point, record };
+        use crate::libs::trace::{Point, record};
 
         let _guard = super::buffer_test_guard();
         reset();
@@ -942,7 +1027,7 @@ mod tests {
     #[test]
     #[ignore = "diagnostic: demonstrates the verbose toggle end to end"]
     fn demonstrate_verbose_toggle() {
-        use crate::libs::trace::{ Point, record };
+        use crate::libs::trace::{Point, record};
 
         let _guard = super::buffer_test_guard();
         reset();
@@ -983,7 +1068,11 @@ mod tests {
             record(Point::UiWrite, "KeyA", 0.0);
         }
         std::thread::sleep(std::time::Duration::from_millis(300));
-        println!("lines at toggle-off: {}, lines now: {} (must be equal)", after_off, len());
+        println!(
+            "lines at toggle-off: {}, lines now: {} (must be equal)",
+            after_off,
+            len()
+        );
     }
 
     /// Prints a real export to stdout so the shipped format can be read by a

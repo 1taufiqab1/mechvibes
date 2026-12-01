@@ -79,7 +79,7 @@ pub fn UpdateInstallButton(info: UpdateInfo) -> Element {
 
     // No silent installer on this platform: link out, never offer a download
     // that could not be applied anyway.
-    if !crate::utils::update_installer::silent_update_supported() {
+    if !crate::utils::checksum::silent_update_supported() {
         return rsx! {
           a {
             href: "{release_page}",

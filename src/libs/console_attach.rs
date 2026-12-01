@@ -42,9 +42,8 @@ pub fn attach_to_parent_console() {
         // for "the console of the process that launched me". A zero return
         // means there was nothing to attach to, which is handled rather than
         // treated as success.
-        let attached = unsafe {
-            winapi::um::wincon::AttachConsole(winapi::um::wincon::ATTACH_PARENT_PROCESS)
-        };
+        let attached =
+            unsafe { winapi::um::wincon::AttachConsole(winapi::um::wincon::ATTACH_PARENT_PROCESS) };
         if attached == 0 {
             return;
         }
@@ -62,9 +61,8 @@ pub fn attach_to_parent_console() {
 fn has_usable_stdout() -> bool {
     // SAFETY: `GetStdHandle` only looks up a handle in the process's own
     // startup information and touches no memory we own.
-    let handle = unsafe {
-        winapi::um::processenv::GetStdHandle(winapi::um::winbase::STD_OUTPUT_HANDLE)
-    };
+    let handle =
+        unsafe { winapi::um::processenv::GetStdHandle(winapi::um::winbase::STD_OUTPUT_HANDLE) };
     !handle.is_null() && handle != winapi::um::handleapi::INVALID_HANDLE_VALUE
 }
 
@@ -94,7 +92,7 @@ unsafe extern "C" {
     fn libc_freopen(
         filename: *const std::ffi::c_char,
         mode: *const std::ffi::c_char,
-        stream: *mut std::ffi::c_void
+        stream: *mut std::ffi::c_void,
     ) -> *mut std::ffi::c_void;
 
     #[link_name = "__acrt_iob_func"]

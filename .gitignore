@@ -51,3 +51,4 @@ appimagetool-*.AppImage
 plans
 .augment
 .cargo
+.vs/

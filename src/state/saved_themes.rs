@@ -10,19 +10,23 @@
 //! empty list: one that cannot be read, or that a newer Mechvibes wrote, is
 //! never written over this session.
 
-use crate::state::config::{ preserve_corrupt_config, LogoCustomization, BackgroundCustomization, Preserved };
+use crate::state::config::{
+    BackgroundCustomization, LogoCustomization, Preserved, preserve_corrupt_config,
+};
 use crate::state::paths;
 use crate::utils::data;
 use crate::utils::deep_link::is_theme_id;
-use crate::utils::notice::{ self, NoticeAction, NoticeKind };
+use crate::utils::notice::{self, NoticeAction, NoticeKind};
 use crate::utils::soundpack_validator::is_portable_name;
-use crate::utils::theme_share::{ clean_name, safe_color, safe_theme_css, Look, LookColors, SharedColors };
-use chrono::{ DateTime, Utc };
-use serde::{ Deserialize, Serialize };
-use serde_json::{ Map, Value };
-use std::path::{ Path, PathBuf };
-use std::sync::atomic::{ AtomicU64, Ordering };
-use std::sync::{ Mutex, MutexGuard, OnceLock };
+use crate::utils::theme_share::{
+    Look, LookColors, SharedColors, clean_name, safe_color, safe_theme_css,
+};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 
 /// The layout of `saved_themes.json` this app writes. A file of a later
 /// layout is shown but never written.
@@ -91,10 +95,12 @@ impl ReadOnly {
     /// What the user is told, once, when the list is loaded.
     pub fn message(self) -> &'static str {
         match self {
-            ReadOnly::CouldNotRead =>
-                "Could not open your saved themes, so theme changes will not be saved for now. Restart Mechvibes to try again.",
-            ReadOnly::MadeByNewerApp =>
-                "Your saved themes come from a newer Mechvibes. Update Mechvibes to change them.",
+            ReadOnly::CouldNotRead => {
+                "Could not open your saved themes, so theme changes will not be saved for now. Restart Mechvibes to try again."
+            }
+            ReadOnly::MadeByNewerApp => {
+                "Your saved themes come from a newer Mechvibes. Update Mechvibes to change them."
+            }
         }
     }
 }
@@ -137,7 +143,11 @@ impl SavedThemes {
 
     /// Add a theme at the end of the list.
     pub fn insert(&mut self, theme: SavedTheme) {
-        self.slots.push(Slot::Readable { theme, read: None, edited: true });
+        self.slots.push(Slot::Readable {
+            theme,
+            read: None,
+            edited: true,
+        });
     }
 
     /// Change the theme with this id. Returns false when there is none.
@@ -158,7 +168,8 @@ impl SavedThemes {
     /// Take the theme with this id off the list. Returns false when there is
     /// none. An unreadable entry is never removed.
     pub fn remove(&mut self, id: &str) -> bool {
-        let position = self.slots
+        let position = self
+            .slots
             .iter()
             .position(|slot| matches!(slot, Slot::Readable { theme, .. } if theme.id == id));
         match position {
@@ -181,8 +192,15 @@ impl SavedThemes {
                 return Self::default();
             }
             Err(e) => {
-                crate::always_eprint!("❌ Could not read '{}', leaving it untouched: {}", path.display(), e);
-                return Self { read_only: Some(ReadOnly::CouldNotRead), ..Self::default() };
+                crate::always_eprint!(
+                    "❌ Could not read '{}', leaving it untouched: {}",
+                    path.display(),
+                    e
+                );
+                return Self {
+                    read_only: Some(ReadOnly::CouldNotRead),
+                    ..Self::default()
+                };
             }
         };
 
@@ -198,18 +216,27 @@ impl SavedThemes {
             .as_ref()
             .and_then(|document| document.get("format"))
             .is_some_and(|format| !format.as_u64().is_some_and(|format| format <= FORMAT));
-        let document = document.filter(
-            |document| made_by_newer_app || document.get("themes").is_some_and(Value::is_array)
-        );
+        let document = document.filter(|document| {
+            made_by_newer_app || document.get("themes").is_some_and(Value::is_array)
+        });
         let Some(mut document) = document else {
             crate::always_eprint!("❌ saved_themes.json is damaged");
             return match preserve_corrupt_config(path) {
                 // Gone between the read and the rename: nothing to lose.
                 Preserved::Nothing => Self::default(),
-                Preserved::MovedTo(copy) => Self { rescued: Some(copy), ..Self::default() },
+                Preserved::MovedTo(copy) => Self {
+                    rescued: Some(copy),
+                    ..Self::default()
+                },
                 Preserved::Failed(e) => {
-                    crate::always_eprint!("   Could not set the damaged file aside, leaving it untouched: {}", e);
-                    Self { read_only: Some(ReadOnly::CouldNotRead), ..Self::default() }
+                    crate::always_eprint!(
+                        "   Could not set the damaged file aside, leaving it untouched: {}",
+                        e
+                    );
+                    Self {
+                        read_only: Some(ReadOnly::CouldNotRead),
+                        ..Self::default()
+                    }
                 }
             };
         };
@@ -225,12 +252,15 @@ impl SavedThemes {
         let slots = entries
             .into_iter()
             .map(|raw| {
-                let theme = serde_json
-                    ::from_value::<SavedTheme>(raw.clone())
+                let theme = serde_json::from_value::<SavedTheme>(raw.clone())
                     .ok()
                     .and_then(checked);
                 match theme {
-                    Some(theme) => Slot::Readable { theme, read: Some(raw), edited: false },
+                    Some(theme) => Slot::Readable {
+                        theme,
+                        read: Some(raw),
+                        edited: false,
+                    },
                     None => {
                         had_unreadable = true;
                         Slot::Unreadable(raw)
@@ -239,16 +269,28 @@ impl SavedThemes {
             })
             .collect();
         if had_unreadable {
-            crate::always_eprint!("⚠️  Some saved themes could not be read and were left as they are");
+            crate::always_eprint!(
+                "⚠️  Some saved themes could not be read and were left as they are"
+            );
         }
 
-        Self { slots, extra: document, had_unreadable, rescued: None, read_only }
+        Self {
+            slots,
+            extra: document,
+            had_unreadable,
+            rescued: None,
+            read_only,
+        }
     }
 
     /// Run `mutate` and write the result to `path`. Returns whether anything
     /// was written. Refuses without calling `mutate` while read-only, and puts
     /// the list back as it was when the result cannot be saved.
-    fn apply_at(&mut self, path: &Path, mutate: impl FnOnce(&mut SavedThemes)) -> Result<bool, String> {
+    fn apply_at(
+        &mut self,
+        path: &Path,
+        mutate: impl FnOnce(&mut SavedThemes),
+    ) -> Result<bool, String> {
         if let Some(read_only) = self.read_only {
             return Err(read_only.message().to_string());
         }
@@ -272,17 +314,28 @@ impl SavedThemes {
     /// swapped for other colors either.
     fn check_changed(&mut self) -> Result<(), String> {
         for slot in &mut self.slots {
-            if let Slot::Readable { theme, edited: true, .. } = slot {
+            if let Slot::Readable {
+                theme,
+                edited: true,
+                ..
+            } = slot
+            {
                 let no_colors_left = matches!(
                     &theme.colors,
                     SharedColors::Custom { css } if safe_theme_css(css).is_empty()
                 );
                 if no_colors_left {
-                    crate::always_eprint!("❌ Not saving theme '{}': its colors clean to nothing", theme.name);
+                    crate::always_eprint!(
+                        "❌ Not saving theme '{}': its colors clean to nothing",
+                        theme.name
+                    );
                     return Err("Its colors have nothing this app can use.".to_string());
                 }
                 let Some(clean) = checked(theme.clone()) else {
-                    crate::always_eprint!("❌ Not saving theme '{}': it has a value this app cannot use", theme.name);
+                    crate::always_eprint!(
+                        "❌ Not saving theme '{}': it has a value this app cannot use",
+                        theme.name
+                    );
                     return Err("It has a color or image this app cannot use.".to_string());
                 };
                 *theme = clean;
@@ -297,10 +350,14 @@ impl SavedThemes {
         let mut themes = Vec::with_capacity(self.slots.len());
         for slot in &self.slots {
             themes.push(match slot {
-                Slot::Readable { read: Some(raw), edited: false, .. } | Slot::Unreadable(raw) => raw.clone(),
+                Slot::Readable {
+                    read: Some(raw),
+                    edited: false,
+                    ..
+                }
+                | Slot::Unreadable(raw) => raw.clone(),
                 Slot::Readable { theme, read, .. } => {
-                    let mut written = serde_json
-                        ::to_value(theme)
+                    let mut written = serde_json::to_value(theme)
                         .map_err(|e| format!("Could not write the theme: {}", e))?;
                     if let Some(read) = read {
                         keep_unknown_part_fields(&mut written, read);
@@ -322,7 +379,9 @@ impl SavedThemes {
 /// not know. A part that is off now keeps nothing.
 fn keep_unknown_part_fields(written: &mut Value, read: &Value) {
     for part in ["logo", "background"] {
-        if let (Some(Value::Object(written)), Some(Value::Object(read))) = (written.get_mut(part), read.get(part)) {
+        if let (Some(Value::Object(written)), Some(Value::Object(read))) =
+            (written.get_mut(part), read.get(part))
+        {
             for (key, value) in read {
                 if !written.contains_key(key) {
                     written.insert(key.clone(), value.clone());
@@ -395,8 +454,9 @@ pub fn checked_look(mut look: Look, app_images_only: bool) -> Option<Look> {
     if let Some(background) = &mut look.background {
         background.background_color = safe_color(
             &background.background_color,
-            BackgroundCustomization::default().background_color
-        ).ok()?;
+            BackgroundCustomization::default().background_color,
+        )
+        .ok()?;
         if !image_fits(background.background_image.as_deref(), app_images_only) {
             return None;
         }
@@ -411,7 +471,10 @@ fn image_fits(image: Option<&str>, app_images_only: bool) -> bool {
     let Some(image) = image.filter(|image| !image.is_empty()) else {
         return true;
     };
-    if image.chars().any(|c| c.is_whitespace() || c.is_control() || matches!(c, '\'' | ')' | ';')) {
+    if image
+        .chars()
+        .any(|c| c.is_whitespace() || c.is_control() || matches!(c, '\'' | ')' | ';'))
+    {
         return false;
     }
     if let Some(file_name) = image.strip_prefix("/custom-images/") {
@@ -423,8 +486,15 @@ fn image_fits(image: Option<&str>, app_images_only: bool) -> bool {
 /// A name this app gives an image it keeps: letters, digits, `-` and `_`,
 /// with one dot before the extension.
 fn is_app_image_name(name: &str) -> bool {
-    let plain = |part: &str| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_');
-    name.split_once('.').is_some_and(|(stem, extension)| plain(stem) && plain(extension)) && is_portable_name(name)
+    let plain = |part: &str| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
+    };
+    name.split_once('.')
+        .is_some_and(|(stem, extension)| plain(stem) && plain(extension))
+        && is_portable_name(name)
 }
 
 // ===== The list the app uses =====
@@ -438,7 +508,8 @@ static AUTHORITY: OnceLock<Mutex<SavedThemes>> = OnceLock::new();
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 fn authority() -> MutexGuard<'static, SavedThemes> {
-    AUTHORITY.get_or_init(|| Mutex::new(load()))
+    AUTHORITY
+        .get_or_init(|| Mutex::new(load()))
         .lock()
         // A mutation that panicked leaves a list that is still whole.
         .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -450,11 +521,17 @@ fn load() -> SavedThemes {
     let path = paths::data::saved_themes_json();
     let store = SavedThemes::load_from(&path);
     if let Some(copy) = &store.rescued {
-        crate::always_eprint!("   The damaged saved_themes.json was kept at: {}", copy.display());
+        crate::always_eprint!(
+            "   The damaged saved_themes.json was kept at: {}",
+            copy.display()
+        );
         notice::report(
             NoticeKind::Error,
-            format!("Your saved themes were damaged. A copy was kept at {}.", copy.display()),
-            Some(NoticeAction::ShowFile(copy.clone()))
+            format!(
+                "Your saved themes were damaged. A copy was kept at {}.",
+                copy.display()
+            ),
+            Some(NoticeAction::ShowFile(copy.clone())),
         );
     }
     if let Some(read_only) = store.read_only {
@@ -490,7 +567,11 @@ pub fn apply(mutate: impl FnOnce(&mut SavedThemes)) -> Result<bool, String> {
         Ok(false) => {}
         Err(e) => {
             crate::always_eprint!("❌ Failed to save saved_themes.json: {}", e);
-            notice::report(NoticeKind::Error, format!("Could not save your theme. {}", e), None);
+            notice::report(
+                NoticeKind::Error,
+                format!("Could not save your theme. {}", e),
+                None,
+            );
         }
     }
     result
@@ -509,7 +590,11 @@ mod tests {
 
     /// An empty folder of its own under the system temp folder.
     fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("mechvibes-saved-themes-{}-{}", name, uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!(
+            "mechvibes-saved-themes-{}-{}",
+            name,
+            uuid::Uuid::new_v4()
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -548,7 +633,11 @@ mod tests {
     }
 
     fn write_list(path: &Path, themes: Vec<Value>) {
-        std::fs::write(path, serde_json::to_vec_pretty(&json!({ "format": 1, "themes": themes })).unwrap()).unwrap();
+        std::fs::write(
+            path,
+            serde_json::to_vec_pretty(&json!({ "format": 1, "themes": themes })).unwrap(),
+        )
+        .unwrap();
     }
 
     fn read_file(path: &Path) -> Value {
@@ -585,7 +674,9 @@ mod tests {
         assert_eq!(store.read_only, None, "a first run can save");
         assert!(!path.exists(), "reading writes nothing");
 
-        let written = store.apply_at(&path, |store| store.insert(mine("a", SharedColors::BuiltIn(BuiltInTheme::Dark))));
+        let written = store.apply_at(&path, |store| {
+            store.insert(mine("a", SharedColors::BuiltIn(BuiltInTheme::Dark)))
+        });
         assert_eq!(written, Ok(true));
         assert_eq!(ids(&SavedThemes::load_from(&path)), ["a"]);
         let _ = std::fs::remove_dir_all(&dir);
@@ -610,7 +701,11 @@ mod tests {
         assert!(written.is_err());
         assert!(!called, "the change is never even made");
         assert!(path.is_dir());
-        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "nothing was moved or written");
+        assert_eq!(
+            std::fs::read_dir(&dir).unwrap().count(),
+            1,
+            "nothing was moved or written"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -618,26 +713,42 @@ mod tests {
     fn a_newer_store_format_is_never_written() {
         let dir = temp_dir("newer");
         let path = dir.join("saved_themes.json");
-        let bytes = serde_json::to_vec(&json!({ "format": 2, "themes": [entry("a", "Night", "mine")] })).unwrap();
+        let bytes =
+            serde_json::to_vec(&json!({ "format": 2, "themes": [entry("a", "Night", "mine")] }))
+                .unwrap();
         std::fs::write(&path, &bytes).unwrap();
 
         let mut store = SavedThemes::load_from(&path);
-        assert_eq!(ids(&store), ["a"], "its themes can still be shown and put on");
+        assert_eq!(
+            ids(&store),
+            ["a"],
+            "its themes can still be shown and put on"
+        );
         assert_eq!(store.read_only, Some(ReadOnly::MadeByNewerApp));
 
         let written = store.apply_at(&path, |store| {
             store.update("a", |theme| theme.name = "Renamed".to_string());
         });
         assert!(written.is_err());
-        assert_eq!(std::fs::read(&path).unwrap(), bytes, "the file is untouched");
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            bytes,
+            "the file is untouched"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn a_newer_store_in_another_shape_is_never_set_aside() {
         for (name, document) in [
-            ("themes-object", json!({ "format": 2, "themes": { "items": [entry("a", "Night", "mine")] } })),
-            ("renamed-key", json!({ "format": 2, "saved": [entry("a", "Night", "mine")] })),
+            (
+                "themes-object",
+                json!({ "format": 2, "themes": { "items": [entry("a", "Night", "mine")] } }),
+            ),
+            (
+                "renamed-key",
+                json!({ "format": 2, "saved": [entry("a", "Night", "mine")] }),
+            ),
         ] {
             let dir = temp_dir(name);
             let path = dir.join("saved_themes.json");
@@ -646,11 +757,30 @@ mod tests {
 
             let mut store = SavedThemes::load_from(&path);
             assert_eq!(store.read_only, Some(ReadOnly::MadeByNewerApp), "{}", name);
-            assert_eq!(store.rescued, None, "{}: not taken for a damaged file", name);
+            assert_eq!(
+                store.rescued, None,
+                "{}: not taken for a damaged file",
+                name
+            );
             assert_eq!(store.themes().count(), 0);
-            assert!(store.apply_at(&path, |store| store.insert(mine("b", SharedColors::BuiltIn(BuiltInTheme::Dark)))).is_err());
-            assert_eq!(std::fs::read(&path).unwrap(), bytes, "{}: the file is untouched", name);
-            assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "{}: nothing was moved or written", name);
+            assert!(
+                store
+                    .apply_at(&path, |store| store
+                        .insert(mine("b", SharedColors::BuiltIn(BuiltInTheme::Dark))))
+                    .is_err()
+            );
+            assert_eq!(
+                std::fs::read(&path).unwrap(),
+                bytes,
+                "{}: the file is untouched",
+                name
+            );
+            assert_eq!(
+                std::fs::read_dir(&dir).unwrap().count(),
+                1,
+                "{}: nothing was moved or written",
+                name
+            );
             let _ = std::fs::remove_dir_all(&dir);
         }
     }
@@ -660,7 +790,14 @@ mod tests {
         let dir = temp_dir("damaged-entry");
         let path = dir.join("saved_themes.json");
         let damaged = json!({ "id": "b", "name": 5, "kind": "mine" });
-        write_list(&path, vec![entry("a", "First", "mine"), damaged.clone(), entry("c", "Third", "mine")]);
+        write_list(
+            &path,
+            vec![
+                entry("a", "First", "mine"),
+                damaged.clone(),
+                entry("c", "Third", "mine"),
+            ],
+        );
 
         let mut store = SavedThemes::load_from(&path);
         assert_eq!(ids(&store), ["a", "c"]);
@@ -671,7 +808,10 @@ mod tests {
         });
         assert_eq!(written, Ok(true));
         let file = read_file(&path);
-        assert_eq!(file["themes"][1], damaged, "the damaged entry is kept whole, in its place");
+        assert_eq!(
+            file["themes"][1], damaged,
+            "the damaged entry is kept whole, in its place"
+        );
         assert_eq!(file["themes"][0]["name"], "Renamed");
         assert_eq!(ids(&SavedThemes::load_from(&path)), ["a", "c"]);
         let _ = std::fs::remove_dir_all(&dir);
@@ -685,11 +825,16 @@ mod tests {
         first["sparkle"] = json!({ "speed": 3 });
         std::fs::write(
             &path,
-            serde_json::to_vec(&json!({ "format": 1, "themes": [first], "shelves": ["top"] })).unwrap()
-        ).unwrap();
+            serde_json::to_vec(&json!({ "format": 1, "themes": [first], "shelves": ["top"] }))
+                .unwrap(),
+        )
+        .unwrap();
 
         let mut store = SavedThemes::load_from(&path);
-        assert_eq!(store.themes().next().unwrap().extra["sparkle"], json!({ "speed": 3 }));
+        assert_eq!(
+            store.themes().next().unwrap().extra["sparkle"],
+            json!({ "speed": 3 })
+        );
         store
             .apply_at(&path, |store| {
                 store.update("a", |theme| theme.name = "Renamed".to_string());
@@ -697,7 +842,10 @@ mod tests {
             .unwrap();
 
         let file = read_file(&path);
-        assert_eq!(file["themes"][0]["name"], "Renamed", "the entry was written from memory");
+        assert_eq!(
+            file["themes"][0]["name"], "Renamed",
+            "the entry was written from memory"
+        );
         assert_eq!(file["themes"][0]["sparkle"], json!({ "speed": 3 }));
         assert_eq!(file["shelves"], json!(["top"]));
         assert_eq!(file["format"], 1);
@@ -728,10 +876,23 @@ mod tests {
 
         let file = read_file(&path);
         assert_eq!(file["themes"][0]["name"], "Renamed");
-        assert_eq!(file["themes"][0]["logo"]["border_color"], "#ff0000", "the edit is saved");
-        assert_eq!(file["themes"][0]["logo"]["blur"], json!(4), "and the newer field is kept");
-        assert_eq!(file["themes"][0]["background"]["background_color"], "#101020");
-        assert_eq!(file["themes"][0]["background"]["parallax"], json!({ "depth": 2 }));
+        assert_eq!(
+            file["themes"][0]["logo"]["border_color"], "#ff0000",
+            "the edit is saved"
+        );
+        assert_eq!(
+            file["themes"][0]["logo"]["blur"],
+            json!(4),
+            "and the newer field is kept"
+        );
+        assert_eq!(
+            file["themes"][0]["background"]["background_color"],
+            "#101020"
+        );
+        assert_eq!(
+            file["themes"][0]["background"]["parallax"],
+            json!({ "depth": 2 })
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -747,7 +908,11 @@ mod tests {
         assert_eq!(store.themes().count(), 0);
         assert!(store.had_unreadable);
 
-        store.apply_at(&path, |store| store.insert(mine("b", SharedColors::BuiltIn(BuiltInTheme::Dark)))).unwrap();
+        store
+            .apply_at(&path, |store| {
+                store.insert(mine("b", SharedColors::BuiltIn(BuiltInTheme::Dark)))
+            })
+            .unwrap();
         let file = read_file(&path);
         assert_eq!(file["themes"][0], neon);
         assert_eq!(file["themes"][1]["id"], "b");
@@ -761,13 +926,19 @@ mod tests {
         let dir = temp_dir("unedited");
         let path = dir.join("saved_themes.json");
         let mut raw_css = entry("a", "  Raw   colors ", "imported");
-        raw_css["colors"] = json!({ "custom": { "css": "--color-primary: red; } body { display: none }" } });
+        raw_css["colors"] =
+            json!({ "custom": { "css": "--color-primary: red; } body { display: none }" } });
         write_list(&path, vec![raw_css.clone(), entry("b", "Other", "mine")]);
 
         let mut store = SavedThemes::load_from(&path);
         let first = store.themes().next().unwrap();
         assert_eq!(first.name, "Raw colors", "tidied in memory");
-        assert_eq!(first.colors, SharedColors::Custom { css: "--color-primary: red;".to_string() });
+        assert_eq!(
+            first.colors,
+            SharedColors::Custom {
+                css: "--color-primary: red;".to_string()
+            }
+        );
 
         store
             .apply_at(&path, |store| {
@@ -775,7 +946,10 @@ mod tests {
             })
             .unwrap();
         let file = read_file(&path);
-        assert_eq!(file["themes"][0], raw_css, "the entry nobody changed is written as it was read");
+        assert_eq!(
+            file["themes"][0], raw_css,
+            "the entry nobody changed is written as it was read"
+        );
         assert_eq!(file["themes"][1]["name"], "Renamed");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -797,7 +971,11 @@ mod tests {
         assert_eq!(themes[0].library_id, None);
         assert_eq!(themes[1].kind, ThemeKind::Library, "a real id is kept");
 
-        store.apply_at(&path, |store| store.insert(mine("c", SharedColors::BuiltIn(BuiltInTheme::Dark)))).unwrap();
+        store
+            .apply_at(&path, |store| {
+                store.insert(mine("c", SharedColors::BuiltIn(BuiltInTheme::Dark)))
+            })
+            .unwrap();
         let file = read_file(&path);
         assert_eq!(file["themes"][0]["kind"], "library");
         assert_eq!(file["themes"][0]["library_id"], "th-not-an-id");
@@ -816,7 +994,7 @@ mod tests {
         });
         let image = with_background_image(
             entry("c", "Image", "mine"),
-            "https://example.com/a.png),url(https://example.com/b.png"
+            "https://example.com/a.png),url(https://example.com/b.png",
         );
         let logo_image = with_logo(entry("d", "Logo image", "mine"), |logo| {
             logo["muted_background_image"] = json!("/custom-images/a.png');background:red;'");
@@ -834,7 +1012,10 @@ mod tests {
             logo["border_color"] = json!("oklch(55% 0.3 240)");
             logo["background_image"] = json!("/custom-images/img-3f2ae1.webp");
         });
-        write_list(&path, vec![colour, list, image, logo_image, background, fine]);
+        write_list(
+            &path,
+            vec![colour, list, image, logo_image, background, fine],
+        );
 
         let store = SavedThemes::load_from(&path);
         assert_eq!(ids(&store), ["f"]);
@@ -846,18 +1027,34 @@ mod tests {
     fn an_installed_theme_only_points_at_app_images() {
         let dir = temp_dir("installed-images");
         let path = dir.join("saved_themes.json");
-        let full_path = if cfg!(windows) { "C:\\Users\\me\\wall.png" } else { "/home/me/wall.png" };
+        let full_path = if cfg!(windows) {
+            "C:\\Users\\me\\wall.png"
+        } else {
+            "/home/me/wall.png"
+        };
         write_list(
             &path,
             vec![
-                with_background_image(entry("web-installed", "Web", "imported"), "https://example.com/wall.jpg"),
+                with_background_image(
+                    entry("web-installed", "Web", "imported"),
+                    "https://example.com/wall.jpg",
+                ),
                 with_background_image(entry("path-installed", "Path", "imported"), full_path),
-                with_background_image(entry("escape", "Escape", "imported"), "/custom-images/../config.json"),
-                with_background_image(entry("app", "App image", "imported"), "/custom-images/img-3f2ae1.webp"),
-                with_background_image(entry("web-mine", "Web", "mine"), "https://example.com/wall.jpg"),
+                with_background_image(
+                    entry("escape", "Escape", "imported"),
+                    "/custom-images/../config.json",
+                ),
+                with_background_image(
+                    entry("app", "App image", "imported"),
+                    "/custom-images/img-3f2ae1.webp",
+                ),
+                with_background_image(
+                    entry("web-mine", "Web", "mine"),
+                    "https://example.com/wall.jpg",
+                ),
                 with_background_image(entry("path-mine", "Path", "mine"), full_path),
-                with_background_image(entry("relative-mine", "Relative", "mine"), "wall.png")
-            ]
+                with_background_image(entry("relative-mine", "Relative", "mine"), "wall.png"),
+            ],
         );
 
         let store = SavedThemes::load_from(&path);
@@ -881,7 +1078,11 @@ mod tests {
             assert_eq!(store.rescued, Some(copy.clone()), "{}", name);
             assert_eq!(store.themes().count(), 0);
             assert_eq!(store.read_only, None, "a new list can be saved");
-            assert_eq!(std::fs::read(&copy).unwrap(), damaged, "the old bytes are kept whole");
+            assert_eq!(
+                std::fs::read(&copy).unwrap(),
+                damaged,
+                "the old bytes are kept whole"
+            );
             assert!(!path.exists());
             let _ = std::fs::remove_dir_all(&dir);
         }
@@ -892,21 +1093,37 @@ mod tests {
         let dir = temp_dir("clean-on-save");
         let path = dir.join("saved_themes.json");
         let mut store = SavedThemes::load_from(&path);
-        let css = "--color-primary: red;\n--color-secondary: url(x);\n} body { display: none; }".to_string();
-        store.apply_at(&path, |store| store.insert(mine("a", SharedColors::Custom { css }))).unwrap();
+        let css = "--color-primary: red;\n--color-secondary: url(x);\n} body { display: none; }"
+            .to_string();
+        store
+            .apply_at(&path, |store| {
+                store.insert(mine("a", SharedColors::Custom { css }))
+            })
+            .unwrap();
 
         let file = read_file(&path);
-        assert_eq!(file["themes"][0]["colors"], json!({ "custom": { "css": "--color-primary: red;" } }));
+        assert_eq!(
+            file["themes"][0]["colors"],
+            json!({ "custom": { "css": "--color-primary: red;" } })
+        );
         assert_eq!(
             store.themes().next().unwrap().colors,
-            SharedColors::Custom { css: "--color-primary: red;".to_string() },
+            SharedColors::Custom {
+                css: "--color-primary: red;".to_string()
+            },
             "memory holds what the file holds"
         );
 
         // Colors that clean to nothing are refused, never saved as something else.
         let before = std::fs::read(&path).unwrap();
-        let nothing = SharedColors::Custom { css: "} body { display: none; }".to_string() };
-        assert!(store.apply_at(&path, |store| store.insert(mine("b", nothing))).is_err());
+        let nothing = SharedColors::Custom {
+            css: "} body { display: none; }".to_string(),
+        };
+        assert!(
+            store
+                .apply_at(&path, |store| store.insert(mine("b", nothing)))
+                .is_err()
+        );
         assert_eq!(ids(&store), ["a"]);
         assert_eq!(std::fs::read(&path).unwrap(), before);
         let _ = std::fs::remove_dir_all(&dir);

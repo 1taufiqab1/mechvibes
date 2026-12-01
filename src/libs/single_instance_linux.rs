@@ -16,12 +16,12 @@
 
 use std::collections::hash_map::DefaultHasher;
 use std::fs::File;
-use std::hash::{ Hash, Hasher };
-use std::io::{ Read, Write };
+use std::hash::{Hash, Hasher};
+use std::io::{Read, Write};
 use std::os::unix::io::AsRawFd;
-use std::os::unix::net::{ UnixListener, UnixStream };
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
-use std::sync::{ Mutex, OnceLock };
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 /// Written by a launch that wants the window.
@@ -40,8 +40,7 @@ fn listener_slot() -> &'static Mutex<Option<UnixListener>> {
 /// runtime folder is private to the user; where there is none, the app's own
 /// data folder is, unlike the shared temp folder.
 fn instance_paths() -> (PathBuf, PathBuf) {
-    let exe = crate::libs::protocol
-        ::appimage_file()
+    let exe = crate::libs::protocol::appimage_file()
         .or_else(|| std::env::current_exe().ok())
         .map(|p| std::fs::canonicalize(&p).unwrap_or(p))
         .unwrap_or_default();
@@ -49,13 +48,19 @@ fn instance_paths() -> (PathBuf, PathBuf) {
     exe.hash(&mut hasher);
     let name = format!("mechvibes-{:x}", hasher.finish());
 
-    let dir = std::env
-        ::var_os("XDG_RUNTIME_DIR")
+    let dir = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .filter(|dir| dir.is_dir())
-        .or_else(|| crate::state::paths::data::config_json().parent().map(PathBuf::from))
+        .or_else(|| {
+            crate::state::paths::data::config_json()
+                .parent()
+                .map(PathBuf::from)
+        })
         .unwrap_or_else(std::env::temp_dir);
-    (dir.join(format!("{}.lock", name)), dir.join(format!("{}.sock", name)))
+    (
+        dir.join(format!("{}.lock", name)),
+        dir.join(format!("{}.sock", name)),
+    )
 }
 
 /// Held for the whole run. Dropping it releases the lock and removes the
@@ -76,13 +81,21 @@ impl Drop for InstanceGuard {
 /// Claim the single instance, or `None` when another copy holds it.
 pub fn acquire() -> Option<InstanceGuard> {
     let (lock_path, socket_path) = instance_paths();
-    let lock = match File::options().create(true).write(true).truncate(false).open(&lock_path) {
+    let lock = match File::options()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(&lock_path)
+    {
         Ok(file) => file,
         Err(e) => {
             // Can't tell whether another copy exists, so let this one run:
             // a spurious refusal to start is worse than a possible double.
             crate::always_eprint!("⚠️  Could not open the single instance lock: {}", e);
-            return Some(InstanceGuard { _lock: None, socket: None });
+            return Some(InstanceGuard {
+                _lock: None,
+                socket: None,
+            });
         }
     };
     // SAFETY: `lock` owns a valid descriptor for the duration of the call.
@@ -105,7 +118,10 @@ pub fn acquire() -> Option<InstanceGuard> {
             None
         }
     };
-    Some(InstanceGuard { _lock: Some(lock), socket })
+    Some(InstanceGuard {
+        _lock: Some(lock),
+        socket,
+    })
 }
 
 /// Ask the running copy to show its window. Best effort, as on Windows.

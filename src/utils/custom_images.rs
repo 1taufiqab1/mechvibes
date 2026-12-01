@@ -13,14 +13,14 @@
 //! `owned-images.json` in its own data folder, and only ever clears those
 //! once nothing has used them for a while.
 
-use chrono::{ DateTime, Utc };
-use serde::{ Deserialize, Serialize };
-use sha2::{ Digest, Sha256 };
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{ Path, PathBuf };
-use std::sync::atomic::{ AtomicU64, Ordering };
-use std::sync::{ Mutex, MutexGuard };
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard};
 
 /// Gives every partial file in this process its own name.
 static NEXT_PARTIAL: AtomicU64 = AtomicU64::new(0);
@@ -31,7 +31,9 @@ static IMAGES_LOCK: Mutex<()> = Mutex::new(());
 
 fn images_lock() -> MutexGuard<'static, ()> {
     // The lock guards no data, so one a panic left behind is still good.
-    IMAGES_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    IMAGES_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// The images this copy of Mechvibes made, and when each was first seen
@@ -65,9 +67,18 @@ fn read_owned(path: &Path) -> OwnedList {
     match serde_json::from_slice(&bytes) {
         Ok(list) => OwnedList::Read(list),
         Err(e) => {
-            crate::always_eprint!("⚠️ {} is damaged ({}), so no image counts as made by this copy", path.display(), e);
-            if let crate::state::config::Preserved::Failed(e) = crate::state::config::preserve_corrupt_config(path) {
-                return OwnedList::Unreadable(format!("could not move the damaged list aside: {}", e));
+            crate::always_eprint!(
+                "⚠️ {} is damaged ({}), so no image counts as made by this copy",
+                path.display(),
+                e
+            );
+            if let crate::state::config::Preserved::Failed(e) =
+                crate::state::config::preserve_corrupt_config(path)
+            {
+                return OwnedList::Unreadable(format!(
+                    "could not move the damaged list aside: {}",
+                    e
+                ));
             }
             OwnedList::Damaged
         }
@@ -120,7 +131,7 @@ pub fn save(bytes: &[u8], fallback_ext: Option<&str>) -> Result<(String, bool), 
         &crate::state::paths::data::custom_images_dir(),
         &crate::state::paths::data::owned_images_json(),
         bytes,
-        fallback_ext
+        fallback_ext,
     )?;
     Ok((format!("/custom-images/{}", file_name), created))
 }
@@ -130,7 +141,9 @@ pub fn save(bytes: &[u8], fallback_ext: Option<&str>) -> Result<(String, bool), 
 /// compared with the look on screen this way before its images are saved.
 pub fn url_for(bytes: &[u8]) -> Option<String> {
     crate::utils::theme_share::image_extension(bytes)?;
-    file_name_for(bytes, None).ok().map(|file_name| format!("/custom-images/{}", file_name))
+    file_name_for(bytes, None)
+        .ok()
+        .map(|file_name| format!("/custom-images/{}", file_name))
 }
 
 /// The name `save` gives `bytes`: the hash of the content, and the extension
@@ -138,12 +151,11 @@ pub fn url_for(bytes: &[u8]) -> Option<String> {
 fn file_name_for(bytes: &[u8], fallback_ext: Option<&str>) -> Result<String, String> {
     let extension = match crate::utils::theme_share::image_extension(bytes) {
         Some(extension) => extension.to_string(),
-        None =>
-            fallback_ext
-                .and_then(clean_extension)
-                .ok_or_else(|| "This is not a PNG, JPEG, GIF, WebP or BMP image.".to_string())?,
+        None => fallback_ext
+            .and_then(clean_extension)
+            .ok_or_else(|| "This is not a PNG, JPEG, GIF, WebP or BMP image.".to_string())?,
     };
-    let hash = crate::utils::update_installer::hex_encode(&Sha256::digest(bytes));
+    let hash = crate::utils::checksum::hex_encode(&Sha256::digest(bytes));
     Ok(format!("img-{}.{}", &hash[..32], extension))
 }
 
@@ -157,7 +169,7 @@ pub(crate) fn save_in(
     dir: &Path,
     owned: &Path,
     bytes: &[u8],
-    fallback_ext: Option<&str>
+    fallback_ext: Option<&str>,
 ) -> Result<(String, bool), String> {
     let _lock = images_lock();
     let (file_name, created) = put_in(dir, bytes, fallback_ext)?;
@@ -193,7 +205,7 @@ pub fn clear_unused_images_later() {
             &crate::state::paths::data::owned_images_json(),
             || references_in(&files, &data_dir),
             chrono::Duration::days(UNUSED_IMAGE_GRACE_DAYS),
-            Utc::now()
+            Utc::now(),
         );
         if !removed.is_empty() {
             crate::debug_print!("🧹 Removed {} unused images", removed.len());
@@ -251,7 +263,7 @@ pub fn sweep_orphans(
     owned: &Path,
     read_references: impl Fn() -> Result<String, String>,
     grace: chrono::Duration,
-    now: DateTime<Utc>
+    now: DateTime<Utc>,
 ) -> Vec<PathBuf> {
     let _lock = images_lock();
     let mut list = match read_owned(owned) {
@@ -260,7 +272,11 @@ pub fn sweep_orphans(
             return Vec::new();
         }
         OwnedList::Unreadable(e) => {
-            crate::always_eprint!("⚠️ Unused images were left: could not read {}: {}", owned.display(), e);
+            crate::always_eprint!(
+                "⚠️ Unused images were left: could not read {}: {}",
+                owned.display(),
+                e
+            );
             return Vec::new();
         }
     };
@@ -274,7 +290,8 @@ pub fn sweep_orphans(
     let before = list.clone();
 
     // An image someone removed by hand needs no more watching.
-    list.images.retain(|name, _| !is_gone(&images_dir.join(name)));
+    list.images
+        .retain(|name, _| !is_gone(&images_dir.join(name)));
     for (name, unused_since) in list.images.iter_mut() {
         if references.contains(name.as_str()) {
             *unused_since = None;
@@ -282,7 +299,8 @@ pub fn sweep_orphans(
             *unused_since = Some(now);
         }
     }
-    let due: Vec<String> = list.images
+    let due: Vec<String> = list
+        .images
         .iter()
         .filter(|(name, unused_since)| {
             is_hashed_name(name) && unused_since.is_some_and(|since| now - since > grace)
@@ -333,14 +351,17 @@ enum Removal {
 /// followed or removed.
 fn remove_plain_file(path: &Path) -> Removal {
     match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_file() =>
-            match fs::remove_file(path) {
-                Ok(()) => Removal::Removed(path.to_path_buf()),
-                Err(e) => {
-                    crate::always_eprint!("⚠️ Could not remove the unused image {}: {}", path.display(), e);
-                    Removal::Kept
-                }
+        Ok(metadata) if metadata.is_file() => match fs::remove_file(path) {
+            Ok(()) => Removal::Removed(path.to_path_buf()),
+            Err(e) => {
+                crate::always_eprint!(
+                    "⚠️ Could not remove the unused image {}: {}",
+                    path.display(),
+                    e
+                );
+                Removal::Kept
             }
+        },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Removal::WasGone,
         _ => Removal::Kept,
     }
@@ -360,10 +381,12 @@ fn is_hashed_name(name: &str) -> bool {
     let Some((hash, extension)) = rest.split_once('.') else {
         return false;
     };
-    hash.len() == 32 &&
-        hash.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')) &&
-        (1..=5).contains(&extension.len()) &&
-        extension.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+    hash.len() == 32
+        && hash.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))
+        && (1..=5).contains(&extension.len())
+        && extension
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
 }
 
 /// Put `bytes` into `dir` under the name taken from their content. Another
@@ -425,14 +448,12 @@ fn add_in_place(dir: &Path, file_name: &str, bytes: &[u8]) -> Result<bool, Strin
 /// Write `bytes` to a partial file of this call's own next to `file_name`, so
 /// a reader never sees half an image under the real name.
 fn write_partial(dir: &Path, file_name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
-    let partial = dir.join(
-        format!(
-            "{}.{}.{}.partial",
-            file_name,
-            std::process::id(),
-            NEXT_PARTIAL.fetch_add(1, Ordering::Relaxed)
-        )
-    );
+    let partial = dir.join(format!(
+        "{}.{}.{}.partial",
+        file_name,
+        std::process::id(),
+        NEXT_PARTIAL.fetch_add(1, Ordering::Relaxed)
+    ));
     if let Err(e) = fs::write(&partial, bytes) {
         let _ = fs::remove_file(&partial);
         return Err(format!("Could not save the image: {}", e));
@@ -460,11 +481,10 @@ fn is_whole(path: &Path, len: usize) -> bool {
 /// A picked file's extension, lowercased, when it is a short plain word.
 fn clean_extension(extension: &str) -> Option<String> {
     let extension = extension.trim().to_ascii_lowercase();
-    (
-        !extension.is_empty() &&
-        extension.len() <= MAX_EXTENSION_CHARS &&
-        extension.chars().all(|c| c.is_ascii_alphanumeric())
-    ).then_some(extension)
+    (!extension.is_empty()
+        && extension.len() <= MAX_EXTENSION_CHARS
+        && extension.chars().all(|c| c.is_ascii_alphanumeric()))
+    .then_some(extension)
 }
 
 #[cfg(test)]
@@ -476,7 +496,11 @@ mod tests {
 
     /// An empty folder of its own under the system temp folder.
     fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("mechvibes-images-{}-{}", name, uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!(
+            "mechvibes-images-{}-{}",
+            name,
+            uuid::Uuid::new_v4()
+        ));
         fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -489,8 +513,7 @@ mod tests {
 
     /// The images in `dir`.
     fn files_in(dir: &Path) -> Vec<String> {
-        let mut names: Vec<String> = fs
-            ::read_dir(dir)
+        let mut names: Vec<String> = fs::read_dir(dir)
             .unwrap()
             .map(|entry| entry.unwrap().file_name().to_string_lossy().to_string())
             .filter(|name| name != "owned-images.json")
@@ -522,7 +545,7 @@ mod tests {
     #[test]
     fn names_come_from_the_bytes_not_the_file_name() {
         let dir = temp_dir("names");
-        let hash = crate::utils::update_installer::hex_encode(&Sha256::digest(PNG));
+        let hash = crate::utils::checksum::hex_encode(&Sha256::digest(PNG));
         let (name, _) = save_in(&dir, &owned_list(&dir), PNG, Some("jpg")).unwrap();
         assert_eq!(name, format!("img-{}.png", &hash[..32]));
 
@@ -536,9 +559,19 @@ mod tests {
     #[test]
     fn an_unrecognised_picked_image_keeps_its_extension() {
         let dir = temp_dir("fallback");
-        let (name, created) = save_in(&dir, &owned_list(&dir), b"an image the bytes do not name", Some("JPEG")).unwrap();
+        let (name, created) = save_in(
+            &dir,
+            &owned_list(&dir),
+            b"an image the bytes do not name",
+            Some("JPEG"),
+        )
+        .unwrap();
         assert!(created);
-        assert!(name.starts_with("img-") && name.ends_with(".jpeg"), "{}", name);
+        assert!(
+            name.starts_with("img-") && name.ends_with(".jpeg"),
+            "{}",
+            name
+        );
         assert!(save_in(&dir, &owned_list(&dir), b"not an image", None).is_err());
         assert!(save_in(&dir, &owned_list(&dir), b"not an image", Some("../x")).is_err());
         let _ = fs::remove_dir_all(&dir);
@@ -553,7 +586,10 @@ mod tests {
         let (theirs, _) = put_in(&dir, PNG, None).unwrap();
         let (again, created) = save_in(&dir, &owned, PNG, None).unwrap();
         assert_eq!((again.as_str(), created), (theirs.as_str(), false));
-        assert!(owned_names(&owned).is_empty(), "an image that was already there is not this copy's");
+        assert!(
+            owned_names(&owned).is_empty(),
+            "an image that was already there is not this copy's"
+        );
 
         let mut other = PNG.to_vec();
         other.push(b'!');
@@ -573,7 +609,10 @@ mod tests {
 
         let (name, _) = save_in(&dir, &owned, PNG, None).unwrap();
         assert_eq!(owned_names(&owned), [name]);
-        assert_eq!(fs::read(dir.join("owned-images.json.corrupt")).unwrap(), b"not a list");
+        assert_eq!(
+            fs::read(dir.join("owned-images.json.corrupt")).unwrap(),
+            b"not a list"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -581,7 +620,8 @@ mod tests {
     /// the lock only covers this one, so the save itself must stand a race.
     #[test]
     fn two_saves_of_the_same_image_at_once_leave_one_whole_file_created_once() {
-        let bytes: Vec<u8> = PNG.iter()
+        let bytes: Vec<u8> = PNG
+            .iter()
             .copied()
             .chain((0..200_000u32).map(|i| (i % 251) as u8))
             .collect();
@@ -597,10 +637,8 @@ mod tests {
                     })
                 })
                 .collect();
-            let results: Vec<(String, bool)> = saves
-                .into_iter()
-                .map(|save| save.join().unwrap())
-                .collect();
+            let results: Vec<(String, bool)> =
+                saves.into_iter().map(|save| save.join().unwrap()).collect();
             assert_eq!(results[0].0, results[1].0);
             assert_eq!(
                 results.iter().filter(|(_, created)| *created).count(),
@@ -627,24 +665,38 @@ mod tests {
     #[test]
     fn applying_a_starter_twice_writes_no_new_images() {
         let dir = temp_dir("starter");
-        let theme = crate::utils::theme_share
-            ::from_bytes(include_bytes!("theme_share/fixtures/v1/custom-full.mvtheme"))
-            .unwrap();
-        let starter = crate::utils::starter_themes::StarterTheme { slug: "night", bytes: &[], theme };
+        let theme = crate::utils::theme_share::from_bytes(include_bytes!(
+            "theme_share/fixtures/v1/custom-full.mvtheme"
+        ))
+        .unwrap();
+        let starter = crate::utils::starter_themes::StarterTheme {
+            slug: "night",
+            bytes: &[],
+            theme,
+        };
 
         let made = starter.save_images_in(&dir, &owned_list(&dir)).unwrap();
         assert_eq!(made.len(), 3);
         let images = files_in(&dir);
         let look = starter.look();
         let logo = look.logo.unwrap();
-        let named = [logo.background_image, logo.muted_background_image, look.background.unwrap().background_image];
+        let named = [
+            logo.background_image,
+            logo.muted_background_image,
+            look.background.unwrap().background_image,
+        ];
         for url in named {
             let url = url.expect("the starter's look names its images");
             let file = url.strip_prefix("/custom-images/").unwrap();
             assert!(dir.join(file).is_file(), "{} is where its card says", url);
         }
 
-        assert!(starter.save_images_in(&dir, &owned_list(&dir)).unwrap().is_empty());
+        assert!(
+            starter
+                .save_images_in(&dir, &owned_list(&dir))
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(files_in(&dir), images);
         let _ = fs::remove_dir_all(&dir);
     }
@@ -652,20 +704,25 @@ mod tests {
     #[test]
     fn an_installed_theme_lands_where_its_look_says() {
         let dir = temp_dir("installed");
-        let theme = crate::utils::theme_share
-            ::from_bytes(include_bytes!("theme_share/fixtures/v1/custom-full.mvtheme"))
-            .unwrap();
+        let theme = crate::utils::theme_share::from_bytes(include_bytes!(
+            "theme_share/fixtures/v1/custom-full.mvtheme"
+        ))
+        .unwrap();
         let card = theme.look_at(|_, bytes| url_for(bytes));
 
         let mut first = theme.clone();
-        let created = crate::utils::theme_share::install_images_in(&mut first, &dir, &owned_list(&dir)).unwrap();
+        let created =
+            crate::utils::theme_share::install_images_in(&mut first, &dir, &owned_list(&dir))
+                .unwrap();
         assert!(!created.is_empty());
         let images = files_in(&dir);
         let worn = first.look_at(|_, _| None);
         assert_eq!(worn, card, "its images land where its card says they are");
 
         let mut second = theme.clone();
-        let created = crate::utils::theme_share::install_images_in(&mut second, &dir, &owned_list(&dir)).unwrap();
+        let created =
+            crate::utils::theme_share::install_images_in(&mut second, &dir, &owned_list(&dir))
+                .unwrap();
         assert!(created.is_empty());
         assert_eq!(files_in(&dir), images);
         let _ = fs::remove_dir_all(&dir);
@@ -696,7 +753,13 @@ mod tests {
 
     /// A sweep of `dir` where `references` is everything that names images.
     fn sweep(dir: &Path, references: &str, now: DateTime<Utc>) -> Vec<PathBuf> {
-        sweep_orphans(dir, &owned_list(dir), || Ok(references.to_string()), grace(), now)
+        sweep_orphans(
+            dir,
+            &owned_list(dir),
+            || Ok(references.to_string()),
+            grace(),
+            now,
+        )
     }
 
     /// A different image for each `seed`.
@@ -707,8 +770,17 @@ mod tests {
     /// A sweep reading its references from a data folder of its own, the way
     /// the app reads `config.json`, `saved_themes.json` and the damaged copies.
     fn sweep_with_data(dir: &Path, data_dir: &Path, now: DateTime<Utc>) -> Vec<PathBuf> {
-        let files = [data_dir.join("config.json"), data_dir.join("saved_themes.json")];
-        sweep_orphans(dir, &owned_list(dir), || references_in(&files, data_dir), grace(), now)
+        let files = [
+            data_dir.join("config.json"),
+            data_dir.join("saved_themes.json"),
+        ];
+        sweep_orphans(
+            dir,
+            &owned_list(dir),
+            || references_in(&files, data_dir),
+            grace(),
+            now,
+        )
     }
 
     #[test]
@@ -718,11 +790,17 @@ mod tests {
         let (mine, _) = save_in(&dir, &owned_list(&dir), &png(2), None).unwrap();
 
         let now = Utc::now();
-        assert!(sweep(&dir, "", now).is_empty(), "the first sweep only notes what is unused");
+        assert!(
+            sweep(&dir, "", now).is_empty(),
+            "the first sweep only notes what is unused"
+        );
         assert_eq!(sweep(&dir, "", now + days(30)), [dir.join(&mine)]);
         assert!(sweep(&dir, "", now + days(60)).is_empty());
         assert_eq!(files_in(&dir), [theirs]);
-        assert!(owned_names(&owned_list(&dir)).is_empty(), "a removed image is no longer listed");
+        assert!(
+            owned_names(&owned_list(&dir)).is_empty(),
+            "a removed image is no longer listed"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -732,8 +810,14 @@ mod tests {
         let (name, _) = save_in(&dir, &owned_list(&dir), PNG, None).unwrap();
         let now = Utc::now();
         // Made a month ago, in use until today.
-        let month_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(30 * 24 * 60 * 60);
-        fs::File::options().write(true).open(dir.join(&name)).unwrap().set_modified(month_ago).unwrap();
+        let month_ago =
+            std::time::SystemTime::now() - std::time::Duration::from_secs(30 * 24 * 60 * 60);
+        fs::File::options()
+            .write(true)
+            .open(dir.join(&name))
+            .unwrap()
+            .set_modified(month_ago)
+            .unwrap();
         let in_use = format!("\"background_image\": \"/custom-images/{}\"", name);
         assert!(sweep(&dir, &in_use, now - days(1)).is_empty());
 
@@ -752,7 +836,10 @@ mod tests {
         assert!(sweep(&dir, "", now).is_empty());
         let in_use = format!("/custom-images/{}", name);
         assert!(sweep(&dir, &in_use, now + days(3)).is_empty());
-        assert!(sweep(&dir, "", now + days(4)).is_empty(), "unused again from day four");
+        assert!(
+            sweep(&dir, "", now + days(4)).is_empty(),
+            "unused again from day four"
+        );
         assert!(sweep(&dir, "", now + days(10)).is_empty());
 
         // Saving it again means it is about to be used, before any setting says so.
@@ -773,13 +860,30 @@ mod tests {
         let reads = std::cell::Cell::new(0);
         let read_references = || {
             reads.set(reads.get() + 1);
-            Ok(if reads.get() == 1 { String::new() } else { format!("/custom-images/{}", name) })
+            Ok(if reads.get() == 1 {
+                String::new()
+            } else {
+                format!("/custom-images/{}", name)
+            })
         };
-        let removed = sweep_orphans(&dir, &owned_list(&dir), read_references, grace(), now + days(8));
+        let removed = sweep_orphans(
+            &dir,
+            &owned_list(&dir),
+            read_references,
+            grace(),
+            now + days(8),
+        );
         assert!(removed.is_empty());
-        assert_eq!(reads.get(), 2, "the references are read again before removing");
+        assert_eq!(
+            reads.get(),
+            2,
+            "the references are read again before removing"
+        );
         assert_eq!(files_in(&dir), [name.clone()]);
-        assert!(sweep(&dir, "", now + days(9)).is_empty(), "its wait starts over");
+        assert!(
+            sweep(&dir, "", now + days(9)).is_empty(),
+            "its wait starts over"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -792,8 +896,12 @@ mod tests {
         let (unused, _) = save_in(&dir, &owned, &png(3), None).unwrap();
         fs::write(
             data_dir.join("config.json"),
-            format!("{{\"logo_customization\": {{\"background_image\": \"/custom-images/{}\"}}}}", in_config)
-        ).unwrap();
+            format!(
+                "{{\"logo_customization\": {{\"background_image\": \"/custom-images/{}\"}}}}",
+                in_config
+            ),
+        )
+        .unwrap();
         fs::write(
             data_dir.join("saved_themes.json"),
             format!(
@@ -804,7 +912,10 @@ mod tests {
 
         let now = Utc::now();
         assert!(sweep_with_data(&dir, &data_dir, now).is_empty());
-        assert_eq!(sweep_with_data(&dir, &data_dir, now + days(8)), [dir.join(&unused)]);
+        assert_eq!(
+            sweep_with_data(&dir, &data_dir, now + days(8)),
+            [dir.join(&unused)]
+        );
         assert_eq!(files_in(&dir), {
             let mut kept = vec![in_config, in_saved_theme];
             kept.sort();
@@ -827,7 +938,10 @@ mod tests {
             )
         ).unwrap();
         let store = crate::state::saved_themes::SavedThemes::load_from(&saved_themes);
-        assert!(store.had_unreadable && store.themes().next().is_none(), "the app cannot read this entry");
+        assert!(
+            store.had_unreadable && store.themes().next().is_none(),
+            "the app cannot read this entry"
+        );
 
         let now = Utc::now();
         assert!(sweep_with_data(&dir, &data_dir, now).is_empty());
@@ -843,11 +957,16 @@ mod tests {
         let owned = owned_list(&dir);
         let (in_corrupt, _) = save_in(&dir, &owned, &png(1), None).unwrap();
         let (in_numbered_corrupt, _) = save_in(&dir, &owned, &png(2), None).unwrap();
-        fs::write(data_dir.join("config.json.corrupt"), format!("{{ broken /custom-images/{}", in_corrupt)).unwrap();
+        fs::write(
+            data_dir.join("config.json.corrupt"),
+            format!("{{ broken /custom-images/{}", in_corrupt),
+        )
+        .unwrap();
         fs::write(
             data_dir.join("saved_themes.json.corrupt.2"),
-            format!("not json /custom-images/{}", in_numbered_corrupt)
-        ).unwrap();
+            format!("not json /custom-images/{}", in_numbered_corrupt),
+        )
+        .unwrap();
 
         let now = Utc::now();
         assert!(sweep_with_data(&dir, &data_dir, now).is_empty());
@@ -863,7 +982,13 @@ mod tests {
         let (name, _) = save_in(&dir, &owned_list(&dir), PNG, None).unwrap();
         let now = Utc::now();
         assert!(sweep(&dir, "", now).is_empty());
-        let removed = sweep_orphans(&dir, &owned_list(&dir), || Err("busy".to_string()), grace(), now + days(30));
+        let removed = sweep_orphans(
+            &dir,
+            &owned_list(&dir),
+            || Err("busy".to_string()),
+            grace(),
+            now + days(30),
+        );
         assert!(removed.is_empty());
 
         // A config that is a folder cannot be read.
@@ -901,7 +1026,9 @@ mod tests {
 
         assert!(sweep(&dir, "", Utc::now()).is_empty());
         assert_eq!(files_in(&dir).len(), names.len());
-        assert!(is_hashed_name(&url_for(PNG).unwrap().replace("/custom-images/", "")));
+        assert!(is_hashed_name(
+            &url_for(PNG).unwrap().replace("/custom-images/", "")
+        ));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -914,8 +1041,14 @@ mod tests {
         fs::write(owned_list(&dir), b"{ cut short").unwrap();
 
         assert!(sweep(&dir, "", now + days(30)).is_empty());
-        assert!(sweep(&dir, "", now + days(60)).is_empty(), "the moved list owns nothing");
-        assert_eq!(files_in(&dir), [name, "owned-images.json.corrupt".to_string()]);
+        assert!(
+            sweep(&dir, "", now + days(60)).is_empty(),
+            "the moved list owns nothing"
+        );
+        assert_eq!(
+            files_in(&dir),
+            [name, "owned-images.json.corrupt".to_string()]
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -44,7 +44,10 @@ pub struct CliArgs {
 /// argument) yields `None` for that override rather than an error: the run
 /// continues with the configured pack, which is a better outcome than refusing
 /// to start over a typo.
-pub fn parse<I>(args: I) -> CliArgs where I: IntoIterator<Item = OsString> {
+pub fn parse<I>(args: I) -> CliArgs
+where
+    I: IntoIterator<Item = OsString>,
+{
     let mut parsed = CliArgs::default();
     // Skips argv[0]. Peekable because a value-taking flag must inspect the
     // next argument before deciding to consume it: a following `--flag` has
@@ -78,7 +81,8 @@ pub fn parse<I>(args: I) -> CliArgs where I: IntoIterator<Item = OsString> {
 /// rather than swallowed, so `--soundpack --headless` still runs headless
 /// instead of dropping the mode and hunting for a pack named `--headless`.
 fn take_value<I>(args: &mut std::iter::Peekable<I>) -> Option<String>
-    where I: Iterator<Item = OsString>
+where
+    I: Iterator<Item = OsString>,
 {
     let value = args.peek()?.to_str()?;
     if value.starts_with("--") {
@@ -143,9 +147,12 @@ mod tests {
 
     #[test]
     fn mouse_soundpack_is_parsed_independently_of_the_keyboard_one() {
-        let parsed = parse(
-            args(&[SOUNDPACK_ARG, "eg-oreo", MOUSE_SOUNDPACK_ARG, "mouse/ping"])
-        );
+        let parsed = parse(args(&[
+            SOUNDPACK_ARG,
+            "eg-oreo",
+            MOUSE_SOUNDPACK_ARG,
+            "mouse/ping",
+        ]));
         assert_eq!(parsed.soundpack.as_deref(), Some("eg-oreo"));
         assert_eq!(parsed.mouse_soundpack.as_deref(), Some("mouse/ping"));
     }
@@ -163,7 +170,10 @@ mod tests {
         // flag as a pack name would drop the mode the user asked for and then
         // fail to find a pack called "--headless".
         let parsed = parse(args(&[SOUNDPACK_ARG, HEADLESS_ARG]));
-        assert!(parsed.headless, "the following flag must still be parsed as a flag");
+        assert!(
+            parsed.headless,
+            "the following flag must still be parsed as a flag"
+        );
         assert_eq!(parsed.soundpack, None);
     }
 
@@ -171,14 +181,21 @@ mod tests {
     fn a_trailing_value_flag_is_ignored_rather_than_fatal() {
         let parsed = parse(args(&[HEADLESS_ARG, SOUNDPACK_ARG]));
         assert!(parsed.headless);
-        assert_eq!(parsed.soundpack, None, "a missing value falls back to the configured pack");
+        assert_eq!(
+            parsed.soundpack, None,
+            "a missing value falls back to the configured pack"
+        );
     }
 
     #[test]
     fn unknown_arguments_are_ignored() {
         // The installer, the auto-start entry and `dx serve` all append
         // arguments of their own; none may keep the app from starting.
-        let parsed = parse(args(&["--some-future-flag", HEADLESS_ARG, "stray-positional"]));
+        let parsed = parse(args(&[
+            "--some-future-flag",
+            HEADLESS_ARG,
+            "stray-positional",
+        ]));
         assert!(parsed.headless);
     }
 
@@ -205,13 +222,20 @@ mod tests {
             OsString::from_vec(vec![0xff])
         };
 
-        let argv = vec![OsString::from("mechvibes"), bad, OsString::from(HEADLESS_ARG)];
+        let argv = vec![
+            OsString::from("mechvibes"),
+            bad,
+            OsString::from(HEADLESS_ARG),
+        ];
         assert!(parse(argv).headless);
     }
 
     #[test]
     fn a_bare_name_is_qualified_as_a_keyboard_pack() {
-        assert_eq!(qualify_soundpack_id("eg-oreo", "keyboard/"), "keyboard/eg-oreo");
+        assert_eq!(
+            qualify_soundpack_id("eg-oreo", "keyboard/"),
+            "keyboard/eg-oreo"
+        );
         assert_eq!(qualify_soundpack_id("ping", "mouse/"), "mouse/ping");
     }
 
@@ -219,19 +243,31 @@ mod tests {
     fn an_already_qualified_id_is_left_alone() {
         // Double-prefixing would produce `keyboard/keyboard/eg-oreo`, which
         // resolves to no directory at all.
-        assert_eq!(qualify_soundpack_id("keyboard/eg-oreo", "keyboard/"), "keyboard/eg-oreo");
-        assert_eq!(qualify_soundpack_id("mouse/ping", "keyboard/"), "mouse/ping");
+        assert_eq!(
+            qualify_soundpack_id("keyboard/eg-oreo", "keyboard/"),
+            "keyboard/eg-oreo"
+        );
+        assert_eq!(
+            qualify_soundpack_id("mouse/ping", "keyboard/"),
+            "mouse/ping"
+        );
     }
 
     #[test]
     fn backslash_ids_are_normalized_rather_than_prefixed() {
         // The loader accepts either separator; the command line should too.
-        assert_eq!(qualify_soundpack_id("keyboard\\eg-oreo", "keyboard/"), "keyboard/eg-oreo");
+        assert_eq!(
+            qualify_soundpack_id("keyboard\\eg-oreo", "keyboard/"),
+            "keyboard/eg-oreo"
+        );
     }
 
     #[test]
     fn surrounding_whitespace_is_trimmed() {
         // Quoted arguments from a shell frequently carry it.
-        assert_eq!(qualify_soundpack_id("  eg-oreo  ", "keyboard/"), "keyboard/eg-oreo");
+        assert_eq!(
+            qualify_soundpack_id("  eg-oreo  ", "keyboard/"),
+            "keyboard/eg-oreo"
+        );
     }
 }

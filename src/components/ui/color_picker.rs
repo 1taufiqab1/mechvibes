@@ -1,37 +1,175 @@
-use crate::utils::theme_share::{ is_one_value, safe_css_value };
+use crate::utils::theme_share::{is_one_value, safe_css_value};
 use dioxus::html::Key;
 use dioxus::{document::eval, prelude::*};
 use lucide_dioxus::ChevronDown;
 
 /// The colour functions a typed colour can be written with.
 const COLOR_FUNCTIONS: [&str; 11] = [
-    "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color", "color-mix",
+    "rgb",
+    "rgba",
+    "hsl",
+    "hsla",
+    "hwb",
+    "lab",
+    "lch",
+    "oklab",
+    "oklch",
+    "color",
+    "color-mix",
 ];
 
 /// The colour keywords of CSS.
 const COLOR_NAMES: [&str; 150] = [
-    "aliceblue", "antiquewhite", "aqua", "aquamarine", "azure", "beige", "bisque", "black",
-    "blanchedalmond", "blue", "blueviolet", "brown", "burlywood", "cadetblue", "chartreuse",
-    "chocolate", "coral", "cornflowerblue", "cornsilk", "crimson", "currentcolor", "cyan",
-    "darkblue", "darkcyan", "darkgoldenrod", "darkgray", "darkgreen", "darkgrey", "darkkhaki",
-    "darkmagenta", "darkolivegreen", "darkorange", "darkorchid", "darkred", "darksalmon",
-    "darkseagreen", "darkslateblue", "darkslategray", "darkslategrey", "darkturquoise",
-    "darkviolet", "deeppink", "deepskyblue", "dimgray", "dimgrey", "dodgerblue", "firebrick",
-    "floralwhite", "forestgreen", "fuchsia", "gainsboro", "ghostwhite", "gold", "goldenrod",
-    "gray", "green", "greenyellow", "grey", "honeydew", "hotpink", "indianred", "indigo", "ivory",
-    "khaki", "lavender", "lavenderblush", "lawngreen", "lemonchiffon", "lightblue", "lightcoral",
-    "lightcyan", "lightgoldenrodyellow", "lightgray", "lightgreen", "lightgrey", "lightpink",
-    "lightsalmon", "lightseagreen", "lightskyblue", "lightslategray", "lightslategrey",
-    "lightsteelblue", "lightyellow", "lime", "limegreen", "linen", "magenta", "maroon",
-    "mediumaquamarine", "mediumblue", "mediumorchid", "mediumpurple", "mediumseagreen",
-    "mediumslateblue", "mediumspringgreen", "mediumturquoise", "mediumvioletred", "midnightblue",
-    "mintcream", "mistyrose", "moccasin", "navajowhite", "navy", "oldlace", "olive", "olivedrab",
-    "orange", "orangered", "orchid", "palegoldenrod", "palegreen", "paleturquoise",
-    "palevioletred", "papayawhip", "peachpuff", "peru", "pink", "plum", "powderblue", "purple",
-    "rebeccapurple", "red", "rosybrown", "royalblue", "saddlebrown", "salmon", "sandybrown",
-    "seagreen", "seashell", "sienna", "silver", "skyblue", "slateblue", "slategray", "slategrey",
-    "snow", "springgreen", "steelblue", "tan", "teal", "thistle", "tomato", "transparent",
-    "turquoise", "violet", "wheat", "white", "whitesmoke", "yellow", "yellowgreen",
+    "aliceblue",
+    "antiquewhite",
+    "aqua",
+    "aquamarine",
+    "azure",
+    "beige",
+    "bisque",
+    "black",
+    "blanchedalmond",
+    "blue",
+    "blueviolet",
+    "brown",
+    "burlywood",
+    "cadetblue",
+    "chartreuse",
+    "chocolate",
+    "coral",
+    "cornflowerblue",
+    "cornsilk",
+    "crimson",
+    "currentcolor",
+    "cyan",
+    "darkblue",
+    "darkcyan",
+    "darkgoldenrod",
+    "darkgray",
+    "darkgreen",
+    "darkgrey",
+    "darkkhaki",
+    "darkmagenta",
+    "darkolivegreen",
+    "darkorange",
+    "darkorchid",
+    "darkred",
+    "darksalmon",
+    "darkseagreen",
+    "darkslateblue",
+    "darkslategray",
+    "darkslategrey",
+    "darkturquoise",
+    "darkviolet",
+    "deeppink",
+    "deepskyblue",
+    "dimgray",
+    "dimgrey",
+    "dodgerblue",
+    "firebrick",
+    "floralwhite",
+    "forestgreen",
+    "fuchsia",
+    "gainsboro",
+    "ghostwhite",
+    "gold",
+    "goldenrod",
+    "gray",
+    "green",
+    "greenyellow",
+    "grey",
+    "honeydew",
+    "hotpink",
+    "indianred",
+    "indigo",
+    "ivory",
+    "khaki",
+    "lavender",
+    "lavenderblush",
+    "lawngreen",
+    "lemonchiffon",
+    "lightblue",
+    "lightcoral",
+    "lightcyan",
+    "lightgoldenrodyellow",
+    "lightgray",
+    "lightgreen",
+    "lightgrey",
+    "lightpink",
+    "lightsalmon",
+    "lightseagreen",
+    "lightskyblue",
+    "lightslategray",
+    "lightslategrey",
+    "lightsteelblue",
+    "lightyellow",
+    "lime",
+    "limegreen",
+    "linen",
+    "magenta",
+    "maroon",
+    "mediumaquamarine",
+    "mediumblue",
+    "mediumorchid",
+    "mediumpurple",
+    "mediumseagreen",
+    "mediumslateblue",
+    "mediumspringgreen",
+    "mediumturquoise",
+    "mediumvioletred",
+    "midnightblue",
+    "mintcream",
+    "mistyrose",
+    "moccasin",
+    "navajowhite",
+    "navy",
+    "oldlace",
+    "olive",
+    "olivedrab",
+    "orange",
+    "orangered",
+    "orchid",
+    "palegoldenrod",
+    "palegreen",
+    "paleturquoise",
+    "palevioletred",
+    "papayawhip",
+    "peachpuff",
+    "peru",
+    "pink",
+    "plum",
+    "powderblue",
+    "purple",
+    "rebeccapurple",
+    "red",
+    "rosybrown",
+    "royalblue",
+    "saddlebrown",
+    "salmon",
+    "sandybrown",
+    "seagreen",
+    "seashell",
+    "sienna",
+    "silver",
+    "skyblue",
+    "slateblue",
+    "slategray",
+    "slategrey",
+    "snow",
+    "springgreen",
+    "steelblue",
+    "tan",
+    "teal",
+    "thistle",
+    "tomato",
+    "transparent",
+    "turquoise",
+    "violet",
+    "wheat",
+    "white",
+    "whitesmoke",
+    "yellow",
+    "yellowgreen",
 ];
 
 /// Whether `value` is a whole colour rather than one still being typed: a
@@ -47,11 +185,10 @@ pub(crate) fn is_complete_color(value: &str) -> bool {
     let lower = value.to_ascii_lowercase();
     if let Some(open) = lower.find('(') {
         let function = &lower[..open];
-        let closed =
-            lower.ends_with(')') &&
-            lower.len() > open + 2 &&
-            safe_css_value(value).is_some() &&
-            is_one_value(value);
+        let closed = lower.ends_with(')')
+            && lower.len() > open + 2
+            && safe_css_value(value).is_some()
+            && is_one_value(value);
         if function == "var" {
             return closed && lower.starts_with("var(--color-");
         }
@@ -65,7 +202,10 @@ pub(crate) fn is_complete_color(value: &str) -> bool {
 /// or "#ff00", which draws nothing, on the way to "#ff0080". Those wait until
 /// the user leaves the field or presses Enter.
 fn saves_while_typing(value: &str) -> bool {
-    let is_short_hex = value.trim().strip_prefix('#').is_some_and(|hex| hex.len() < 6);
+    let is_short_hex = value
+        .trim()
+        .strip_prefix('#')
+        .is_some_and(|hex| hex.len() < 6);
     is_complete_color(value) && !is_short_hex
 }
 
@@ -73,7 +213,11 @@ fn saves_while_typing(value: &str) -> bool {
 /// the colour from before typing began, when something was saved on the way.
 /// `None` saves nothing.
 fn saved_on_finish(typed: &str, before_typing: Option<String>) -> Option<String> {
-    if is_complete_color(typed) { Some(typed.trim().to_string()) } else { before_typing }
+    if is_complete_color(typed) {
+        Some(typed.trim().to_string())
+    } else {
+        before_typing
+    }
 }
 
 /// The theme's colours a logo or background colour can follow, so it changes
@@ -241,7 +385,18 @@ mod tests {
 
     #[test]
     fn a_half_typed_color_is_not_saved() {
-        for half in ["", "#", "#f", "#ff", "#ff000", "rgb(255,0", "rgb(", "var(--color-", "re", "f00"] {
+        for half in [
+            "",
+            "#",
+            "#f",
+            "#ff",
+            "#ff000",
+            "rgb(255,0",
+            "rgb(",
+            "var(--color-",
+            "re",
+            "f00",
+        ] {
             assert!(!is_complete_color(half), "{:?} is still being typed", half);
         }
         for whole in [
@@ -261,9 +416,19 @@ mod tests {
     #[test]
     fn a_short_hex_color_waits_until_typing_ends() {
         for start_of_longer in ["#abc", "#abcd", "#ff00", "#fff"] {
-            assert!(!saves_while_typing(start_of_longer), "{:?} may be the start of a longer color", start_of_longer);
+            assert!(
+                !saves_while_typing(start_of_longer),
+                "{:?} may be the start of a longer color",
+                start_of_longer
+            );
         }
-        for whole in ["#abcdef", "#ff008080", "rgb(255,0,0)", "var(--color-primary)", "red"] {
+        for whole in [
+            "#abcdef",
+            "#ff008080",
+            "rgb(255,0,0)",
+            "var(--color-primary)",
+            "red",
+        ] {
             assert!(saves_while_typing(whole), "{:?}", whole);
         }
     }
@@ -271,9 +436,20 @@ mod tests {
     #[test]
     fn typing_left_half_done_puts_the_color_from_before_back() {
         let before = Some("#336699".to_string());
-        assert_eq!(saved_on_finish("#abcde", before.clone()).as_deref(), Some("#336699"));
-        assert_eq!(saved_on_finish("#abc", before).as_deref(), Some("#abc"), "a whole short color is kept");
-        assert_eq!(saved_on_finish("#ab", None), None, "nothing was saved, so nothing changes");
+        assert_eq!(
+            saved_on_finish("#abcde", before.clone()).as_deref(),
+            Some("#336699")
+        );
+        assert_eq!(
+            saved_on_finish("#abc", before).as_deref(),
+            Some("#abc"),
+            "a whole short color is kept"
+        );
+        assert_eq!(
+            saved_on_finish("#ab", None),
+            None,
+            "nothing was saved, so nothing changes"
+        );
     }
 
     #[test]
@@ -281,6 +457,9 @@ mod tests {
         assert!(!is_complete_color("url(x.png)"));
         assert!(!is_complete_color("var(--size-field)"));
         assert!(!is_complete_color("rgb(0,0,0);color:red)"));
-        assert!(!is_complete_color("rgb(1 2 3), rgb(0 0 0)"), "a list would not import");
+        assert!(
+            !is_complete_color("rgb(1 2 3), rgb(0 0 0)"),
+            "a list would not import"
+        );
     }
 }

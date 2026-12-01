@@ -1,4 +1,4 @@
-use crate::state::config::{preserve_corrupt_config, Preserved};
+use crate::state::config::{Preserved, preserve_corrupt_config};
 use crate::state::paths;
 use crate::utils::notice::{self, NoticeAction, NoticeKind};
 use crate::utils::{data, path};
@@ -51,8 +51,7 @@ pub enum ThemesLoad {
 
 /// Set when the list could not be read at startup, so every save refuses.
 static READ_ONLY: AtomicBool = AtomicBool::new(false);
-const READ_ONLY_ERROR: &str =
-    "Could not read your colors list, so nothing in it was changed. Restart Mechvibes to try again.";
+const READ_ONLY_ERROR: &str = "Could not read your colors list, so nothing in it was changed. Restart Mechvibes to try again.";
 
 impl ThemesConfig {
     /// The colors list from disk. Never writes over a file it could not read:
@@ -93,8 +92,11 @@ impl ThemesConfig {
                 crate::always_eprint!("   The damaged themes.json was kept at: {}", copy.display());
                 notice::report(
                     NoticeKind::Error,
-                    format!("Your colors list was damaged. A copy was kept at {}.", copy.display()),
-                    Some(NoticeAction::ShowFile(copy))
+                    format!(
+                        "Your colors list was damaged. A copy was kept at {}.",
+                        copy.display()
+                    ),
+                    Some(NoticeAction::ShowFile(copy)),
                 );
             }
             // Saved colors are missing from the screen this session, so say
@@ -115,7 +117,10 @@ impl ThemesConfig {
                 return (Self::default(), ThemesLoad::Fresh);
             }
             Err(e) => {
-                return (Self::default(), ThemesLoad::ReadOnly(format!("could not read '{}': {}", path.display(), e)));
+                return (
+                    Self::default(),
+                    ThemesLoad::ReadOnly(format!("could not read '{}': {}", path.display(), e)),
+                );
             }
         };
         match serde_json::from_slice(&bytes) {
@@ -126,7 +131,9 @@ impl ThemesConfig {
                     // Gone between the read and the rename: nothing to lose.
                     Preserved::Nothing => ThemesLoad::Fresh,
                     Preserved::MovedTo(copy) => ThemesLoad::KeptAside(copy),
-                    Preserved::Failed(e) => ThemesLoad::ReadOnly(format!("could not set the damaged file aside: {}", e)),
+                    Preserved::Failed(e) => {
+                        ThemesLoad::ReadOnly(format!("could not set the damaged file aside: {}", e))
+                    }
                 };
                 (Self::default(), outcome)
             }
@@ -134,7 +141,10 @@ impl ThemesConfig {
     }
 
     pub fn save(&self) -> Result<(), String> {
-        self.save_at(&paths::data::themes_json(), READ_ONLY.load(Ordering::Acquire))
+        self.save_at(
+            &paths::data::themes_json(),
+            READ_ONLY.load(Ordering::Acquire),
+        )
     }
 
     fn save_at(&self, themes_path: &Path, read_only: bool) -> Result<(), String> {
@@ -231,13 +241,22 @@ impl ThemesConfig {
     /// again reuses the copy already here; a different theme with a name in
     /// use gets a number after it, as "Night drive (2)".
     pub fn import_theme(&mut self, name: &str, css: &str) -> Result<String, String> {
-        let same_name = |theme: &CustomThemeData, name: &str| theme.name.to_lowercase() == name.to_lowercase();
-        if let Some(existing) = self.custom_themes.values().find(|theme| same_name(theme, name) && theme.css == css) {
+        let same_name =
+            |theme: &CustomThemeData, name: &str| theme.name.to_lowercase() == name.to_lowercase();
+        if let Some(existing) = self
+            .custom_themes
+            .values()
+            .find(|theme| same_name(theme, name) && theme.css == css)
+        {
             return Ok(existing.id.clone());
         }
         let mut unique = name.to_string();
         let mut number = 2;
-        while self.custom_themes.values().any(|theme| same_name(theme, &unique)) {
+        while self
+            .custom_themes
+            .values()
+            .any(|theme| same_name(theme, &unique))
+        {
             unique = format!("{} ({})", name, number);
             number += 1;
         }
@@ -252,7 +271,11 @@ impl ThemesConfig {
         self.custom_themes
             .values()
             .filter(|theme| theme.css == css)
-            .max_by(|a, b| a.updated_at.cmp(&b.updated_at).then_with(|| b.id.cmp(&a.id)))
+            .max_by(|a, b| {
+                a.updated_at
+                    .cmp(&b.updated_at)
+                    .then_with(|| b.id.cmp(&a.id))
+            })
             .map(|theme| theme.id.clone())
     }
 
@@ -287,22 +310,31 @@ mod tests {
     #[test]
     fn a_raw_palette_is_never_reused_for_a_clean_theme() {
         use crate::libs::theme::Theme;
-        use crate::utils::theme_share::{ safe_theme_css, SharedColors };
+        use crate::utils::theme_share::{SharedColors, safe_theme_css};
 
         let mut themes = ThemesConfig::default();
         let raw = "--color-primary: red; } body { display: none; }";
         let raw_id = themes.import_theme("Night", raw).unwrap();
         let clean = safe_theme_css(raw);
         assert_eq!(clean, "--color-primary: red;");
-        assert_eq!(themes.find_by_css(&clean), None, "colors that only clean to it are not it");
+        assert_eq!(
+            themes.find_by_css(&clean),
+            None,
+            "colors that only clean to it are not it"
+        );
 
         let colors = SharedColors::Custom { css: clean.clone() };
-        let choice = crate::utils::theme_library::colors_choice(&colors, "Night", &mut themes).unwrap();
+        let choice =
+            crate::utils::theme_library::colors_choice(&colors, "Night", &mut themes).unwrap();
         let Theme::Custom(id) = choice else {
             panic!("custom colors stay custom");
         };
         assert_ne!(id, raw_id);
-        assert_eq!(themes.get_theme_by_id(&id).unwrap().css, clean, "the new colors are the clean ones");
+        assert_eq!(
+            themes.get_theme_by_id(&id).unwrap().css,
+            clean,
+            "the new colors are the clean ones"
+        );
     }
 
     #[test]
@@ -315,15 +347,23 @@ mod tests {
         let id = themes.import_theme("Night", css).unwrap();
         assert_eq!(themes.find_by_css(css), Some(id.clone()));
 
-        let colors = SharedColors::Custom { css: css.to_string() };
-        let choice = crate::utils::theme_library::colors_choice(&colors, "Another name", &mut themes).unwrap();
+        let colors = SharedColors::Custom {
+            css: css.to_string(),
+        };
+        let choice =
+            crate::utils::theme_library::colors_choice(&colors, "Another name", &mut themes)
+                .unwrap();
         assert_eq!(choice, Theme::Custom(id));
         assert_eq!(themes.custom_themes.len(), 1, "nothing was added");
     }
 
     /// An empty folder of its own under the system temp folder.
     fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("mechvibes-themes-{}-{}", name, uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!(
+            "mechvibes-themes-{}-{}",
+            name,
+            uuid::Uuid::new_v4()
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -338,7 +378,9 @@ mod tests {
         assert!(!path.exists(), "reading writes nothing");
 
         let mut themes = themes;
-        themes.import_theme("Night", "--color-primary: red;").unwrap();
+        themes
+            .import_theme("Night", "--color-primary: red;")
+            .unwrap();
         themes.save_at(&path, false).unwrap();
         assert_eq!(ThemesConfig::load_from(&path), (themes, ThemesLoad::Loaded));
         let _ = std::fs::remove_dir_all(&dir);
@@ -356,8 +398,15 @@ mod tests {
         let copy = dir.join("themes.json.corrupt");
         assert_eq!(outcome, ThemesLoad::KeptAside(copy.clone()));
         assert!(themes.custom_themes.is_empty());
-        assert_eq!(std::fs::read(&copy).unwrap(), damaged, "the old bytes are kept whole");
-        assert!(!path.exists(), "the damaged file was moved, so a new one can be written");
+        assert_eq!(
+            std::fs::read(&copy).unwrap(),
+            damaged,
+            "the old bytes are kept whole"
+        );
+        assert!(
+            !path.exists(),
+            "the damaged file was moved, so a new one can be written"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -370,11 +419,18 @@ mod tests {
         let (_, outcome) = ThemesConfig::load_from(&path);
         assert!(matches!(outcome, ThemesLoad::ReadOnly(_)), "{:?}", outcome);
         assert!(path.is_dir());
-        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "nothing was moved or written");
+        assert_eq!(
+            std::fs::read_dir(&dir).unwrap().count(),
+            1,
+            "nothing was moved or written"
+        );
 
         // While read-only, a save refuses and writes nothing.
         let file = dir.join("other.json");
-        assert_eq!(ThemesConfig::default().save_at(&file, true), Err(READ_ONLY_ERROR.to_string()));
+        assert_eq!(
+            ThemesConfig::default().save_at(&file, true),
+            Err(READ_ONLY_ERROR.to_string())
+        );
         assert!(!file.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }

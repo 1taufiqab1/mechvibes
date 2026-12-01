@@ -13,12 +13,12 @@
 #![cfg(target_os = "windows")]
 
 use crossbeam_channel::Sender;
-use std::io::{ BufRead, BufReader };
+use std::io::{BufRead, BufReader};
 use std::os::windows::process::CommandExt;
-use std::process::{ Child, Command, Stdio };
-use std::sync::atomic::{ AtomicU64, Ordering };
+use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
-use std::time::{ Duration, Instant };
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use crate::libs::input_worker::WORKER_ARG;
 
@@ -92,7 +92,8 @@ impl DeviceFilter {
     /// supervisor thread before the read loop begins - never from inside it.
     fn load() -> Self {
         let generation = CONFIG_GENERATION.load(Ordering::Acquire);
-        let settings = FILTER_SETTINGS.lock()
+        let settings = FILTER_SETTINGS
+            .lock()
             .unwrap()
             .clone()
             .unwrap_or_else(FilterSettings::current);
@@ -134,7 +135,10 @@ impl DeviceFilter {
     /// Presses only: a release goes through `held`, so a key pressed while the
     /// setting was on still gets its release after it is switched off.
     fn drops_injected_press(&self, event: &WorkerEvent<'_>) -> bool {
-        event.is_down && event.kind == 'K' && event.device_id == "-" && !self.play_on_screen_keyboard
+        event.is_down
+            && event.kind == 'K'
+            && event.device_id == "-"
+            && !self.play_on_screen_keyboard
     }
 
     /// Empty list = all devices allowed, matching
@@ -213,7 +217,7 @@ pub fn start_input_worker_host(
     keyboard_tx: Sender<String>,
     mouse_tx: Sender<String>,
     hotkey_tx: Sender<String>,
-    on_fallback: Box<dyn FnOnce() + Send>
+    on_fallback: Box<dyn FnOnce() + Send>,
 ) {
     std::thread::spawn(move || {
         let mut failures: u32 = 0;
@@ -309,7 +313,7 @@ fn pump_worker(
     mut child: Child,
     keyboard_tx: &Sender<String>,
     mouse_tx: &Sender<String>,
-    hotkey_tx: &Sender<String>
+    hotkey_tx: &Sender<String>,
 ) -> PumpExit {
     // Taken (not dropped) for as long as we want the worker alive: closing
     // this pipe is what trips the worker's stdin-EOF lifeline. `reap` below
@@ -431,7 +435,7 @@ struct WorkerEvent<'a> {
 fn wire_for_event(
     event: &WorkerEvent<'_>,
     filter: &DeviceFilter,
-    held: &mut Vec<(char, String)>
+    held: &mut Vec<(char, String)>,
 ) -> Option<String> {
     if event.is_down {
         if !filter.allows(event.kind, event.device_id) {
@@ -476,7 +480,12 @@ fn parse_worker_line(line: &str) -> Option<WorkerEvent<'_>> {
         return None;
     }
 
-    Some(WorkerEvent { kind, device_id, code, is_down })
+    Some(WorkerEvent {
+        kind,
+        device_id,
+        code,
+        is_down,
+    })
 }
 
 #[cfg(test)]
@@ -503,12 +512,16 @@ mod tests {
             "",
             "K",
             "K\tabc\tKeyA",
-            "X\tabc\tKeyA\tdown", // unknown kind
-            "K\tabc\tKeyA\tsideways", // unknown direction
-            "K\tabc\t\tdown", // empty code
+            "X\tabc\tKeyA\tdown",        // unknown kind
+            "K\tabc\tKeyA\tsideways",    // unknown direction
+            "K\tabc\t\tdown",            // empty code
             "K\tabc\tKeyA\tdown\textra", // trailing field
         ] {
-            assert!(parse_worker_line(line).is_none(), "should reject {:?}", line);
+            assert!(
+                parse_worker_line(line).is_none(),
+                "should reject {:?}",
+                line
+            );
         }
     }
 
@@ -543,7 +556,10 @@ mod tests {
     #[test]
     fn healthy_uptime_clears_accumulated_failures() {
         assert_eq!(next_failure_count(3, Some(HEALTHY_UPTIME)), 0);
-        assert_eq!(next_failure_count(MAX_RESTARTS - 1, Some(HEALTHY_UPTIME * 10)), 0);
+        assert_eq!(
+            next_failure_count(MAX_RESTARTS - 1, Some(HEALTHY_UPTIME * 10)),
+            0
+        );
     }
 
     #[test]
@@ -596,7 +612,12 @@ mod tests {
     }
 
     fn event<'a>(device_id: &'a str, code: &'a str, is_down: bool) -> WorkerEvent<'a> {
-        WorkerEvent { kind: 'K', device_id, code, is_down }
+        WorkerEvent {
+            kind: 'K',
+            device_id,
+            code,
+            is_down,
+        }
     }
 
     #[test]
@@ -620,7 +641,12 @@ mod tests {
         // A resolved device id means a real keyboard produced the event.
         assert!(!filter.drops_injected_press(&event("a1b2c3d4", "KeyA", true)));
         // Synthetic clicks are something users expect to hear.
-        let click = WorkerEvent { kind: 'M', device_id: "-", code: "MouseLeft", is_down: true };
+        let click = WorkerEvent {
+            kind: 'M',
+            device_id: "-",
+            code: "MouseLeft",
+            is_down: true,
+        };
         assert!(!filter.drops_injected_press(&click));
     }
 
@@ -631,12 +657,21 @@ mod tests {
         let mut held = Vec::new();
         let down = event("-", "KeyA", true);
         assert!(!filter.drops_injected_press(&down));
-        assert_eq!(wire_for_event(&down, &filter, &mut held).as_deref(), Some("KeyA"));
+        assert_eq!(
+            wire_for_event(&down, &filter, &mut held).as_deref(),
+            Some("KeyA")
+        );
 
         filter.play_on_screen_keyboard = false;
         let up = event("-", "KeyA", false);
-        assert!(!filter.drops_injected_press(&up), "releases are never dropped here");
-        assert_eq!(wire_for_event(&up, &filter, &mut held).as_deref(), Some("UP:KeyA"));
+        assert!(
+            !filter.drops_injected_press(&up),
+            "releases are never dropped here"
+        );
+        assert_eq!(
+            wire_for_event(&up, &filter, &mut held).as_deref(),
+            Some("UP:KeyA")
+        );
     }
 
     #[test]
@@ -645,7 +680,10 @@ mod tests {
 
         // Key goes down while the keyboard is still enabled.
         let allowed = filter_for(vec![]);
-        assert_eq!(wire_for_event(&event("kb1", "KeyX", true), &allowed, &mut held).as_deref(), Some("KeyX"));
+        assert_eq!(
+            wire_for_event(&event("kb1", "KeyX", true), &allowed, &mut held).as_deref(),
+            Some("KeyX")
+        );
 
         // User disables that keyboard in Settings while the key is still held.
         let disabled = filter_for(vec!["kb2"]);
@@ -682,13 +720,26 @@ mod tests {
         let mut held = Vec::new();
 
         wire_for_event(&event("kb1", "KeyX", true), &filter, &mut held);
-        let mouse_down = WorkerEvent { kind: 'M', device_id: "m1", code: "KeyX", is_down: true };
+        let mouse_down = WorkerEvent {
+            kind: 'M',
+            device_id: "m1",
+            code: "KeyX",
+            is_down: true,
+        };
         wire_for_event(&mouse_down, &filter, &mut held);
         assert_eq!(held.len(), 2);
 
         // Releasing the mouse "KeyX" must not clear the keyboard's entry.
-        let mouse_up = WorkerEvent { kind: 'M', device_id: "m1", code: "KeyX", is_down: false };
-        assert_eq!(wire_for_event(&mouse_up, &filter, &mut held).as_deref(), Some("UP:KeyX"));
+        let mouse_up = WorkerEvent {
+            kind: 'M',
+            device_id: "m1",
+            code: "KeyX",
+            is_down: false,
+        };
+        assert_eq!(
+            wire_for_event(&mouse_up, &filter, &mut held).as_deref(),
+            Some("UP:KeyX")
+        );
         assert_eq!(held, vec![('K', "KeyX".to_string())]);
     }
 
@@ -698,8 +749,16 @@ mod tests {
         let mut held = Vec::new();
 
         for code in ["MouseWheelUp", "MouseWheelDown", "MouseWheelUp"] {
-            let scroll = WorkerEvent { kind: 'M', device_id: "m1", code, is_down: true };
-            assert_eq!(wire_for_event(&scroll, &filter, &mut held).as_deref(), Some(code));
+            let scroll = WorkerEvent {
+                kind: 'M',
+                device_id: "m1",
+                code,
+                is_down: true,
+            };
+            assert_eq!(
+                wire_for_event(&scroll, &filter, &mut held).as_deref(),
+                Some(code)
+            );
         }
         // Nothing held means no release is synthesized for a scroll when the
         // worker restarts, and the list does not grow with every scroll.
@@ -715,7 +774,12 @@ mod tests {
             play_on_screen_keyboard: false,
         };
         let mut held = Vec::new();
-        let scroll = WorkerEvent { kind: 'M', device_id: "m2", code: "MouseWheelUp", is_down: true };
+        let scroll = WorkerEvent {
+            kind: 'M',
+            device_id: "m2",
+            code: "MouseWheelUp",
+            is_down: true,
+        };
         assert!(wire_for_event(&scroll, &filter, &mut held).is_none());
     }
 

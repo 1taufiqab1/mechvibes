@@ -2,7 +2,10 @@
 //! the way a card in the Themes tab draws it, with its images shrunk into
 //! `data:` URIs so the page reaches no file.
 
-use super::{ jpeg_orientation, small_enough_to_decode, upright, Look, LookColors, SharedTheme, MAX_SHRINK_PIXELS };
+use super::{
+    Look, LookColors, MAX_SHRINK_PIXELS, SharedTheme, jpeg_orientation, small_enough_to_decode,
+    upright,
+};
 use base64::Engine;
 use std::io::Cursor;
 
@@ -23,13 +26,25 @@ impl SharedTheme {
     /// so call it off the UI thread.
     pub fn preview_look(&self) -> Look {
         let shown = |on: bool, name: &Option<String>, cut: Option<(u32, u32)>, fit: (u32, u32)| {
-            let bytes = name.as_ref().filter(|_| on).and_then(|name| self.images.get(name))?;
+            let bytes = name
+                .as_ref()
+                .filter(|_| on)
+                .and_then(|name| self.images.get(name))?;
             let (bytes, media_type) = thumbnail(bytes, MAX_SHRINK_PIXELS, cut, fit)?;
-            Some(format!("data:{};base64,{}", media_type, base64::engine::general_purpose::STANDARD.encode(bytes)))
+            Some(format!(
+                "data:{};base64,{}",
+                media_type,
+                base64::engine::general_purpose::STANDARD.encode(bytes)
+            ))
         };
         let mut logo = self.logo.clone();
         if let Some(logo) = &mut logo {
-            logo.background_image = shown(logo.use_background_image, &logo.background_image, None, LOGO_BOX);
+            logo.background_image = shown(
+                logo.use_background_image,
+                &logo.background_image,
+                None,
+                LOGO_BOX,
+            );
             logo.muted_background_image = None;
         }
         let mut background = self.background.clone();
@@ -38,10 +53,14 @@ impl SharedTheme {
                 background.use_image,
                 &background.background_image,
                 Some(THUMBNAIL_BOX),
-                THUMBNAIL_BOX
+                THUMBNAIL_BOX,
             );
         }
-        Look { colors: LookColors::Known(self.colors.clone()), logo, background }
+        Look {
+            colors: LookColors::Known(self.colors.clone()),
+            logo,
+            background,
+        }
     }
 }
 
@@ -54,20 +73,28 @@ fn thumbnail(
     bytes: &[u8],
     max_pixels: u64,
     cut: Option<(u32, u32)>,
-    fit: (u32, u32)
+    fit: (u32, u32),
 ) -> Option<(Vec<u8>, &'static str)> {
-    use image::{ codecs::jpeg::JpegEncoder, imageops::FilterType, ImageFormat };
+    use image::{ImageFormat, codecs::jpeg::JpegEncoder, imageops::FilterType};
 
     if !small_enough_to_decode(bytes, max_pixels) {
         return None;
     }
-    let mut image = upright(image::load_from_memory(bytes).ok()?, jpeg_orientation(bytes));
+    let mut image = upright(
+        image::load_from_memory(bytes).ok()?,
+        jpeg_orientation(bytes),
+    );
     if let Some((cut_width, cut_height)) = cut {
         let (width, height) = (image.width(), image.height());
         let shape = (cut_width as f64) / (cut_height as f64);
         let crop_width = width.min(((height as f64) * shape).round() as u32).max(1);
         let crop_height = height.min(((width as f64) / shape).round() as u32).max(1);
-        image = image.crop_imm((width - crop_width) / 2, (height - crop_height) / 2, crop_width, crop_height);
+        image = image.crop_imm(
+            (width - crop_width) / 2,
+            (height - crop_height) / 2,
+            crop_width,
+            crop_height,
+        );
     }
     let (box_width, box_height) = fit;
     if image.width() > box_width || image.height() > box_height {
@@ -76,20 +103,24 @@ fn thumbnail(
 
     let mut out = Vec::new();
     if image.color().has_alpha() && image.to_rgba8().pixels().any(|pixel| pixel[3] < 255) {
-        image.write_to(&mut Cursor::new(&mut out), ImageFormat::Png).ok()?;
+        image
+            .write_to(&mut Cursor::new(&mut out), ImageFormat::Png)
+            .ok()?;
         Some((out, "image/png"))
     } else {
-        JpegEncoder::new_with_quality(&mut out, THUMBNAIL_JPEG_QUALITY).encode_image(&image.to_rgb8()).ok()?;
+        JpegEncoder::new_with_quality(&mut out, THUMBNAIL_JPEG_QUALITY)
+            .encode_image(&image.to_rgb8())
+            .ok()?;
         Some((out, "image/jpeg"))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::SharedColors;
+    use super::*;
     use crate::libs::theme::BuiltInTheme;
-    use crate::state::config::{ BackgroundCustomization, LogoCustomization };
+    use crate::state::config::{BackgroundCustomization, LogoCustomization};
     use std::collections::HashMap;
 
     fn png(width: u32, height: u32, pixel: image::Rgba<u8>) -> Vec<u8> {
@@ -130,11 +161,15 @@ mod tests {
     }
 
     fn wallpaper(look: &Look) -> Option<&str> {
-        look.background.as_ref().and_then(|background| background.background_image.as_deref())
+        look.background
+            .as_ref()
+            .and_then(|background| background.background_image.as_deref())
     }
 
     fn logo_image(look: &Look) -> Option<&str> {
-        look.logo.as_ref().and_then(|logo| logo.background_image.as_deref())
+        look.logo
+            .as_ref()
+            .and_then(|logo| logo.background_image.as_deref())
     }
 
     #[test]
@@ -142,10 +177,25 @@ mod tests {
         let theme = look();
         let shown = theme.preview_look();
         assert_eq!(shown.colors, LookColors::Known(theme.colors.clone()));
-        assert!(wallpaper(&shown).unwrap().starts_with("data:image/jpeg;base64,"));
-        assert!(logo_image(&shown).unwrap().starts_with("data:image/jpeg;base64,"));
-        assert_eq!(shown.background.as_ref().unwrap().background_color, "#101010");
-        assert_eq!(shown.logo.as_ref().unwrap().muted_background_image, None, "the picture never shows it muted");
+        assert!(
+            wallpaper(&shown)
+                .unwrap()
+                .starts_with("data:image/jpeg;base64,")
+        );
+        assert!(
+            logo_image(&shown)
+                .unwrap()
+                .starts_with("data:image/jpeg;base64,")
+        );
+        assert_eq!(
+            shown.background.as_ref().unwrap().background_color,
+            "#101010"
+        );
+        assert_eq!(
+            shown.logo.as_ref().unwrap().muted_background_image,
+            None,
+            "the picture never shows it muted"
+        );
 
         let mut no_parts = look();
         no_parts.background = None;
@@ -160,14 +210,23 @@ mod tests {
         theme.background.as_mut().unwrap().use_image = false;
         theme.images.remove("logo.png");
         let shown = theme.preview_look();
-        assert_eq!(wallpaper(&shown), None, "the background colour shows instead");
-        assert_eq!(logo_image(&shown), None, "never a file name the page would try to load");
+        assert_eq!(
+            wallpaper(&shown),
+            None,
+            "the background colour shows instead"
+        );
+        assert_eq!(
+            logo_image(&shown),
+            None,
+            "never a file name the page would try to load"
+        );
         assert!(shown.logo.is_some() && shown.background.is_some());
     }
 
     #[test]
     fn a_logo_image_is_shrunk_but_never_cut() {
-        let (bytes, _) = thumbnail(&png(1000, 200, BLUE), MAX_SHRINK_PIXELS, None, LOGO_BOX).unwrap();
+        let (bytes, _) =
+            thumbnail(&png(1000, 200, BLUE), MAX_SHRINK_PIXELS, None, LOGO_BOX).unwrap();
         let image = decoded(&bytes);
         assert_eq!((image.width(), image.height()), (320, 64));
     }
@@ -187,8 +246,16 @@ mod tests {
         assert_eq!(media_type, "image/jpeg");
         let image = decoded(&bytes);
         let (width, height) = (image.width(), image.height());
-        assert!(width <= 360 && height <= 628 && width >= 358 && height >= 626, "{}x{}", width, height);
-        assert!((bytes.len() as u32) < 360 * 628 * 3, "well under the raw pixels");
+        assert!(
+            width <= 360 && height <= 628 && width >= 358 && height >= 626,
+            "{}x{}",
+            width,
+            height
+        );
+        assert!(
+            (bytes.len() as u32) < 360 * 628 * 3,
+            "well under the raw pixels"
+        );
 
         let (bytes, _) = window(&png(3000, 9000, RED), MAX_SHRINK_PIXELS).unwrap();
         let image = decoded(&bytes);
@@ -204,16 +271,28 @@ mod tests {
 
     #[test]
     fn a_see_through_image_stays_see_through() {
-        let (bytes, media_type) = window(&png(40, 70, image::Rgba([255, 0, 0, 100])), MAX_SHRINK_PIXELS).unwrap();
+        let (bytes, media_type) = window(
+            &png(40, 70, image::Rgba([255, 0, 0, 100])),
+            MAX_SHRINK_PIXELS,
+        )
+        .unwrap();
         assert_eq!(media_type, "image/png");
-        assert!(decoded(&bytes).to_rgba8().pixels().all(|pixel| pixel[3] == 100));
+        assert!(
+            decoded(&bytes)
+                .to_rgba8()
+                .pixels()
+                .all(|pixel| pixel[3] == 100)
+        );
     }
 
     #[test]
     fn an_image_over_the_limit_or_damaged_has_no_thumbnail() {
         assert!(window(&png(100, 100, RED), 10_000).is_some());
         assert_eq!(window(&png(100, 100, RED), 9_999), None);
-        assert_eq!(window(b"\x89PNG\r\n\x1a\nnot-really", MAX_SHRINK_PIXELS), None);
+        assert_eq!(
+            window(b"\x89PNG\r\n\x1a\nnot-really", MAX_SHRINK_PIXELS),
+            None
+        );
         assert_eq!(window(b"", MAX_SHRINK_PIXELS), None);
     }
 
@@ -223,16 +302,26 @@ mod tests {
 
         let pixels = image::RgbaImage::from_pixel(400, 700, RED);
         let mut webp = Vec::new();
-        WebPEncoder::new_lossless(&mut webp).encode(&pixels, 400, 700, image::ColorType::Rgba8).unwrap();
+        WebPEncoder::new_lossless(&mut webp)
+            .encode(&pixels, 400, 700, image::ColorType::Rgba8)
+            .unwrap();
         let (bytes, _) = window(&webp, MAX_SHRINK_PIXELS).unwrap();
-        assert_eq!((decoded(&bytes).width(), decoded(&bytes).height()), THUMBNAIL_BOX);
+        assert_eq!(
+            (decoded(&bytes).width(), decoded(&bytes).height()),
+            THUMBNAIL_BOX
+        );
     }
 
     #[test]
     fn a_theme_from_the_library_has_its_picture() {
-        let theme = super::super::from_bytes(include_bytes!("fixtures/v1/library-rewritten.mvtheme")).unwrap();
+        let theme =
+            super::super::from_bytes(include_bytes!("fixtures/v1/library-rewritten.mvtheme"))
+                .unwrap();
         let shown = theme.preview_look();
-        assert!(wallpaper(&shown).is_some() || logo_image(&shown).is_some(), "its WebP pictures decode");
+        assert!(
+            wallpaper(&shown).is_some() || logo_image(&shown).is_some(),
+            "its WebP pictures decode"
+        );
     }
 
     /// A few bytes of lossless WebP that claim 16384 x 16384 pixels, which
@@ -242,7 +331,10 @@ mod tests {
         let mut bomb = b"RIFF\x12\0\0\0WEBPVP8L\x05\0\0\0\x2f\xff\xff\xff\x0f\0".to_vec();
         assert_eq!(window(&bomb, MAX_SHRINK_PIXELS), None);
         bomb[0x15..0x19].copy_from_slice(&[0, 0, 0, 0]);
-        assert!(super::super::small_enough_to_decode(&bomb, MAX_SHRINK_PIXELS), "the same file at one pixel");
+        assert!(
+            super::super::small_enough_to_decode(&bomb, MAX_SHRINK_PIXELS),
+            "the same file at one pixel"
+        );
     }
 
     #[test]
@@ -251,23 +343,43 @@ mod tests {
 
         let frame = |pixel| image::Frame::new(image::RgbaImage::from_pixel(36, 63, pixel));
         let mut gif = Vec::new();
-        GifEncoder::new(&mut gif).encode_frames([frame(RED), frame(BLUE)]).unwrap();
+        GifEncoder::new(&mut gif)
+            .encode_frames([frame(RED), frame(BLUE)])
+            .unwrap();
         let (bytes, _) = window(&gif, MAX_SHRINK_PIXELS).unwrap();
         let pixel = decoded(&bytes).to_rgb8().get_pixel(18, 30).0;
-        assert!(pixel[0] > 200 && pixel[2] < 60, "red, the first frame: {:?}", pixel);
+        assert!(
+            pixel[0] > 200 && pixel[2] < 60,
+            "red, the first frame: {:?}",
+            pixel
+        );
     }
 
     #[test]
     fn the_wallpaper_is_a_data_uri_of_its_thumbnail() {
         let mut theme = look();
-        theme.images.insert("background.png".to_string(), png(720, 1256, RED));
+        theme
+            .images
+            .insert("background.png".to_string(), png(720, 1256, RED));
         let shown = theme.preview_look();
-        let encoded = wallpaper(&shown).unwrap().strip_prefix("data:image/jpeg;base64,").expect("a JPEG data URI");
-        let bytes = base64::engine::general_purpose::STANDARD.decode(encoded).unwrap();
+        let encoded = wallpaper(&shown)
+            .unwrap()
+            .strip_prefix("data:image/jpeg;base64,")
+            .expect("a JPEG data URI");
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .unwrap();
         let image = decoded(&bytes);
         assert_eq!((image.width(), image.height()), THUMBNAIL_BOX);
 
-        theme.images.insert("background.png".to_string(), b"\x89PNG\r\n\x1a\ndamaged".to_vec());
-        assert_eq!(wallpaper(&theme.preview_look()), None, "the background colour shows instead");
+        theme.images.insert(
+            "background.png".to_string(),
+            b"\x89PNG\r\n\x1a\ndamaged".to_vec(),
+        );
+        assert_eq!(
+            wallpaper(&theme.preview_look()),
+            None,
+            "the background colour shows instead"
+        );
     }
 }

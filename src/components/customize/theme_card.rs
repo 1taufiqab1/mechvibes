@@ -10,11 +10,11 @@
 
 use crate::components::logo::logo_style;
 use crate::libs::theme::BuiltInTheme;
-use crate::state::config::{ BackgroundCustomization, LogoCustomization };
-use crate::utils::theme_share::{ Look, LookColors, SharedColors };
+use crate::state::config::{BackgroundCustomization, LogoCustomization};
+use crate::utils::theme_share::{Look, LookColors, SharedColors};
 use dioxus::prelude::*;
-use lucide_dioxus::{ Check, CopyPlus, Ellipsis, Pencil, Share2, Trash2 };
-use std::hash::{ Hash, Hasher };
+use lucide_dioxus::{Check, CopyPlus, Ellipsis, Pencil, Share2, Trash2};
+use std::hash::{Hash, Hasher};
 
 /// What a card's picture shows.
 #[derive(Debug, Clone, PartialEq)]
@@ -32,7 +32,11 @@ impl CardPreview {
             LookColors::Known(colors) => colors.clone(),
             LookColors::Missing(_) => SharedColors::BuiltIn(BuiltInTheme::System),
         };
-        Self { colors, logo: look.logo.clone(), background: look.background.clone() }
+        Self {
+            colors,
+            logo: look.logo.clone(),
+            background: look.background.clone(),
+        }
     }
 
     /// The daisyUI theme the picture takes its colours from, and the custom
@@ -104,9 +108,13 @@ pub fn ThemeCard(
     active: bool,
     actions: &'static [CardAction],
     on_apply: EventHandler<()>,
-    on_action: EventHandler<CardAction>
+    on_action: EventHandler<CardAction>,
 ) -> Element {
-    let border = if active { "border-primary" } else { "border-base-300" };
+    let border = if active {
+        "border-primary"
+    } else {
+        "border-base-300"
+    };
     let key = preview.key();
 
     rsx! {
@@ -279,27 +287,42 @@ mod tests {
         assert_eq!(preview.background_color(), Some("#101010"));
 
         let preview = CardPreview::of(&Look::default());
-        assert_eq!((preview.wallpaper(), preview.background_color()), (None, None), "the theme's own base shows");
+        assert_eq!(
+            (preview.wallpaper(), preview.background_color()),
+            (None, None),
+            "the theme's own base shows"
+        );
     }
 
     #[test]
     fn custom_colors_are_set_on_the_picture_itself() {
         let look = Look {
-            colors: LookColors::Known(SharedColors::Custom { css: "--color-primary: red;\n--color-base-100: #fff;".to_string() }),
+            colors: LookColors::Known(SharedColors::Custom {
+                css: "--color-primary: red;\n--color-base-100: #fff;".to_string(),
+            }),
             ..Look::default()
         };
         let (data_theme, style) = CardPreview::of(&look).colors();
         assert_eq!(data_theme, None, "no data-theme a page rule could match");
         assert_eq!(style, "--color-primary: red; --color-base-100: #fff;");
 
-        let look = Look { colors: LookColors::Missing("gone".to_string()), ..Look::default() };
-        assert_eq!(CardPreview::of(&look).colors.clone(), SharedColors::BuiltIn(BuiltInTheme::System));
+        let look = Look {
+            colors: LookColors::Missing("gone".to_string()),
+            ..Look::default()
+        };
+        assert_eq!(
+            CardPreview::of(&look).colors.clone(),
+            SharedColors::BuiltIn(BuiltInTheme::System)
+        );
     }
 
     #[test]
     fn a_changed_look_draws_a_new_picture() {
         let plain = CardPreview::of(&Look::default());
-        let with_logo = CardPreview::of(&Look { logo: Some(LogoCustomization::default()), ..Look::default() });
+        let with_logo = CardPreview::of(&Look {
+            logo: Some(LogoCustomization::default()),
+            ..Look::default()
+        });
         assert_eq!(plain.key(), CardPreview::of(&Look::default()).key());
         assert_ne!(plain.key(), with_logo.key());
     }

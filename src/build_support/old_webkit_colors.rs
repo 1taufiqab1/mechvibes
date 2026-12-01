@@ -22,7 +22,9 @@ pub fn replace_color_mix(css: &str) -> String {
     let mut css = css.replace(SUPPORTS_COLOR_MIX, "@supports (color: red)");
     while let Some(start) = css.find("color-mix(") {
         let open = start + "color-mix".len();
-        let Some(close) = matching_paren(&css, open) else { break };
+        let Some(close) = matching_paren(&css, open) else {
+            break;
+        };
         let replacement = dominant_color(&css[open + 1..close]);
         css.replace_range(start..=close, &replacement);
     }
@@ -91,7 +93,10 @@ fn dominant_color(args: &str) -> String {
     let parts = split_top_level(args);
     let [_space, a, b] = parts.as_slice() else {
         // Not the shape daisyUI writes; keep the last argument, a color.
-        return parts.last().map(|s| s.trim().to_string()).unwrap_or_default();
+        return parts
+            .last()
+            .map(|s| s.trim().to_string())
+            .unwrap_or_default();
     };
     let ((a, wa), (b, wb)) = (color_and_weight(a), color_and_weight(b));
     let (wa, wb) = match (wa, wb) {
@@ -129,30 +134,56 @@ mod tests {
 
     #[test]
     fn the_larger_share_wins() {
-        assert_eq!(replace_color_mix("color-mix(in oklab, var(--a) 70%, var(--b))"), "var(--a)");
-        assert_eq!(replace_color_mix("color-mix(in oklab, var(--a), var(--b) 60%)"), "var(--b)");
-        assert_eq!(replace_color_mix("color-mix(in oklab, var(--a), #000 7%)"), "var(--a)");
-        assert_eq!(replace_color_mix("color-mix(in oklab, var(--a), var(--b))"), "var(--a)");
+        assert_eq!(
+            replace_color_mix("color-mix(in oklab, var(--a) 70%, var(--b))"),
+            "var(--a)"
+        );
+        assert_eq!(
+            replace_color_mix("color-mix(in oklab, var(--a), var(--b) 60%)"),
+            "var(--b)"
+        );
+        assert_eq!(
+            replace_color_mix("color-mix(in oklab, var(--a), #000 7%)"),
+            "var(--a)"
+        );
+        assert_eq!(
+            replace_color_mix("color-mix(in oklab, var(--a), var(--b))"),
+            "var(--a)"
+        );
     }
 
     #[test]
     fn a_mostly_transparent_color_becomes_a_soft_shade() {
         let soft = "var(--color-base-300)";
-        assert_eq!(replace_color_mix("color-mix(in oklch, var(--line) 5%, #0000)"), soft);
-        assert_eq!(replace_color_mix("color-mix(in oklab, currentColor 10%, transparent)"), soft);
-        assert_eq!(replace_color_mix("color-mix(in oklch, transparent, var(--text) 40%)"), soft);
-        assert_eq!(replace_color_mix("color-mix(in oklch, var(--text) 60%, #0000)"), "var(--text)");
+        assert_eq!(
+            replace_color_mix("color-mix(in oklch, var(--line) 5%, #0000)"),
+            soft
+        );
+        assert_eq!(
+            replace_color_mix("color-mix(in oklab, currentColor 10%, transparent)"),
+            soft
+        );
+        assert_eq!(
+            replace_color_mix("color-mix(in oklch, transparent, var(--text) 40%)"),
+            soft
+        );
+        assert_eq!(
+            replace_color_mix("color-mix(in oklch, var(--text) 60%, #0000)"),
+            "var(--text)"
+        );
     }
 
     #[test]
     fn nested_mixes_are_resolved_too() {
-        let css = "color: color-mix(in oklab, color-mix(in oklab, var(--a) 90%, #fff) 80%, var(--b));";
+        let css =
+            "color: color-mix(in oklab, color-mix(in oklab, var(--a) 90%, #fff) 80%, var(--b));";
         assert_eq!(replace_color_mix(css), "color: var(--a);");
     }
 
     #[test]
     fn the_real_stylesheet_has_no_mix_left() {
-        let css = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/style.css")).unwrap();
+        let css = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/style.css"))
+            .unwrap();
         assert!(css.contains("color-mix("));
         let out = replace_color_mix(&css);
         assert!(!out.contains("color-mix"));

@@ -1,13 +1,13 @@
 use crate::libs::AudioContext;
 use crate::utils::config::use_config;
 use dioxus::prelude::*;
-use lucide_dioxus::{ Volume2, VolumeOff };
+use lucide_dioxus::{Volume2, VolumeOff};
 use std::sync::Arc;
 
 #[derive(Clone, PartialEq, Copy)]
 pub enum VolumeType {
     Keyboard, // Controls enable_keyboard_sound
-    Mouse, // Controls enable_mouse_sound
+    Mouse,    // Controls enable_mouse_sound
 }
 
 #[component]
@@ -15,7 +15,7 @@ fn VolumeSliderBase(
     volume: Signal<f32>,
     on_change: Option<EventHandler<f32>>,
     id: String,
-    volume_type: VolumeType
+    volume_type: VolumeType,
 ) -> Element {
     // Use shared config hook for enable_sound
     let (config, update_config) = use_config();
@@ -44,17 +44,17 @@ fn VolumeSliderBase(
 
     rsx! {
       div { class: "grid grid-cols-12",
-        div { 
+        div {
           class: format!(
-            "rounded {} flex items-center", 
+            "rounded {} flex items-center",
             if !enable_volume_boost() { "col-span-4" } else { "col-span-2" }
           ),
 
           if !enable_volume_boost()  {
-            label { 
-              r#for: "{id}", 
-              class: "label label-text text-base", 
-              "Volume " 
+            label {
+              r#for: "{id}",
+              class: "label label-text text-base",
+              "Volume "
             }
           }
           span {

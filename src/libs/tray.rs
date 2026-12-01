@@ -1,13 +1,10 @@
-use tray_icon::{
-    Icon,
-    menu::{ CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, MenuId },
-    TrayIcon,
-    TrayIconBuilder,
-    TrayIconEvent,
-};
 use crate::utils::constants::APP_NAME;
 use std::sync::Mutex;
 use std::time::Instant;
+use tray_icon::{
+    Icon, TrayIcon, TrayIconBuilder, TrayIconEvent,
+    menu::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem},
+};
 
 // Track last click time for double-click detection
 static LAST_CLICK_TIME: Mutex<Option<Instant>> = Mutex::new(None);
@@ -85,7 +82,7 @@ struct PermissionItems {
 impl PermissionItems {
     fn new(
         status: crate::libs::permissions::PermissionStatus,
-        ns_menu: *mut std::ffi::c_void
+        ns_menu: *mut std::ffi::c_void,
     ) -> Self {
         use crate::libs::permissions::menu_text;
         Self {
@@ -93,13 +90,13 @@ impl PermissionItems {
                 MenuId::new("perm_accessibility"),
                 menu_text("Accessibility", status.accessibility),
                 !status.accessibility,
-                None
+                None,
             ),
             input_monitoring: MenuItem::with_id(
                 MenuId::new("perm_input_monitoring"),
                 menu_text("Input Monitoring", status.input_monitoring),
                 !status.input_monitoring,
-                None
+                None,
             ),
             ns_menu,
         }
@@ -108,16 +105,28 @@ impl PermissionItems {
     /// Styles the two lines: a dull grey label with a green "Granted", or the
     /// whole line in red when the permission is missing.
     fn style(&self, status: crate::libs::permissions::PermissionStatus) {
-        use crate::libs::permissions::{ style_menu_item, ACCESSIBILITY_TAG, INPUT_MONITORING_TAG };
-        style_menu_item(self.ns_menu, ACCESSIBILITY_TAG, "Accessibility", status.accessibility);
-        style_menu_item(self.ns_menu, INPUT_MONITORING_TAG, "Input Monitoring", status.input_monitoring);
+        use crate::libs::permissions::{ACCESSIBILITY_TAG, INPUT_MONITORING_TAG, style_menu_item};
+        style_menu_item(
+            self.ns_menu,
+            ACCESSIBILITY_TAG,
+            "Accessibility",
+            status.accessibility,
+        );
+        style_menu_item(
+            self.ns_menu,
+            INPUT_MONITORING_TAG,
+            "Input Monitoring",
+            status.input_monitoring,
+        );
     }
 
     fn apply(&self, status: crate::libs::permissions::PermissionStatus) {
         use crate::libs::permissions::menu_text;
-        self.accessibility.set_text(menu_text("Accessibility", status.accessibility));
+        self.accessibility
+            .set_text(menu_text("Accessibility", status.accessibility));
         self.accessibility.set_enabled(!status.accessibility);
-        self.input_monitoring.set_text(menu_text("Input Monitoring", status.input_monitoring));
+        self.input_monitoring
+            .set_text(menu_text("Input Monitoring", status.input_monitoring));
         self.input_monitoring.set_enabled(!status.input_monitoring);
         // Setting the text above replaces the title, so the colours go on after.
         self.style(status);
@@ -148,16 +157,14 @@ struct TrayIcons {
 
 impl TrayIcons {
     fn load() -> Result<Self, Box<dyn std::error::Error>> {
-        let img = image::load_from_memory_with_format(
-            EMBEDDED_ICON,
-            image::ImageFormat::Ico
-        ).map_err(|e| {
-            crate::always_eprint!("❌ Failed to load embedded tray icon data: {}", e);
-            std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                format!("Failed to load embedded icon: {}", e)
-            )
-        })?;
+        let img = image::load_from_memory_with_format(EMBEDDED_ICON, image::ImageFormat::Ico)
+            .map_err(|e| {
+                crate::always_eprint!("❌ Failed to load embedded tray icon data: {}", e);
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    format!("Failed to load embedded icon: {}", e),
+                )
+            })?;
 
         let rgba = img.to_rgba8();
         let (width, height) = rgba.dimensions();
@@ -179,19 +186,28 @@ impl TrayIcons {
             e
         })?;
 
-        crate::always_print!("✅ Loaded embedded tray icon ({}x{}, normal + muted)", width, height);
+        crate::always_print!(
+            "✅ Loaded embedded tray icon ({}x{}, normal + muted)",
+            width,
+            height
+        );
         Ok(Self { normal, muted })
     }
 
     /// The variant matching the current sound state.
     fn for_sound_enabled(&self, enabled: bool) -> Icon {
-        if enabled { self.normal.clone() } else { self.muted.clone() }
+        if enabled {
+            self.normal.clone()
+        } else {
+            self.muted.clone()
+        }
     }
 }
 
 /// macOS: where menu events wait for the tray loop (see `install_menu_event_handler`).
 #[cfg(target_os = "macos")]
-static MENU_EVENTS: std::sync::OnceLock<crossbeam_channel::Receiver<MenuEvent>> = std::sync::OnceLock::new();
+static MENU_EVENTS: std::sync::OnceLock<crossbeam_channel::Receiver<MenuEvent>> =
+    std::sync::OnceLock::new();
 
 /// What a macOS tray menu item needs on top of (or instead of) the tray loop.
 #[cfg(target_os = "macos")]
@@ -247,42 +263,42 @@ fn install_menu_event_handler() {
     if MENU_EVENTS.set(receiver).is_err() {
         return; // already installed
     }
-    MenuEvent::set_event_handler(
-        Some(move |event: MenuEvent| {
-            let id = event.id.0.clone();
-            route_menu_event(
-                event,
-                &id,
-                || match id.as_str() {
-                    "show" => {
-                        if crate::libs::native_window::show_main_window() {
-                            crate::libs::window_manager::WINDOW_MANAGER.set_visible(true);
-                            crate::always_print!("🔼 Tray menu: window shown natively");
-                        }
+    MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+        let id = event.id.0.clone();
+        route_menu_event(
+            event,
+            &id,
+            || match id.as_str() {
+                "show" => {
+                    if crate::libs::native_window::show_main_window() {
+                        crate::libs::window_manager::WINDOW_MANAGER.set_visible(true);
+                        crate::always_print!("🔼 Tray menu: window shown natively");
                     }
-                    "perm_accessibility" => {
-                        crate::always_print!("🔐 Tray menu: Grant Accessibility clicked");
-                        crate::libs::permissions::open_accessibility_settings();
-                    }
-                    "perm_input_monitoring" => {
-                        crate::always_print!("🔐 Tray menu: Grant Input Monitoring clicked");
-                        crate::libs::permissions::open_input_monitoring_settings();
-                    }
-                    _ => {}
-                },
-                |event| {
-                    let _ = sender.send(event);
                 }
-            );
-        })
-    );
+                "perm_accessibility" => {
+                    crate::always_print!("🔐 Tray menu: Grant Accessibility clicked");
+                    crate::libs::permissions::open_accessibility_settings();
+                }
+                "perm_input_monitoring" => {
+                    crate::always_print!("🔐 Tray menu: Grant Input Monitoring clicked");
+                    crate::libs::permissions::open_input_monitoring_settings();
+                }
+                _ => {}
+            },
+            |event| {
+                let _ = sender.send(event);
+            },
+        );
+    }));
 }
 
 /// The next menu event, if any, from wherever this platform delivers them.
 fn next_menu_event() -> Option<MenuEvent> {
     #[cfg(target_os = "macos")]
     {
-        MENU_EVENTS.get().and_then(|receiver| receiver.try_recv().ok())
+        MENU_EVENTS
+            .get()
+            .and_then(|receiver| receiver.try_recv().ok())
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -315,60 +331,45 @@ impl TrayManager {
             MenuId::new("show"),
             &format!("Show {}", APP_NAME),
             true,
-            None
+            None,
         );
         let separator1 = PredefinedMenuItem::separator();
 
         // Sound control section. Fixed label; the checkmark carries the state.
-        let mute_item = CheckMenuItem::with_id(
-            MenuId::new("toggle_mute"),
-            "Mute sounds",
-            true,
-            muted,
-            None
-        );
+        let mute_item =
+            CheckMenuItem::with_id(MenuId::new("toggle_mute"), "Mute sounds", true, muted, None);
         let mood_mute_item = CheckMenuItem::with_id(
             MenuId::new("toggle_mood_mute"),
             "Mute Mood",
             true,
             config.ambiance_is_muted,
-            None
+            None,
         );
         let separator2 = PredefinedMenuItem::separator();
 
         // External links section
         let github_item = MenuItem::with_id(MenuId::new("github"), "GitHub Repository", true, None);
-        let discord_item = MenuItem::with_id(
-            MenuId::new("discord"),
-            "Discord Community",
-            true,
-            None
-        );
-        let website_item = MenuItem::with_id(
-            MenuId::new("website"),
-            "Official Website",
-            true,
-            None
-        );
+        let discord_item =
+            MenuItem::with_id(MenuId::new("discord"), "Discord Community", true, None);
+        let website_item =
+            MenuItem::with_id(MenuId::new("website"), "Official Website", true, None);
         let separator = PredefinedMenuItem::separator();
 
         let exit_item = MenuItem::with_id(MenuId::new("exit"), "Exit", true, None);
 
         // Create the menu with the items
-        let menu = Menu::with_items(
-            &[
-                &show_item,
-                &separator1,
-                &mute_item,
-                &mood_mute_item,
-                &separator2,
-                &github_item,
-                &discord_item,
-                &website_item,
-                &separator,
-                &exit_item,
-            ]
-        )?;
+        let menu = Menu::with_items(&[
+            &show_item,
+            &separator1,
+            &mute_item,
+            &mood_mute_item,
+            &separator2,
+            &github_item,
+            &discord_item,
+            &website_item,
+            &separator,
+            &exit_item,
+        ])?;
 
         // macOS: show whether Accessibility and Input Monitoring are granted,
         // just after the sound items and their separator. Inserted rather than
@@ -377,7 +378,7 @@ impl TrayManager {
         // if items are added above it.
         #[cfg(target_os = "macos")]
         {
-            use crate::libs::permissions::{ self, ACCESSIBILITY_TAG, INPUT_MONITORING_TAG };
+            use crate::libs::permissions::{self, ACCESSIBILITY_TAG, INPUT_MONITORING_TAG};
             use tray_icon::menu::ContextMenu;
 
             let ns_menu = menu.ns_menu() as *mut std::ffi::c_void;
@@ -406,8 +407,16 @@ impl TrayManager {
                 items.apply(status);
                 crate::always_print!(
                     "🔐 Tray permissions: Accessibility {}, Input Monitoring {}",
-                    if status.accessibility { "granted" } else { "missing" },
-                    if status.input_monitoring { "granted" } else { "missing" }
+                    if status.accessibility {
+                        "granted"
+                    } else {
+                        "missing"
+                    },
+                    if status.input_monitoring {
+                        "granted"
+                    } else {
+                        "missing"
+                    }
                 );
             });
         }
@@ -450,9 +459,13 @@ impl TrayManager {
         // Mood's mute is saved the moment it changes, from the tray or the
         // Mood page, so the config is the source here too.
         self.mood_mute_item.set_checked(config.ambiance_is_muted);
-        self.tray_icon.set_icon(Some(self.icons.for_sound_enabled(enabled)))?;
+        self.tray_icon
+            .set_icon(Some(self.icons.for_sound_enabled(enabled)))?;
 
-        crate::always_print!("🔄 Tray updated: sounds {}", if enabled { "on" } else { "muted" });
+        crate::always_print!(
+            "🔄 Tray updated: sounds {}",
+            if enabled { "on" } else { "muted" }
+        );
 
         Ok(())
     }
@@ -470,7 +483,9 @@ pub fn handle_tray_events() -> Option<TrayMessage> {
                 button_state,
             } => {
                 // Only respond to left button release (avoids duplicate events)
-                if button == tray_icon::MouseButton::Left && button_state == tray_icon::MouseButtonState::Up {
+                if button == tray_icon::MouseButton::Left
+                    && button_state == tray_icon::MouseButtonState::Up
+                {
                     // Double-click detection: 500ms window
                     let now = Instant::now();
                     let mut last_click = LAST_CLICK_TIME.lock().unwrap();
@@ -552,7 +567,11 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn show_is_acted_on_at_once_and_still_queued_for_the_tray_loop() {
-        assert_eq!(route("show"), (true, vec!["show"]), "Show must not wait for the tray loop");
+        assert_eq!(
+            route("show"),
+            (true, vec!["show"]),
+            "Show must not wait for the tray loop"
+        );
     }
 
     #[cfg(target_os = "macos")]
@@ -568,8 +587,19 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn other_menu_items_are_only_queued() {
-        for id in ["toggle_mute", "toggle_mood_mute", "github", "discord", "website", "exit"] {
-            assert_eq!(route(id), (false, vec![id]), "{id} must reach the tray loop unchanged");
+        for id in [
+            "toggle_mute",
+            "toggle_mood_mute",
+            "github",
+            "discord",
+            "website",
+            "exit",
+        ] {
+            assert_eq!(
+                route(id),
+                (false, vec![id]),
+                "{id} must reach the tray loop unchanged"
+            );
         }
     }
 

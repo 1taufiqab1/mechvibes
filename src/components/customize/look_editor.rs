@@ -6,36 +6,28 @@
 //! saves an edit still waiting and the look on screen, so switching never
 //! loses a look. What saving does is in `utils::theme_library`.
 
-use crate::libs::theme::{ BuiltInTheme, Theme };
+use crate::libs::theme::{BuiltInTheme, Theme};
 use crate::state::config::AppConfig;
 use crate::state::config_writer;
-use crate::state::saved_themes::{ self, SavedTheme, SavedThemes };
+use crate::state::saved_themes::{self, SavedTheme, SavedThemes};
 use crate::state::themes::ThemesConfig;
 use crate::utils::config::use_config;
-use crate::utils::look_undo::{ self, LookFields };
-use crate::utils::notice::{ self, NoticeKind };
-use crate::utils::starter_themes::{ self, StarterTheme };
+use crate::utils::look_undo::{self, LookFields};
+use crate::utils::notice::{self, NoticeKind};
+use crate::utils::starter_themes::{self, StarterTheme};
 use crate::utils::theme;
 use crate::utils::theme_library::{
-    self,
-    colors_choice,
-    run_sync_in,
-    same_look,
-    shows_default,
-    AppPlace,
-    SyncCause,
-    SyncDebounce,
-    SyncPlace,
-    DEFAULT_NAME,
+    self, AppPlace, DEFAULT_NAME, SyncCause, SyncDebounce, SyncPlace, colors_choice, run_sync_in,
+    same_look, shows_default,
 };
-use crate::utils::theme_share::{ Look, SharedColors };
+use crate::utils::theme_share::{Look, SharedColors};
 use chrono::Utc;
 use dioxus::prelude::*;
 use once_cell::sync::Lazy;
 use std::cell::Cell;
 use std::rc::Rc;
-use std::sync::{ Mutex, MutexGuard };
-use std::time::{ Duration, Instant };
+use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 /// How often the window checks whether a burst of edits is over.
 const SYNC_CHECK_EVERY: Duration = Duration::from_millis(50);
@@ -132,7 +124,9 @@ impl LookEditor {
     /// list; the user has been told and nothing changed.
     pub fn apply_card(&self, card: &Card) -> Result<bool, String> {
         let burst = waiting().take_now();
-        switch_card(&mut window_place(), burst, card, |_, card| self.put_on_now(card))
+        switch_card(&mut window_place(), burst, card, |_, card| {
+            self.put_on_now(card)
+        })
     }
 
     /// Put `card` on right away, its colors and images first.
@@ -143,23 +137,25 @@ impl LookEditor {
             Card::Starter(starter) => {
                 // Its images go where its look says they are, before it is on.
                 if let Err(e) = starter.save_images() {
-                    notice::report(NoticeKind::Error, format!("Could not put {} on. {}", starter.name(), e), None);
+                    notice::report(
+                        NoticeKind::Error,
+                        format!("Could not put {} on. {}", starter.name(), e),
+                        None,
+                    );
                     return Err(e);
                 }
                 card_colors(&starter.theme.colors, starter.name())?
             }
         };
         let changed = Rc::new(Cell::new(false));
-        (self.update_config)(
-            Box::new({
-                let (card, changed) = (card.clone(), changed.clone());
-                move |cfg| {
-                    let before = LookFields::of(cfg);
-                    put_card_on(&card, theme, cfg);
-                    changed.set(look_undo::remember(before, LookFields::of(cfg)));
-                }
-            })
-        );
+        (self.update_config)(Box::new({
+            let (card, changed) = (card.clone(), changed.clone());
+            move |cfg| {
+                let before = LookFields::of(cfg);
+                put_card_on(&card, theme, cfg);
+                changed.set(look_undo::remember(before, LookFields::of(cfg)));
+            }
+        }));
         Ok(changed.get())
     }
 
@@ -173,15 +169,14 @@ impl LookEditor {
         save_look_on_screen()?;
         refuse_while_read_only()?;
         let id = id.to_string();
-        (self.update_config)(
-            Box::new({
-                let id = id.clone();
-                move |cfg| theme_library::after_deleting_theme(cfg, &id)
-            })
-        );
+        (self.update_config)(Box::new({
+            let id = id.clone();
+            move |cfg| theme_library::after_deleting_theme(cfg, &id)
+        }));
         saved_themes::apply(|store| {
             theme_library::delete_theme(store, &id);
-        }).map(|_| ())
+        })
+        .map(|_| ())
     }
 }
 
@@ -195,11 +190,16 @@ pub fn duplicate(card: &Card) -> Result<(), String> {
     let card = &as_saved_now(card, &saved_themes::current());
     if let Card::Starter(starter) = card {
         if let Err(e) = starter.save_images() {
-            notice::report(NoticeKind::Error, format!("Could not copy {}. {}", starter.name(), e), None);
+            notice::report(
+                NoticeKind::Error,
+                format!("Could not copy {}. {}", starter.name(), e),
+                None,
+            );
             return Err(e);
         }
     }
-    let name = theme_library::duplicate_name(card.name(), &theme_library::cards(&saved_themes::current()));
+    let name =
+        theme_library::duplicate_name(card.name(), &theme_library::cards(&saved_themes::current()));
     let Some(copy) = theme_library::new_mine(name, card.look(), Utc::now()) else {
         return Err("This theme has no colors to copy.".to_string());
     };
@@ -224,7 +224,11 @@ fn refuse_while_read_only() -> Result<(), String> {
 pub fn card_on_screen() -> Option<Card> {
     // A look that could not be saved is no card's.
     save_look_on_screen().ok()?;
-    card_showing(&config_writer::current(), &theme::get_themes_config(), &saved_themes::current())
+    card_showing(
+        &config_writer::current(),
+        &theme::get_themes_config(),
+        &saved_themes::current(),
+    )
 }
 
 /// The card `config` points at, if the look it shows is that card's, or the
@@ -240,8 +244,7 @@ fn card_showing(config: &AppConfig, themes: &ThemesConfig, store: &SavedThemes) 
         .cloned()
         .map(Card::Saved)
         .or_else(|| {
-            starter_themes
-                ::all()
+            starter_themes::all()
                 .iter()
                 .find(|starter| starter.pointer() == pointer)
                 .map(Card::Starter)
@@ -254,12 +257,11 @@ fn card_showing(config: &AppConfig, themes: &ThemesConfig, store: &SavedThemes) 
 /// undo that edit. A saved theme gone from the list stays as it was.
 fn as_saved_now(card: &Card, store: &SavedThemes) -> Card {
     match card {
-        Card::Saved(saved) =>
-            store
-                .themes()
-                .find(|now| now.id == saved.id)
-                .map(|now| Card::Saved(now.clone()))
-                .unwrap_or_else(|| card.clone()),
+        Card::Saved(saved) => store
+            .themes()
+            .find(|now| now.id == saved.id)
+            .map(|now| Card::Saved(now.clone()))
+            .unwrap_or_else(|| card.clone()),
         _ => card.clone(),
     }
 }
@@ -273,7 +275,7 @@ fn switch_card<P: SyncPlace>(
     place: &mut P,
     burst: Option<Option<String>>,
     card: &Card,
-    put_on: impl FnOnce(&mut P, &Card) -> Result<bool, String>
+    put_on: impl FnOnce(&mut P, &Card) -> Result<bool, String>,
 ) -> Result<bool, String> {
     save_look_in(place, burst)?;
     if card.is_on(&place.config()) {
@@ -297,7 +299,11 @@ fn card_colors(colors: &SharedColors, name: &str) -> Result<Theme, String> {
     match chosen {
         Ok(Ok(theme)) => Ok(theme),
         Ok(Err(e)) => {
-            notice::report(NoticeKind::Error, format!("Could not put {} on. {}", name, e), None);
+            notice::report(
+                NoticeKind::Error,
+                format!("Could not put {} on. {}", name, e),
+                None,
+            );
             Err(e)
         }
         // A failed save of the colors list has told the user already.
@@ -317,7 +323,12 @@ pub fn save_look_on_screen() -> Result<(), String> {
 /// save that failed.
 fn save_look_in(place: &mut impl SyncPlace, burst: Option<Option<String>>) -> Result<(), String> {
     if let Some(name_hint) = burst {
-        run_sync_in(place, SyncCause::Edits { name_hint: name_hint.as_deref() })?;
+        run_sync_in(
+            place,
+            SyncCause::Edits {
+                name_hint: name_hint.as_deref(),
+            },
+        )?;
     }
     run_sync_in(place, SyncCause::Check)
 }
@@ -325,7 +336,9 @@ fn save_look_in(place: &mut impl SyncPlace, burst: Option<Option<String>>) -> Re
 /// The app's own place, with the colors list shown again when a sync puts
 /// colors back.
 fn window_place() -> AppPlace {
-    AppPlace { refresh_window: true }
+    AppPlace {
+        refresh_window: true,
+    }
 }
 
 /// Run `change`, then show the colors list again if it changed the list
@@ -348,7 +361,12 @@ pub fn use_save_after_edits() {
             let due = waiting().take_due(Instant::now());
             if let Some(name_hint) = due {
                 // A failed save has told the user; the next edit tries again.
-                let _ = run_sync_in(&mut window_place(), SyncCause::Edits { name_hint: name_hint.as_deref() });
+                let _ = run_sync_in(
+                    &mut window_place(),
+                    SyncCause::Edits {
+                        name_hint: name_hint.as_deref(),
+                    },
+                );
             }
         }
     });
@@ -363,8 +381,8 @@ pub fn use_saved_themes() -> Signal<SavedThemes> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::saved_themes::ThemeKind;
     use crate::state::config::LogoCustomization;
+    use crate::state::saved_themes::ThemeKind;
     use crate::utils::theme_library::MemoryPlace;
     use crate::utils::theme_share::SharedColors;
     use chrono::Utc;
@@ -383,16 +401,29 @@ mod tests {
         let background = config.background_customization.clone();
         assert!(!shows_default(&config));
 
-        put_card_on(&Card::Default, Theme::BuiltIn(BuiltInTheme::System), &mut config);
+        put_card_on(
+            &Card::Default,
+            Theme::BuiltIn(BuiltInTheme::System),
+            &mut config,
+        );
         assert!(shows_default(&config));
-        assert_eq!(config.logo_customization, logo, "the logo settings are kept for later");
-        assert_eq!(config.background_customization, background, "and so are the background ones");
+        assert_eq!(
+            config.logo_customization, logo,
+            "the logo settings are kept for later"
+        );
+        assert_eq!(
+            config.background_customization, background,
+            "and so are the background ones"
+        );
     }
 
     #[test]
     fn a_saved_card_goes_on_whole_and_is_pointed_at() {
         let now = Utc::now();
-        let logo = LogoCustomization { text_color: "#ff0000".to_string(), ..LogoCustomization::default() };
+        let logo = LogoCustomization {
+            text_color: "#ff0000".to_string(),
+            ..LogoCustomization::default()
+        };
         let saved = SavedTheme {
             id: "night".to_string(),
             name: "Night drive".to_string(),
@@ -412,13 +443,23 @@ mod tests {
         config.background_customization.background_color = "#202020".to_string();
         let background = config.background_customization.clone();
 
-        put_card_on(&Card::Saved(saved), Theme::BuiltIn(BuiltInTheme::Dark), &mut config);
+        put_card_on(
+            &Card::Saved(saved),
+            Theme::BuiltIn(BuiltInTheme::Dark),
+            &mut config,
+        );
         assert_eq!(config.theme, Theme::BuiltIn(BuiltInTheme::Dark));
         assert_eq!(config.active_theme_id.as_deref(), Some("night"));
         assert!(config.enable_logo_customization);
         assert_eq!(config.logo_customization, logo);
-        assert!(!config.enable_background_customization, "the card has no background, so yours goes off");
-        assert_eq!(config.background_customization, background, "and waits for later");
+        assert!(
+            !config.enable_background_customization,
+            "the card has no background, so yours goes off"
+        );
+        assert_eq!(
+            config.background_customization, background,
+            "and waits for later"
+        );
     }
 
     #[test]
@@ -431,12 +472,23 @@ mod tests {
 
         put_card_on(&card, Theme::Custom("beige".to_string()), &mut config);
         assert_eq!(config.theme, Theme::Custom("beige".to_string()));
-        assert_eq!(config.active_theme_id.as_deref(), Some("starter:retro-beige"));
+        assert_eq!(
+            config.active_theme_id.as_deref(),
+            Some("starter:retro-beige")
+        );
         assert!(card.is_on(&config));
         assert!(!Card::Default.is_on(&config));
         let look = starter.look();
-        assert_eq!(config.enable_logo_customization.then(|| config.logo_customization.clone()), look.logo);
-        assert_eq!(config.enable_background_customization, look.background.is_some());
+        assert_eq!(
+            config
+                .enable_logo_customization
+                .then(|| config.logo_customization.clone()),
+            look.logo
+        );
+        assert_eq!(
+            config.enable_background_customization,
+            look.background.is_some()
+        );
     }
 
     #[test]
@@ -449,7 +501,10 @@ mod tests {
         let starter = &crate::utils::starter_themes::all()[0];
         let colors = colors_choice(&starter.theme.colors, starter.name(), &mut themes).unwrap();
         put_card_on(&Card::Starter(starter), colors, &mut config);
-        assert_eq!(card_showing(&config, &themes, &store), Some(Card::Starter(starter)));
+        assert_eq!(
+            card_showing(&config, &themes, &store),
+            Some(Card::Starter(starter))
+        );
 
         // An edit not saved as a theme yet is no card's look.
         config.enable_logo_customization = !config.enable_logo_customization;
@@ -461,8 +516,13 @@ mod tests {
     /// Dark colors and a logo with this border.
     fn logo_look(border: &str) -> Look {
         Look {
-            colors: crate::utils::theme_share::LookColors::Known(SharedColors::BuiltIn(BuiltInTheme::Dark)),
-            logo: Some(LogoCustomization { border_color: border.to_string(), ..LogoCustomization::default() }),
+            colors: crate::utils::theme_share::LookColors::Known(SharedColors::BuiltIn(
+                BuiltInTheme::Dark,
+            )),
+            logo: Some(LogoCustomization {
+                border_color: border.to_string(),
+                ..LogoCustomization::default()
+            }),
             background: None,
         }
     }
@@ -472,7 +532,8 @@ mod tests {
     fn edited_starter() -> (MemoryPlace, Option<Option<String>>) {
         let starter = &crate::utils::starter_themes::all()[0];
         let mut place = MemoryPlace::default();
-        let colors = colors_choice(&starter.theme.colors, starter.name(), &mut place.themes).unwrap();
+        let colors =
+            colors_choice(&starter.theme.colors, starter.name(), &mut place.themes).unwrap();
         put_card_on(&Card::Starter(starter), colors, &mut place.config);
         place.config.logo_customization.border_color = "#ff0000".to_string();
         (place, Some(None))
@@ -484,11 +545,23 @@ mod tests {
         let edited = Look::from_config(&place.config, &place.themes);
         let mut put = false;
         let changed = switch_card(&mut place, burst, &Card::Default, |place, card| {
-            let copy = place.config.active_theme_id.clone().expect("the edit points at its copy");
-            let saved = place.store.themes().find(|saved| saved.id == copy).expect("the copy is saved");
+            let copy = place
+                .config
+                .active_theme_id
+                .clone()
+                .expect("the edit points at its copy");
+            let saved = place
+                .store
+                .themes()
+                .find(|saved| saved.id == copy)
+                .expect("the copy is saved");
             assert_eq!(saved.name, "Retro Beige (my copy)");
             assert!(same_look(&saved.look(), &edited), "with the edit in it");
-            put_card_on(card, Theme::BuiltIn(BuiltInTheme::System), &mut place.config);
+            put_card_on(
+                card,
+                Theme::BuiltIn(BuiltInTheme::System),
+                &mut place.config,
+            );
             put = true;
             Ok(true)
         });
@@ -502,31 +575,53 @@ mod tests {
         let (mut place, burst) = edited_starter();
         place.store_fails = true;
         let before = place.config.clone();
-        let changed = switch_card(&mut place, burst, &Card::Default, |_, _| panic!("the card went on"));
+        let changed = switch_card(&mut place, burst, &Card::Default, |_, _| {
+            panic!("the card went on")
+        });
         assert!(changed.is_err());
         assert_eq!(place.config, before, "the edited look stays on screen");
     }
 
     #[test]
     fn clicking_the_card_on_screen_keeps_the_edit_waiting_for_it() {
-        let theme = theme_library::new_mine("Night drive".to_string(), logo_look("red"), Utc::now()).unwrap();
+        let theme =
+            theme_library::new_mine("Night drive".to_string(), logo_look("red"), Utc::now())
+                .unwrap();
         let mut place = MemoryPlace::default();
         place.store.insert(theme.clone());
         // The gallery still shows the card as it was before the edit.
         logo_look("blue").write_to(Theme::BuiltIn(BuiltInTheme::Dark), &mut place.config);
         place.config.active_theme_id = Some(theme.id.clone());
 
-        let changed = switch_card(&mut place, Some(None), &Card::Saved(theme.clone()), |_, _| panic!("put on again"));
+        let changed = switch_card(
+            &mut place,
+            Some(None),
+            &Card::Saved(theme.clone()),
+            |_, _| panic!("put on again"),
+        );
         assert_eq!(changed, Ok(false));
-        assert_eq!(place.store.themes().next().unwrap().look(), logo_look("blue"), "the edit is saved in it");
-        assert_eq!(Look::from_config(&place.config, &place.themes), logo_look("blue"), "and stays on screen");
+        assert_eq!(
+            place.store.themes().next().unwrap().look(),
+            logo_look("blue"),
+            "the edit is saved in it"
+        );
+        assert_eq!(
+            Look::from_config(&place.config, &place.themes),
+            logo_look("blue"),
+            "and stays on screen"
+        );
     }
 
     #[test]
     fn a_saved_card_goes_on_as_it_is_saved_now() {
-        let shown = theme_library::new_mine("Night drive".to_string(), logo_look("red"), Utc::now()).unwrap();
+        let shown =
+            theme_library::new_mine("Night drive".to_string(), logo_look("red"), Utc::now())
+                .unwrap();
         let mut place = MemoryPlace::default();
-        place.store.insert(SavedTheme { logo: logo_look("blue").logo, ..shown.clone() });
+        place.store.insert(SavedTheme {
+            logo: logo_look("blue").logo,
+            ..shown.clone()
+        });
 
         let mut worn = None;
         let changed = switch_card(&mut place, None, &Card::Saved(shown), |_, card| {
@@ -534,7 +629,11 @@ mod tests {
             Ok(true)
         });
         assert_eq!(changed, Ok(true));
-        assert_eq!(worn, Some(logo_look("blue")), "an edit saved into it since the gallery showed it is kept");
+        assert_eq!(
+            worn,
+            Some(logo_look("blue")),
+            "an edit saved into it since the gallery showed it is kept"
+        );
     }
 
     #[test]
@@ -542,7 +641,10 @@ mod tests {
         let mut config = AppConfig::default();
         assert!(Card::Default.is_on(&config));
         config.active_theme_id = Some("starter:retro-beige".to_string());
-        assert!(!Card::Default.is_on(&config), "the default look under a pointer is that card");
+        assert!(
+            !Card::Default.is_on(&config),
+            "the default look under a pointer is that card"
+        );
         assert_eq!(Card::Default.name(), "Default");
         assert_eq!(Card::Default.pointer(), None);
     }

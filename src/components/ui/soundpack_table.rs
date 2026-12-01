@@ -1,16 +1,16 @@
+use crate::state::app::use_state_trigger;
 use crate::state::paths;
 use crate::state::soundpack::SoundpackMetadata;
 use crate::state::soundpack_library::SoundpackSort;
-use crate::state::{ app::use_state_trigger };
 use crate::utils::config::use_config;
-use crate::utils::path::{ open_path, directory_exists };
+use crate::utils::path::{directory_exists, open_path};
 use dioxus::document::eval;
 use dioxus::prelude::*;
-use lucide_dioxus::{ ArrowDownAZ, Check, Clock, FolderOpen, Plus, RefreshCw, Star, Trash };
+use lucide_dioxus::{ArrowDownAZ, Check, Clock, FolderOpen, Plus, RefreshCw, Star, Trash};
 use std::sync::Arc;
 
-use super::{ ConfirmDeleteModal, PackCover };
-use crate::components::soundpack_selector::{ activate_soundpack, SelectorType };
+use super::{ConfirmDeleteModal, PackCover};
+use crate::components::soundpack_selector::{SelectorType, activate_soundpack};
 
 /// Encode data as one safe JavaScript string literal before passing it to eval.
 fn js_string_literal(value: &str) -> String {
@@ -38,7 +38,10 @@ fn open_soundpack_folder(soundpack_id: &str) -> Result<(), String> {
 
     // Check if path exists
     if !normalized_path.exists() {
-        return Err(format!("Soundpack folder does not exist: {}", normalized_str));
+        return Err(format!(
+            "Soundpack folder does not exist: {}",
+            normalized_str
+        ));
     }
 
     open_path(&normalized_str).map_err(|e| format!("Failed to open soundpack folder: {}", e))
@@ -54,8 +57,7 @@ fn delete_soundpack(soundpack_id: &str) -> Result<(), String> {
     }
 
     // Remove the entire directory
-    std::fs
-        ::remove_dir_all(&soundpack_path)
+    std::fs::remove_dir_all(&soundpack_path)
         .map_err(|e| format!("Failed to delete soundpack directory: {}", e))?;
 
     crate::always_print!("🗑️ Successfully deleted soundpack: {}", soundpack_id);
@@ -66,7 +68,7 @@ fn delete_soundpack(soundpack_id: &str) -> Result<(), String> {
 pub fn SoundpackTable(
     soundpacks: Vec<SoundpackMetadata>,
     soundpack_type: &'static str,
-    on_add_click: Option<EventHandler<MouseEvent>>
+    on_add_click: Option<EventHandler<MouseEvent>>,
 ) -> Element {
     // Search state
     let mut search_query = use_signal(String::new);
@@ -86,12 +88,16 @@ pub fn SoundpackTable(
         soundpacks
             .iter()
             .filter(|pack| {
-                pack.name.to_lowercase().contains(&query) ||
-                    pack.id.to_lowercase().contains(&query) ||
-                    pack.author
+                pack.name.to_lowercase().contains(&query)
+                    || pack.id.to_lowercase().contains(&query)
+                    || pack
+                        .author
                         .as_ref()
-                        .map_or(false, |author| author.to_lowercase().contains(&query)) ||
-                    pack.tags.iter().any(|tag| tag.to_lowercase().contains(&query))
+                        .map_or(false, |author| author.to_lowercase().contains(&query))
+                    || pack
+                        .tags
+                        .iter()
+                        .any(|tag| tag.to_lowercase().contains(&query))
             })
             .cloned()
             .collect()
@@ -103,9 +109,7 @@ pub fn SoundpackTable(
     let mouse_in_use = config().mouse_soundpack.clone();
     match sort_order() {
         SoundpackSort::Name => {
-            filtered_soundpacks.sort_by(|a, b|
-                a.name.to_lowercase().cmp(&b.name.to_lowercase())
-            );
+            filtered_soundpacks.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
         }
         SoundpackSort::RecentlyAdded => {
             // `soundpack_added_at` rather than `last_modified`, which is the
@@ -250,7 +254,7 @@ pub fn SoundpackTableRow(
     soundpack: SoundpackMetadata,
     is_new: bool,
     starred: bool,
-    in_use: bool
+    in_use: bool,
 ) -> Element {
     let state_trigger = use_state_trigger();
     let (_config, update_config) = use_config();
@@ -277,7 +281,7 @@ pub fn SoundpackTableRow(
                 audio_ctx.clone(),
                 update_config.clone(),
                 load_error,
-                is_loading
+                is_loading,
             );
         }
     };
@@ -287,15 +291,13 @@ pub fn SoundpackTableRow(
         let folder_path = soundpack.folder_path.clone();
         move |_| {
             let folder_path = folder_path.clone();
-            update_config(
-                Box::new(move |config| {
-                    crate::state::soundpack_library::toggle_star(
-                        &mut config.pinned_soundpacks,
-                        crate::state::soundpack_library::builtin_pack_ids(),
-                        &folder_path
-                    );
-                })
-            );
+            update_config(Box::new(move |config| {
+                crate::state::soundpack_library::toggle_star(
+                    &mut config.pinned_soundpacks,
+                    crate::state::soundpack_library::builtin_pack_ids(),
+                    &folder_path,
+                );
+            }));
         }
     };
 
@@ -322,10 +324,15 @@ pub fn SoundpackTableRow(
                 };
 
                 match open_soundpack_folder(&path_to_use) {
-                    Ok(_) =>
-                        crate::always_print!("✅ Successfully opened folder for soundpack: {}", soundpack_name),
-                    Err(e) =>
-                        crate::always_eprint!("❌ Failed to open folder for soundpack {}: {}", soundpack_name, e),
+                    Ok(_) => crate::always_print!(
+                        "✅ Successfully opened folder for soundpack: {}",
+                        soundpack_name
+                    ),
+                    Err(e) => crate::always_eprint!(
+                        "❌ Failed to open folder for soundpack {}: {}",
+                        soundpack_name,
+                        e
+                    ),
                 }
             });
         }
@@ -347,7 +354,11 @@ pub fn SoundpackTableRow(
                         trigger.call(());
                     }
                     Err(e) => {
-                        crate::always_eprint!("❌ Failed to delete soundpack {}: {}", soundpack_id, e);
+                        crate::always_eprint!(
+                            "❌ Failed to delete soundpack {}: {}",
+                            soundpack_id,
+                            e
+                        );
                         // Could show an error modal here if needed
                     }
                 }
@@ -442,7 +453,6 @@ pub fn SoundpackTableRow(
       }
     }
 }
-
 
 #[cfg(test)]
 mod tests {

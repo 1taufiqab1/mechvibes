@@ -18,7 +18,7 @@
 //! may ever be called from the audio engine loop, the input worker, or the UI
 //! poll loop.
 
-use crate::utils::constants::{ APP_NAME, APP_VERSION, LIBRARY_BASE_URL };
+use crate::utils::constants::{APP_NAME, APP_VERSION, LIBRARY_BASE_URL};
 use serde::Serialize;
 use std::time::Duration;
 
@@ -66,10 +66,8 @@ fn os_version() -> String {
     // `CurrentBuild` rather than `CurrentVersion`: since Windows 8.1 the
     // latter is frozen at 6.3 for compatibility, so it cannot distinguish
     // Windows 10 from 11. The build number is what actually moves.
-    let key = match
-        RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(
-            "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"
-        )
+    let key = match RegKey::predef(HKEY_LOCAL_MACHINE)
+        .open_subkey("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion")
     {
         Ok(key) => key,
         Err(_) => {
@@ -78,9 +76,17 @@ fn os_version() -> String {
     };
 
     let build: String = key.get_value("CurrentBuild").unwrap_or_default();
-    let major = if build.parse::<u32>().unwrap_or(0) >= 22000 { "11" } else { "10" };
+    let major = if build.parse::<u32>().unwrap_or(0) >= 22000 {
+        "11"
+    } else {
+        "10"
+    };
 
-    if build.is_empty() { String::new() } else { format!("{major}.0.{build}") }
+    if build.is_empty() {
+        String::new()
+    } else {
+        format!("{major}.0.{build}")
+    }
 }
 
 /// Best-effort OS version on Unix. `uname -r` on Linux and `sw_vers` on
@@ -93,8 +99,7 @@ fn os_version() -> String {
         ("uname", &["-r"])
     };
 
-    std::process::Command
-        ::new(program)
+    std::process::Command::new(program)
         .args(args)
         .output()
         .ok()
@@ -135,7 +140,11 @@ fn locale() -> String {
     for var in ["LC_ALL", "LC_MESSAGES", "LANG"] {
         if let Ok(value) = std::env::var(var) {
             // "en_US.UTF-8" -> "en-US"
-            let cleaned = value.split('.').next().unwrap_or_default().replace('_', "-");
+            let cleaned = value
+                .split('.')
+                .next()
+                .unwrap_or_default()
+                .replace('_', "-");
             if !cleaned.is_empty() && cleaned != "C" && cleaned != "POSIX" {
                 return cleaned;
             }
@@ -160,8 +169,7 @@ fn build_launch() -> Launch {
 /// integration tests can assert on it; every error is mapped to a string and
 /// nothing is ever propagated to the user.
 fn send_blocking(url: &str, launch: &Launch) -> Result<u16, String> {
-    let client = reqwest::blocking::Client
-        ::builder()
+    let client = reqwest::blocking::Client::builder()
         .timeout(REQUEST_TIMEOUT)
         .user_agent(format!("{}/{}", APP_NAME, APP_VERSION))
         .build()
@@ -190,8 +198,7 @@ pub fn report_app_started(telemetry_enabled: bool) {
     // Detached on purpose. Nothing joins this thread: if the app exits first
     // the request is abandoned, which is the correct trade for a metric that
     // must never delay shutdown.
-    std::thread::Builder
-        ::new()
+    std::thread::Builder::new()
         .name("telemetry".to_string())
         .spawn(|| {
             match send_blocking(&launch_url(), &build_launch()) {
@@ -255,7 +262,10 @@ mod tests {
             "soundpack",
             "path",
         ] {
-            assert!(!lowered.contains(forbidden), "payload must not contain `{forbidden}`: {body}");
+            assert!(
+                !lowered.contains(forbidden),
+                "payload must not contain `{forbidden}`: {body}"
+            );
         }
     }
 
@@ -264,7 +274,10 @@ mod tests {
         // "C"/"POSIX" are not real locales; reporting them would just be noise
         // in the dashboard.
         let value = locale();
-        assert!(value != "C" && value != "POSIX", "unexpected locale: {value}");
+        assert!(
+            value != "C" && value != "POSIX",
+            "unexpected locale: {value}"
+        );
     }
 }
 
@@ -280,16 +293,28 @@ mod live_tests {
     #[ignore = "requires network; posts a real ping to mechvibes.com"]
     fn live_launch_pings_are_accepted() {
         let launch = build_launch();
-        println!("payload: {}", serde_json::to_string_pretty(&launch).unwrap());
+        println!(
+            "payload: {}",
+            serde_json::to_string_pretty(&launch).unwrap()
+        );
 
         // Blank fields would reach the dashboard as empty rows, so assert the
         // ones this app exists to measure are actually populated.
-        assert!(!launch.os_version.is_empty(), "OS version must resolve on this host");
-        assert!(!launch.locale.is_empty(), "locale must resolve on this host");
+        assert!(
+            !launch.os_version.is_empty(),
+            "OS version must resolve on this host"
+        );
+        assert!(
+            !launch.locale.is_empty(),
+            "locale must resolve on this host"
+        );
 
         let status = send_blocking(&launch_url(), &launch).expect("request must complete");
         println!("-> HTTP {status}");
-        assert_eq!(status, 204, "the website must accept the ping this app actually builds");
+        assert_eq!(
+            status, 204,
+            "the website must accept the ping this app actually builds"
+        );
     }
 }
 
@@ -297,15 +322,18 @@ mod live_tests {
 mod off_path_tests {
     use super::*;
     use std::net::TcpListener;
-    use std::sync::atomic::{ AtomicUsize, Ordering };
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// Counts real TCP connections. Proving "off means zero requests" needs a
     /// socket someone could actually connect to, not a mocked-out seam that
     /// assumes the answer.
     fn counting_listener() -> (String, Arc<AtomicUsize>) {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind a local port");
-        let addr = listener.local_addr().expect("listener has an address").to_string();
+        let addr = listener
+            .local_addr()
+            .expect("listener has an address")
+            .to_string();
         let hits = Arc::new(AtomicUsize::new(0));
 
         let thread_hits = hits.clone();
@@ -331,7 +359,11 @@ mod off_path_tests {
         // below means "nothing was sent" rather than "the probe is broken".
         std::net::TcpStream::connect(&addr).expect("control connection");
         std::thread::sleep(Duration::from_millis(200));
-        assert_eq!(hits.load(Ordering::SeqCst), 1, "the probe itself must count connections");
+        assert_eq!(
+            hits.load(Ordering::SeqCst),
+            1,
+            "the probe itself must count connections"
+        );
 
         report_app_started(false);
         std::thread::sleep(Duration::from_millis(500));

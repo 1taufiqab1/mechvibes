@@ -1,4 +1,4 @@
-use crate::utils::notice::{ self, NoticeKind };
+use crate::utils::notice::{self, NoticeKind};
 use crate::utils::path;
 use dioxus::prelude::*;
 use lucide_dioxus::Upload;

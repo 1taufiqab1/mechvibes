@@ -1,14 +1,14 @@
 use crate::components::logo::Logo;
-use crate::components::soundpack_selector::{ KeyboardSoundpackSelector, MouseSoundpackSelector };
-use crate::components::volume_slider::{ KeyboardVolumeSlider, MouseVolumeSlider };
+use crate::components::soundpack_selector::{KeyboardSoundpackSelector, MouseSoundpackSelector};
+use crate::components::volume_slider::{KeyboardVolumeSlider, MouseVolumeSlider};
 use crate::libs::AudioContext;
-use crate::utils::config::use_config;
 use crate::libs::tray_service::request_tray_update;
+use crate::utils::config::use_config;
 use dioxus::prelude::*;
 use futures_timer::Delay;
-use lucide_dioxus::{ ExternalLink, Pencil, Volume2 };
-use std::sync::atomic::{ AtomicU64, Ordering };
+use lucide_dioxus::{ExternalLink, Pencil, Volume2};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 #[component]
@@ -72,11 +72,9 @@ pub fn HomePage(audio_ctx: Arc<AudioContext>) -> Element {
                 // Check if this task is still the latest one
                 if save_counter_clone.load(Ordering::SeqCst) == current_task_id {
                     // This is still the latest task, save the config
-                    update_config(
-                        Box::new(move |config| {
-                            config.volume = current_volume;
-                        })
-                    );
+                    update_config(Box::new(move |config| {
+                        config.volume = current_volume;
+                    }));
                 }
                 // If not the latest, this task was "cancelled" by a newer one
             });
@@ -106,11 +104,9 @@ pub fn HomePage(audio_ctx: Arc<AudioContext>) -> Element {
                 // Check if this task is still the latest one
                 if mouse_save_counter_clone.load(Ordering::SeqCst) == current_task_id {
                     // This is still the latest task, save the config
-                    update_config(
-                        Box::new(move |config| {
-                            config.mouse_volume = current_mouse_volume;
-                        })
-                    );
+                    update_config(Box::new(move |config| {
+                        config.mouse_volume = current_mouse_volume;
+                    }));
                 }
                 // If not the latest, this task was "cancelled" by a newer one
             });

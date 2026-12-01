@@ -1,17 +1,21 @@
-use crate::components::customize::look_editor::{ use_look_editor, Card };
-use crate::components::ui::{ Collapse, PageHeader, Toggler };
+use crate::components::customize::look_editor::{Card, use_look_editor};
 use crate::components::device_selector::AudioOutputSelector;
+use crate::components::ui::{Collapse, PageHeader, Toggler};
 use crate::libs::AudioContext;
-use crate::libs::theme::{ use_theme, BuiltInTheme, Theme };
+use crate::libs::theme::{BuiltInTheme, Theme, use_theme};
 use crate::libs::tray_service::request_tray_update;
 use crate::utils::config::use_config;
-use crate::utils::constants::{ APP_NAME_DISPLAY, APP_NAME };
+use crate::utils::constants::{APP_NAME, APP_NAME_DISPLAY};
 use dioxus::prelude::*;
-use lucide_dioxus::{ Heart, Settings };
+use lucide_dioxus::{Heart, Settings};
 use std::sync::Arc;
 
 /// Where the app's icon lives while its window is hidden.
-const TRAY_NAME: &str = if cfg!(target_os = "macos") { "menu bar" } else { "tray" };
+const TRAY_NAME: &str = if cfg!(target_os = "macos") {
+    "menu bar"
+} else {
+    "tray"
+};
 
 #[component]
 pub fn SettingsPage() -> Element {

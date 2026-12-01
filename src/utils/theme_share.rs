@@ -8,15 +8,15 @@
 //! by their bytes and stored under names this app picks. A shared file can
 //! change how the app looks, and nothing else.
 
-use crate::libs::theme::{ BuiltInTheme, Theme };
-use crate::state::config::{ AppConfig, BackgroundCustomization, LogoCustomization };
+use crate::libs::theme::{BuiltInTheme, Theme};
+use crate::state::config::{AppConfig, BackgroundCustomization, LogoCustomization};
 use crate::state::themes::ThemesConfig;
 use crate::utils::soundpack_validator::is_portable_name;
-use serde::{ Deserialize, Serialize };
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::io::{ Cursor, Read, Write };
-use std::path::{ Path, PathBuf };
-use wire_v1::{ BackgroundV1, ColorsV1, LogoV1, ManifestV1 };
+use std::io::{Cursor, Read, Write};
+use std::path::{Path, PathBuf};
+use wire_v1::{BackgroundV1, ColorsV1, LogoV1, ManifestV1};
 
 mod preview;
 mod wire_v1;
@@ -40,8 +40,22 @@ const MAX_CSS_VALUE_CHARS: usize = 200;
 /// The colour functions a colour may use. `url()`, `image()` and the like are
 /// not here, so a shared colour can never load anything.
 const CSS_FUNCTIONS: [&str; 16] = [
-    "var", "calc", "min", "max", "clamp", "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch",
-    "oklab", "oklch", "color", "color-mix",
+    "var",
+    "calc",
+    "min",
+    "max",
+    "clamp",
+    "rgb",
+    "rgba",
+    "hsl",
+    "hsla",
+    "hwb",
+    "lab",
+    "lch",
+    "oklab",
+    "oklch",
+    "color",
+    "color-mix",
 ];
 
 /// The theme colours a look uses. In a file they are written as
@@ -51,9 +65,7 @@ const CSS_FUNCTIONS: [&str; 16] = [
 #[serde(rename_all = "snake_case")]
 pub enum SharedColors {
     BuiltIn(BuiltInTheme),
-    Custom {
-        css: String,
-    },
+    Custom { css: String },
 }
 
 /// A look read from a file or gathered from this app, with its images held in
@@ -95,9 +107,13 @@ impl SharedTheme {
     /// What the look brings for the background, as the import dialog shows
     /// it, or `None` when it leaves the background out.
     pub fn background_label(&self) -> Option<&'static str> {
-        self.background
-            .as_ref()
-            .map(|background| if background.use_image { "Background image" } else { "Background color" })
+        self.background.as_ref().map(|background| {
+            if background.use_image {
+                "Background image"
+            } else {
+                "Background color"
+            }
+        })
     }
 
     /// Give the look another name, tidied the way a name from a file is.
@@ -136,7 +152,9 @@ impl SharedTheme {
 
     /// Every image this look holds, by the name its fields use.
     pub fn images(&self) -> impl Iterator<Item = (&str, &[u8])> {
-        self.images.iter().map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+        self.images
+            .iter()
+            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
     }
 
     /// What this look puts on, with each image field that names an image it
@@ -157,12 +175,20 @@ impl SharedTheme {
         if let Some(background) = &mut background {
             place(&mut background.background_image);
         }
-        Look { colors: LookColors::Known(self.colors.clone()), logo, background }
+        Look {
+            colors: LookColors::Known(self.colors.clone()),
+            logo,
+            background,
+        }
     }
 
     /// The parts this look brings. Every look has colours.
     pub fn parts(&self) -> ImportParts {
-        ImportParts { colors: true, logo: self.logo.is_some(), background: self.background.is_some() }
+        ImportParts {
+            colors: true,
+            logo: self.logo.is_some(),
+            background: self.background.is_some(),
+        }
     }
 
     /// Tells the same theme imported twice apart from another one: the
@@ -171,8 +197,8 @@ impl SharedTheme {
     /// Read it before the images are installed. It only spots a theme seen
     /// before and proves nothing about where a file came from.
     pub fn fingerprint(&self) -> String {
-        use sha2::{ Digest, Sha256 };
-        let hash = |bytes: &[u8]| crate::utils::update_installer::hex_encode(&Sha256::digest(bytes));
+        use sha2::{Digest, Sha256};
+        let hash = |bytes: &[u8]| crate::utils::checksum::hex_encode(&Sha256::digest(bytes));
         let by_content = |image: &mut Option<String>| {
             if let Some(name) = image {
                 if let Some(bytes) = self.images.get(name.as_str()) {
@@ -233,16 +259,21 @@ impl Look {
     pub fn from_config(config: &AppConfig, themes: &ThemesConfig) -> Look {
         let colors = match &config.theme {
             Theme::BuiltIn(theme) => LookColors::Known(SharedColors::BuiltIn(theme.clone())),
-            Theme::Custom(id) =>
-                match themes.get_theme_by_id(id) {
-                    Some(theme) => LookColors::Known(SharedColors::Custom { css: theme.css.clone() }),
-                    None => LookColors::Missing(id.clone()),
-                }
+            Theme::Custom(id) => match themes.get_theme_by_id(id) {
+                Some(theme) => LookColors::Known(SharedColors::Custom {
+                    css: theme.css.clone(),
+                }),
+                None => LookColors::Missing(id.clone()),
+            },
         };
         Look {
             colors,
-            logo: config.enable_logo_customization.then(|| config.logo_customization.clone()),
-            background: config.enable_background_customization.then(|| config.background_customization.clone()),
+            logo: config
+                .enable_logo_customization
+                .then(|| config.logo_customization.clone()),
+            background: config
+                .enable_background_customization
+                .then(|| config.background_customization.clone()),
         }
     }
 
@@ -272,7 +303,11 @@ pub struct ImportParts {
 }
 
 impl ImportParts {
-    pub const ALL: Self = Self { colors: true, logo: true, background: true };
+    pub const ALL: Self = Self {
+        colors: true,
+        logo: true,
+        background: true,
+    };
 
     pub fn has(&self, part: Part) -> bool {
         match part {
@@ -332,15 +367,18 @@ pub struct PartRow {
 /// read from the theme itself so what is listed is what gets put on. `config`
 /// says which of the user's own parts are on, and so get replaced.
 pub fn checklist(theme: &SharedTheme, config: &AppConfig) -> [PartRow; 3] {
-    let row = |part: Part, name: &str, label: Option<&str>, yours_on: bool, replaces: &'static str| PartRow {
-        part,
-        label: label.unwrap_or(name).to_string(),
-        in_theme: label.is_some(),
-        note: match label {
-            Some(_) => yours_on.then_some(replaces),
-            None => Some("Not in this theme. Yours stays as it is."),
-        },
-    };
+    let row =
+        |part: Part, name: &str, label: Option<&str>, yours_on: bool, replaces: &'static str| {
+            PartRow {
+                part,
+                label: label.unwrap_or(name).to_string(),
+                in_theme: label.is_some(),
+                note: match label {
+                    Some(_) => yours_on.then_some(replaces),
+                    None => Some("Not in this theme. Yours stays as it is."),
+                },
+            }
+        };
     [
         PartRow {
             part: Part::Colors,
@@ -348,13 +386,19 @@ pub fn checklist(theme: &SharedTheme, config: &AppConfig) -> [PartRow; 3] {
             in_theme: true,
             note: None,
         },
-        row(Part::Logo, "Logo", theme.logo_label(), config.enable_logo_customization, "Replaces your logo"),
+        row(
+            Part::Logo,
+            "Logo",
+            theme.logo_label(),
+            config.enable_logo_customization,
+            "Replaces your logo",
+        ),
         row(
             Part::Background,
             "Background",
             theme.background_label(),
             config.enable_background_customization,
-            "Replaces your background"
+            "Replaces your background",
         ),
     ]
 }
@@ -362,11 +406,10 @@ pub fn checklist(theme: &SharedTheme, config: &AppConfig) -> [PartRow; 3] {
 /// The name a share starts with: the custom theme's name, or the built-in one.
 pub fn default_name(config: &AppConfig, themes: &ThemesConfig) -> String {
     match &config.theme {
-        Theme::Custom(id) =>
-            themes
-                .get_theme_by_id(id)
-                .map(|theme| theme.name.clone())
-                .unwrap_or_else(|| "My theme".to_string()),
+        Theme::Custom(id) => themes
+            .get_theme_by_id(id)
+            .map(|theme| theme.name.clone())
+            .unwrap_or_else(|| "My theme".to_string()),
         Theme::BuiltIn(theme) => format!("My {:?} theme", theme),
     }
 }
@@ -392,15 +435,17 @@ pub async fn gather(name: &str, look: &Look) -> Result<SharedTheme, String> {
             logo.use_background_image,
             logo.background_image.as_deref(),
             "logo",
-            &mut images
-        ).await?;
+            &mut images,
+        )
+        .await?;
         logo.use_background_image = logo.background_image.is_some();
         logo.muted_background_image = gather_image(
             logo.use_muted_background_image,
             logo.muted_background_image.as_deref(),
             "logo-muted",
-            &mut images
-        ).await?;
+            &mut images,
+        )
+        .await?;
         logo.use_muted_background_image = logo.muted_background_image.is_some();
         Some(logo)
     } else {
@@ -412,15 +457,24 @@ pub async fn gather(name: &str, look: &Look) -> Result<SharedTheme, String> {
             background.use_image,
             background.background_image.as_deref(),
             "background",
-            &mut images
-        ).await?;
+            &mut images,
+        )
+        .await?;
         background.use_image = background.background_image.is_some();
         Some(background)
     } else {
         None
     };
 
-    Ok(SharedTheme { name, author: None, description: None, colors, logo, background, images })
+    Ok(SharedTheme {
+        name,
+        author: None,
+        description: None,
+        colors,
+        logo,
+        background,
+        images,
+    })
 }
 
 /// Add the image at `value` to `images` as `<stem>.<ext>` and return that name.
@@ -429,15 +483,17 @@ async fn gather_image(
     in_use: bool,
     value: Option<&str>,
     stem: &str,
-    images: &mut HashMap<String, Vec<u8>>
+    images: &mut HashMap<String, Vec<u8>>,
 ) -> Result<Option<String>, String> {
-    let Some(value) = value.map(str::trim).filter(|value| in_use && !value.is_empty()) else {
+    let Some(value) = value
+        .map(str::trim)
+        .filter(|value| in_use && !value.is_empty())
+    else {
         return Ok(None);
     };
     let bytes = load_image(value).await?;
-    let extension = image_extension(&bytes).ok_or_else(||
-        format!("'{}' is not a PNG, JPEG, GIF, WebP or BMP image.", value)
-    )?;
+    let extension = image_extension(&bytes)
+        .ok_or_else(|| format!("'{}' is not a PNG, JPEG, GIF, WebP or BMP image.", value))?;
     let file_name = format!("{}.{}", stem, extension);
     images.insert(file_name.clone(), bytes);
     Ok(Some(file_name))
@@ -460,26 +516,36 @@ async fn load_image(value: &str) -> Result<Vec<u8>, String> {
 }
 
 fn read_image_file(path: &Path) -> Result<Vec<u8>, String> {
-    let file = std::fs::File
-        ::open(path)
-        .map_err(|_| format!("Could not read the image '{}'. Pick it again and retry.", path.display()))?;
+    let file = std::fs::File::open(path).map_err(|_| {
+        format!(
+            "Could not read the image '{}'. Pick it again and retry.",
+            path.display()
+        )
+    })?;
     let mut bytes = Vec::new();
-    file
-        .take(MAX_IMAGE_BYTES + 1)
+    file.take(MAX_IMAGE_BYTES + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| format!("Could not read the image '{}': {}", path.display(), e))?;
     if (bytes.len() as u64) > MAX_IMAGE_BYTES {
-        return Err(format!("The image '{}' is larger than 10 MB. Use a smaller one.", path.display()));
+        return Err(format!(
+            "The image '{}' is larger than 10 MB. Use a smaller one.",
+            path.display()
+        ));
     }
     Ok(bytes)
 }
 
 async fn download_image(url: &str) -> Result<Vec<u8>, String> {
-    let failed = || format!("Could not download the image {}. Check your connection, or pick the image from your computer.", url);
-    let mut response = crate::utils::library_client
-        ::client()?
+    let failed = || {
+        format!(
+            "Could not download the image {}. Check your connection, or pick the image from your computer.",
+            url
+        )
+    };
+    let mut response = crate::utils::library_client::client()?
         .get(url)
-        .send().await
+        .send()
+        .await
         .map_err(|_| failed())?;
     if !response.status().is_success() {
         return Err(failed());
@@ -488,7 +554,10 @@ async fn download_image(url: &str) -> Result<Vec<u8>, String> {
     while let Some(chunk) = response.chunk().await.map_err(|_| failed())? {
         bytes.extend_from_slice(&chunk);
         if (bytes.len() as u64) > MAX_IMAGE_BYTES {
-            return Err(format!("The image {} is larger than 10 MB. Use a smaller one.", url));
+            return Err(format!(
+                "The image {} is larger than 10 MB. Use a smaller one.",
+                url
+            ));
         }
     }
     Ok(bytes)
@@ -504,8 +573,14 @@ pub fn share_target(chosen: &Path) -> Result<(PathBuf, String), String> {
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case(FILE_EXTENSION));
-    let name = if is_theme_file { chosen.file_stem() } else { chosen.file_name() };
-    let name = name.map(|name| name.to_string_lossy().to_string()).unwrap_or_default();
+    let name = if is_theme_file {
+        chosen.file_stem()
+    } else {
+        chosen.file_name()
+    };
+    let name = name
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_default();
     if is_theme_file {
         return Ok((chosen.to_path_buf(), name));
     }
@@ -513,7 +588,10 @@ pub fn share_target(chosen: &Path) -> Result<(PathBuf, String), String> {
     path.push(format!(".{}", FILE_EXTENSION));
     let path = PathBuf::from(path);
     if path.symlink_metadata().is_ok() {
-        return Err(format!("There is already a file called \"{}.{}\". Share again and pick another name.", name, FILE_EXTENSION));
+        return Err(format!(
+            "There is already a file called \"{}.{}\". Share again and pick another name.",
+            name, FILE_EXTENSION
+        ));
     }
     Ok((path, name))
 }
@@ -529,12 +607,18 @@ pub fn save(theme: &SharedTheme, path: &Path) -> Result<(), String> {
 /// file stays small enough to send. An image that cannot be read, or that
 /// comes out no smaller, is kept as it is.
 fn shrink_images(theme: &SharedTheme) -> SharedTheme {
-    let background = theme.background.as_ref().and_then(|b| b.background_image.as_deref());
+    let background = theme
+        .background
+        .as_ref()
+        .and_then(|b| b.background_image.as_deref());
     let mut renamed = HashMap::new();
     let mut images = HashMap::new();
     for (name, bytes) in &theme.images {
-        let bytes = shrink_image(bytes, background == Some(name.as_str())).unwrap_or_else(|| bytes.clone());
-        let stem = name.rsplit_once('.').map_or(name.as_str(), |(stem, _)| stem);
+        let bytes =
+            shrink_image(bytes, background == Some(name.as_str())).unwrap_or_else(|| bytes.clone());
+        let stem = name
+            .rsplit_once('.')
+            .map_or(name.as_str(), |(stem, _)| stem);
         let new_name = format!("{}.{}", stem, image_extension(&bytes).unwrap_or("png"));
         renamed.insert(name.clone(), new_name.clone());
         images.insert(new_name, bytes);
@@ -568,19 +652,31 @@ const JPEG_QUALITY: u8 = 85;
 /// is better kept as it is: an animation (resizing would keep one frame), one
 /// too large or damaged to decode, or one that does not come out smaller.
 fn shrink_image(bytes: &[u8], background: bool) -> Option<Vec<u8>> {
-    use image::{ codecs::jpeg::JpegEncoder, imageops::FilterType, ImageFormat };
+    use image::{ImageFormat, codecs::jpeg::JpegEncoder, imageops::FilterType};
 
     if is_animated(bytes) || !small_enough_to_decode(bytes, MAX_SHRINK_PIXELS) {
         return None;
     }
     // The decoder ignores the EXIF orientation a camera writes, while the
     // window honours it. Turned upright here, since the copy has no EXIF.
-    let mut image = upright(image::load_from_memory(bytes).ok()?, jpeg_orientation(bytes));
+    let mut image = upright(
+        image::load_from_memory(bytes).ok()?,
+        jpeg_orientation(bytes),
+    );
     let (width, height) = (image.width(), image.height());
     let (box_width, box_height) = if background {
-        let crop_width = width.min(((height as f64) * BACKGROUND_SHAPE).round() as u32).max(1);
-        let crop_height = height.min(((width as f64) / BACKGROUND_SHAPE).round() as u32).max(1);
-        image = image.crop_imm((width - crop_width) / 2, (height - crop_height) / 2, crop_width, crop_height);
+        let crop_width = width
+            .min(((height as f64) * BACKGROUND_SHAPE).round() as u32)
+            .max(1);
+        let crop_height = height
+            .min(((width as f64) / BACKGROUND_SHAPE).round() as u32)
+            .max(1);
+        image = image.crop_imm(
+            (width - crop_width) / 2,
+            (height - crop_height) / 2,
+            crop_width,
+            crop_height,
+        );
         BACKGROUND_BOX
     } else {
         LOGO_BOX
@@ -590,13 +686,18 @@ fn shrink_image(bytes: &[u8], background: bool) -> Option<Vec<u8>> {
         image = image.resize(box_width, box_height, FilterType::Lanczos3);
     }
 
-    let transparent = image.color().has_alpha() && image.to_rgba8().pixels().any(|pixel| pixel[3] < 255);
+    let transparent =
+        image.color().has_alpha() && image.to_rgba8().pixels().any(|pixel| pixel[3] < 255);
     let png_logo = !background && image_extension(bytes) == Some("png");
     let mut out = Vec::new();
     if transparent || png_logo {
-        image.write_to(&mut Cursor::new(&mut out), ImageFormat::Png).ok()?;
+        image
+            .write_to(&mut Cursor::new(&mut out), ImageFormat::Png)
+            .ok()?;
     } else {
-        JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY).encode_image(&image.to_rgb8()).ok()?;
+        JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY)
+            .encode_image(&image.to_rgb8())
+            .ok()?;
     }
     (out.len() < bytes.len()).then_some(out)
 }
@@ -610,7 +711,10 @@ fn is_animated(bytes: &[u8]) -> bool {
             let find = |chunk: &[u8]| bytes.windows(4).position(|window| window == chunk);
             matches!((find(b"acTL"), find(b"IDAT")), (Some(actl), Some(idat)) if actl < idat)
         }
-        Some("webp") => bytes.get(12..16) == Some(b"VP8X") && bytes.get(20).is_some_and(|flags| flags & 0x02 != 0),
+        Some("webp") => {
+            bytes.get(12..16) == Some(b"VP8X")
+                && bytes.get(20).is_some_and(|flags| flags & 0x02 != 0)
+        }
         _ => false,
     }
 }
@@ -625,8 +729,7 @@ fn small_enough_to_decode(bytes: &[u8], max_pixels: u64) -> bool {
     if image_extension(bytes) == Some("webp") {
         return webp_chunks_fit(&bytes[12..], None, false, max_pixels);
     }
-    image::io::Reader
-        ::new(Cursor::new(bytes))
+    image::io::Reader::new(Cursor::new(bytes))
         .with_guessed_format()
         .ok()
         .and_then(|reader| reader.into_dimensions().ok())
@@ -636,10 +739,10 @@ fn small_enough_to_decode(bytes: &[u8], max_pixels: u64) -> bool {
 /// A picture with something in it, at most `max_pixels`, and no wider or
 /// taller than `within` when there is one.
 fn fits_in((width, height): (u32, u32), max_pixels: u64, within: Option<(u32, u32)>) -> bool {
-    width > 0 &&
-        height > 0 &&
-        (width as u64) * (height as u64) <= max_pixels &&
-        within.is_none_or(|(max_width, max_height)| width <= max_width && height <= max_height)
+    width > 0
+        && height > 0
+        && (width as u64) * (height as u64) <= max_pixels
+        && within.is_none_or(|(max_width, max_height)| width <= max_width && height <= max_height)
 }
 
 /// Whether every picture the WebP chunks in `chunks` hold fits `max_pixels`
@@ -647,7 +750,12 @@ fn fits_in((width, height): (u32, u32), max_pixels: u64, within: Option<(u32, u3
 /// counts as too large. Each chunk is a four letter name, its length (little
 /// endian), its data, and a pad byte when the length is odd. The decoder reads
 /// on to the end of the file whatever the RIFF header says, so this does too.
-fn webp_chunks_fit(mut chunks: &[u8], mut canvas: Option<(u32, u32)>, in_frame: bool, max_pixels: u64) -> bool {
+fn webp_chunks_fit(
+    mut chunks: &[u8],
+    mut canvas: Option<(u32, u32)>,
+    in_frame: bool,
+    max_pixels: u64,
+) -> bool {
     let u24 = |b: &[u8]| u32::from_le_bytes([b[0], b[1], b[2], 0]);
     while chunks.len() >= 8 {
         let length = u32::from_le_bytes([chunks[4], chunks[5], chunks[6], chunks[7]]) as usize;
@@ -662,34 +770,45 @@ fn webp_chunks_fit(mut chunks: &[u8], mut canvas: Option<(u32, u32)>, in_frame: 
             // on the canvas, a duration and flags, then its own picture chunks.
             // A frame never holds another, and the decoder refuses one that
             // does, so a file nesting frames deeply cannot run this out of stack.
-            b"ANMF" =>
-                !in_frame &&
-                    data.len() >= 16 && {
-                        let corner = (u24(&data[0..3]) * 2 + u24(&data[6..9]) + 1, u24(&data[3..6]) * 2 + u24(&data[9..12]) + 1);
-                        canvas.is_some_and(|canvas| fits_in(corner, u64::MAX, Some(canvas))) &&
-                            webp_chunks_fit(&data[16..], canvas, true, max_pixels)
-                    },
+            b"ANMF" => {
+                !in_frame && data.len() >= 16 && {
+                    let corner = (
+                        u24(&data[0..3]) * 2 + u24(&data[6..9]) + 1,
+                        u24(&data[3..6]) * 2 + u24(&data[9..12]) + 1,
+                    );
+                    canvas.is_some_and(|canvas| fits_in(corner, u64::MAX, Some(canvas)))
+                        && webp_chunks_fit(&data[16..], canvas, true, max_pixels)
+                }
+            }
             // Lossless: a 0x2f signature, then the width and height less one in
             // 14 bits each, lowest bits first.
-            b"VP8L" =>
+            b"VP8L" => {
                 data.len() >= 5 && data[0] == 0x2f && {
                     let bits = u32::from_le_bytes([data[1], data[2], data[3], data[4]]);
-                    fits_in(((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1), max_pixels, canvas)
-                },
+                    fits_in(
+                        ((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1),
+                        max_pixels,
+                        canvas,
+                    )
+                }
+            }
             // Lossy: a frame tag, the 9d 01 2a start code, then the width and
             // height in the low 14 bits of two little endian numbers.
-            b"VP8 " =>
+            b"VP8 " => {
                 data.len() >= 10 && data[3..6] == [0x9d, 0x01, 0x2a] && {
                     let width = u16::from_le_bytes([data[6], data[7]]) & 0x3fff;
                     let height = u16::from_le_bytes([data[8], data[9]]) & 0x3fff;
                     fits_in((width as u32, height as u32), max_pixels, canvas)
-                },
+                }
+            }
             _ => true,
         };
         if !fits {
             return false;
         }
-        chunks = chunks.get(length.saturating_add(8 + (length % 2))..).unwrap_or_default();
+        chunks = chunks
+            .get(length.saturating_add(8 + (length % 2))..)
+            .unwrap_or_default();
     }
     true
 }
@@ -717,7 +836,10 @@ fn jpeg_orientation(bytes: &[u8]) -> u16 {
     // that counts itself, then the data. The image data starts at 0xDA.
     let mut at = 2;
     while let (Some(0xff), Some(&marker)) = (bytes.get(at), bytes.get(at + 1)) {
-        let Some(length) = bytes.get(at + 2..at + 4).map(|b| u16::from_be_bytes([b[0], b[1]]) as usize) else {
+        let Some(length) = bytes
+            .get(at + 2..at + 4)
+            .map(|b| u16::from_be_bytes([b[0], b[1]]) as usize)
+        else {
             break;
         };
         let Some(data) = bytes.get(at + 4..at + 2 + length).filter(|_| length >= 2) else {
@@ -748,10 +870,18 @@ fn exif_orientation(app1: &[u8]) -> Option<u16> {
     };
     let u16_at = |at: usize| {
         let b = tiff.get(at..at + 2)?;
-        Some(if big_endian { u16::from_be_bytes([b[0], b[1]]) } else { u16::from_le_bytes([b[0], b[1]]) })
+        Some(if big_endian {
+            u16::from_be_bytes([b[0], b[1]])
+        } else {
+            u16::from_le_bytes([b[0], b[1]])
+        })
     };
     let b = tiff.get(4..8)?;
-    let ifd = (if big_endian { u32::from_be_bytes([b[0], b[1], b[2], b[3]]) } else { u32::from_le_bytes([b[0], b[1], b[2], b[3]]) }) as usize;
+    let ifd = (if big_endian {
+        u32::from_be_bytes([b[0], b[1], b[2], b[3]])
+    } else {
+        u32::from_le_bytes([b[0], b[1], b[2], b[3]])
+    }) as usize;
     for entry in 0..u16_at(ifd)? as usize {
         let at = ifd + 2 + entry * 12;
         if u16_at(at)? == 0x0112 {
@@ -780,17 +910,19 @@ fn to_bytes(theme: &SharedTheme) -> Result<Vec<u8>, String> {
 
     let failed = |e: zip::result::ZipError| format!("Could not write the theme: {}", e);
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    zip.start_file(MANIFEST_NAME, zip::write::SimpleFileOptions::default()).map_err(failed)?;
-    zip.write_all(&json).map_err(|e| format!("Could not write the theme: {}", e))?;
+    zip.start_file(MANIFEST_NAME, zip::write::SimpleFileOptions::default())
+        .map_err(failed)?;
+    zip.write_all(&json)
+        .map_err(|e| format!("Could not write the theme: {}", e))?;
     // Images are compressed already; deflating them again only costs time.
-    let stored = zip::write::SimpleFileOptions
-        ::default()
-        .compression_method(zip::CompressionMethod::Stored);
+    let stored =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     let mut names: Vec<&String> = theme.images.keys().collect();
     names.sort();
     for name in names {
         zip.start_file(name.as_str(), stored).map_err(failed)?;
-        zip.write_all(&theme.images[name]).map_err(|e| format!("Could not write the theme: {}", e))?;
+        zip.write_all(&theme.images[name])
+            .map_err(|e| format!("Could not write the theme: {}", e))?;
     }
     Ok(zip.finish().map_err(failed)?.into_inner())
 }
@@ -832,24 +964,30 @@ pub fn from_bytes(bytes: &[u8]) -> Result<SharedTheme, String> {
     }
     let not_a_theme = || "This is not a Mechvibes theme file.".to_string();
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| not_a_theme())?;
-    let manifest = read_entry(&mut archive, MANIFEST_NAME, MAX_MANIFEST_BYTES)?.ok_or_else(not_a_theme)?;
-    let format = serde_json
-        ::from_slice::<serde_json::Value>(&manifest)
+    let manifest =
+        read_entry(&mut archive, MANIFEST_NAME, MAX_MANIFEST_BYTES)?.ok_or_else(not_a_theme)?;
+    let format = serde_json::from_slice::<serde_json::Value>(&manifest)
         .map_err(|_| not_a_theme())?
         .get("format")
         .and_then(serde_json::Value::as_u64)
         .ok_or_else(not_a_theme)?;
     if format > (FORMAT as u64) {
-        return Err("This theme was made with a newer Mechvibes. Update the app to use it.".to_string());
+        return Err(
+            "This theme was made with a newer Mechvibes. Update the app to use it.".to_string(),
+        );
     }
-    let manifest: ManifestV1 = serde_json
-        ::from_slice(&manifest)
-        .map_err(|_| "This theme file is damaged.".to_string())?;
+    let manifest: ManifestV1 =
+        serde_json::from_slice(&manifest).map_err(|_| "This theme file is damaged.".to_string())?;
 
-    let name = clean_name(&manifest.name).ok_or_else(|| "This theme file is damaged.".to_string())?;
+    let name =
+        clean_name(&manifest.name).ok_or_else(|| "This theme file is damaged.".to_string())?;
     let author = manifest.author.as_deref().and_then(clean_name);
     let description = manifest.description.as_deref().and_then(clean_description);
-    let colors = match manifest.colors.into_shared().ok_or_else(|| "This theme file is damaged.".to_string())? {
+    let colors = match manifest
+        .colors
+        .into_shared()
+        .ok_or_else(|| "This theme file is damaged.".to_string())?
+    {
         SharedColors::BuiltIn(theme) => SharedColors::BuiltIn(theme),
         SharedColors::Custom { css } => {
             let css = safe_theme_css(&css);
@@ -875,7 +1013,8 @@ pub fn from_bytes(bytes: &[u8]) -> Result<SharedTheme, String> {
             }
             logo.background_image = open_image(&mut archive, logo.background_image, &mut images)?;
             logo.use_background_image &= logo.background_image.is_some();
-            logo.muted_background_image = open_image(&mut archive, logo.muted_background_image, &mut images)?;
+            logo.muted_background_image =
+                open_image(&mut archive, logo.muted_background_image, &mut images)?;
             logo.use_muted_background_image &= logo.muted_background_image.is_some();
             Some(logo)
         }
@@ -885,23 +1024,32 @@ pub fn from_bytes(bytes: &[u8]) -> Result<SharedTheme, String> {
         Some(mut background) => {
             background.background_color = safe_color(
                 &background.background_color,
-                BackgroundCustomization::default().background_color
+                BackgroundCustomization::default().background_color,
             )?;
-            background.background_image = open_image(&mut archive, background.background_image, &mut images)?;
+            background.background_image =
+                open_image(&mut archive, background.background_image, &mut images)?;
             background.use_image &= background.background_image.is_some();
             Some(background)
         }
         None => None,
     };
 
-    Ok(SharedTheme { name, author, description, colors, logo, background, images })
+    Ok(SharedTheme {
+        name,
+        author,
+        description,
+        colors,
+        logo,
+        background,
+        images,
+    })
 }
 
 /// The image a manifest field names, checked and kept in `images`.
 fn open_image<R: Read + std::io::Seek>(
     archive: &mut zip::ZipArchive<R>,
     name: Option<String>,
-    images: &mut HashMap<String, Vec<u8>>
+    images: &mut HashMap<String, Vec<u8>>,
 ) -> Result<Option<String>, String> {
     let Some(name) = name else {
         return Ok(None);
@@ -923,7 +1071,7 @@ fn open_image<R: Read + std::io::Seek>(
 fn read_entry<R: Read + std::io::Seek>(
     archive: &mut zip::ZipArchive<R>,
     name: &str,
-    limit: u64
+    limit: u64,
 ) -> Result<Option<Vec<u8>>, String> {
     let entry = match archive.by_name(name) {
         Ok(entry) => entry,
@@ -954,7 +1102,7 @@ pub fn install_images(theme: &mut SharedTheme) -> Result<Vec<std::path::PathBuf>
     install_images_in(
         theme,
         &crate::state::paths::data::custom_images_dir(),
-        &crate::state::paths::data::owned_images_json()
+        &crate::state::paths::data::owned_images_json(),
     )
 }
 
@@ -963,7 +1111,7 @@ pub fn install_images(theme: &mut SharedTheme) -> Result<Vec<std::path::PathBuf>
 pub(crate) fn install_images_in(
     theme: &mut SharedTheme,
     dir: &Path,
-    owned: &Path
+    owned: &Path,
 ) -> Result<Vec<std::path::PathBuf>, String> {
     let mut installed = HashMap::new();
     let mut created = Vec::new();
@@ -1012,7 +1160,12 @@ pub fn remove_images(paths: &[std::path::PathBuf]) {
 /// Put the ticked `parts` of the look on `config`, with `colors` as the theme
 /// its colours became. A part the file leaves out, an unticked part, and
 /// colours given as `None` leave the config as it was.
-pub fn apply_to_config(theme: &SharedTheme, colors: Option<Theme>, parts: ImportParts, config: &mut AppConfig) {
+pub fn apply_to_config(
+    theme: &SharedTheme,
+    colors: Option<Theme>,
+    parts: ImportParts,
+    config: &mut AppConfig,
+) {
     if let (true, Some(choice)) = (parts.colors, colors) {
         config.theme = choice;
     }
@@ -1032,9 +1185,19 @@ pub fn apply_to_config(theme: &SharedTheme, colors: Option<Theme>, parts: Import
 /// leaves out, or one left unticked, stays as `current` has it.
 pub fn after_import(current: &Look, offered: Look, parts: ImportParts) -> Look {
     Look {
-        colors: if parts.colors { offered.colors } else { current.colors.clone() },
-        logo: offered.logo.filter(|_| parts.logo).or_else(|| current.logo.clone()),
-        background: offered.background.filter(|_| parts.background).or_else(|| current.background.clone()),
+        colors: if parts.colors {
+            offered.colors
+        } else {
+            current.colors.clone()
+        },
+        logo: offered
+            .logo
+            .filter(|_| parts.logo)
+            .or_else(|| current.logo.clone()),
+        background: offered
+            .background
+            .filter(|_| parts.background)
+            .or_else(|| current.background.clone()),
     }
 }
 
@@ -1048,7 +1211,10 @@ pub(crate) fn clean_name(name: &str) -> Option<String> {
 /// part sentences here, so they become spaces rather than being dropped with
 /// the other control characters.
 pub(crate) fn clean_description(description: &str) -> Option<String> {
-    clean_text(&description.replace(char::is_whitespace, " "), MAX_DESCRIPTION_CHARS)
+    clean_text(
+        &description.replace(char::is_whitespace, " "),
+        MAX_DESCRIPTION_CHARS,
+    )
 }
 
 /// `text` on one line, without control characters and cut to `max_chars`,
@@ -1092,15 +1258,15 @@ pub fn safe_css_value(value: &str) -> Option<String> {
     if value.is_empty() || value.chars().count() > MAX_CSS_VALUE_CHARS {
         return None;
     }
-    if
-        value.contains("/*") ||
-        value.contains("*/") ||
-        value
-            .chars()
-            .any(|c| {
-                c.is_control() ||
-                    matches!(c, ';' | '{' | '}' | '[' | ']' | '<' | '>' | '"' | '\'' | '\\' | '@' | '`')
-            })
+    if value.contains("/*")
+        || value.contains("*/")
+        || value.chars().any(|c| {
+            c.is_control()
+                || matches!(
+                    c,
+                    ';' | '{' | '}' | '[' | ']' | '<' | '>' | '"' | '\'' | '\\' | '@' | '`'
+                )
+        })
     {
         return None;
     }
@@ -1224,12 +1390,13 @@ fn theme_value_fits(property: &str, value: &str) -> bool {
         return false;
     }
     if let Some(name) = property.strip_prefix("--color-") {
-        return !name.is_empty() &&
-            name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') &&
-            is_one_value(value) &&
-            !is_invisible_color(value);
+        return !name.is_empty()
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            && is_one_value(value)
+            && !is_invisible_color(value);
     }
-    let length_within = |low: f64, high: f64| length_px(value).is_some_and(|px| (low..=high).contains(&px));
+    let length_within =
+        |low: f64, high: f64| length_px(value).is_some_and(|px| (low..=high).contains(&px));
     match property {
         "color-scheme" => value == "light" || value == "dark",
         "--radius-selector" | "--radius-field" | "--radius-box" => length_within(0.0, 32.0),
@@ -1248,14 +1415,12 @@ fn theme_value_fits(property: &str, value: &str) -> bool {
 pub(crate) fn is_invisible_color(value: &str) -> bool {
     let value = value.trim().to_ascii_lowercase();
     let word = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
-    let draws_nothing = value
-        .split(|c: char| !word(c) && c != '#')
-        .any(|token| {
-            token == "transparent" ||
-                token.strip_prefix('#').is_some_and(|hex| {
-                    (hex.len() == 4 && hex.ends_with('0')) || (hex.len() == 8 && hex.ends_with("00"))
-                })
-        });
+    let draws_nothing = value.split(|c: char| !word(c) && c != '#').any(|token| {
+        token == "transparent"
+            || token.strip_prefix('#').is_some_and(|hex| {
+                (hex.len() == 4 && hex.ends_with('0')) || (hex.len() == 8 && hex.ends_with("00"))
+            })
+    });
     if draws_nothing {
         return true;
     }
@@ -1321,8 +1486,12 @@ fn is_visible_alpha(alpha: &str) -> bool {
         return true;
     }
     let number = alpha.strip_suffix('%').unwrap_or(alpha);
-    number.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | '+' | '-' | 'e')) &&
-        number.parse::<f64>().is_ok_and(|n| n.is_finite() && n > 0.0)
+    number
+        .chars()
+        .all(|c| c.is_ascii_digit() || matches!(c, '.' | '+' | '-' | 'e'))
+        && number
+            .parse::<f64>()
+            .is_ok_and(|n| n.is_finite() && n > 0.0)
 }
 
 /// A plain length in px: `0`, or a number in `px` or `rem` (16px).
@@ -1367,7 +1536,9 @@ mod tests {
             name: "Night drive".to_string(),
             author: None,
             description: None,
-            colors: SharedColors::Custom { css: "--color-primary: oklch(55% 0.3 240);".to_string() },
+            colors: SharedColors::Custom {
+                css: "--color-primary: oklch(55% 0.3 240);".to_string(),
+            },
             logo: Some(logo),
             background: Some(background),
             images: HashMap::from([
@@ -1380,7 +1551,8 @@ mod tests {
     fn zip_with(entries: &[(&str, &[u8])]) -> Vec<u8> {
         let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
         for (name, bytes) in entries {
-            zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.start_file(*name, zip::write::SimpleFileOptions::default())
+                .unwrap();
             zip.write_all(bytes).unwrap();
         }
         zip.finish().unwrap().into_inner()
@@ -1389,12 +1561,19 @@ mod tests {
     /// The `theme.json` of a `.mvtheme`, as JSON.
     fn manifest_json(bytes: &[u8]) -> serde_json::Value {
         let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
-        let manifest = read_entry(&mut archive, MANIFEST_NAME, MAX_MANIFEST_BYTES).unwrap().unwrap();
+        let manifest = read_entry(&mut archive, MANIFEST_NAME, MAX_MANIFEST_BYTES)
+            .unwrap()
+            .unwrap();
         serde_json::from_slice(&manifest).unwrap()
     }
 
     fn keys(value: &serde_json::Value) -> Vec<&str> {
-        let mut keys: Vec<&str> = value.as_object().unwrap().keys().map(String::as_str).collect();
+        let mut keys: Vec<&str> = value
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
         keys.sort();
         keys
     }
@@ -1404,7 +1583,10 @@ mod tests {
     #[test]
     fn written_parts_keep_exactly_the_format_one_keys() {
         let full = manifest_json(&to_bytes(&look()).unwrap());
-        assert_eq!(keys(&full), ["background", "colors", "format", "logo", "name"]);
+        assert_eq!(
+            keys(&full),
+            ["background", "colors", "format", "logo", "name"]
+        );
         assert_eq!(
             keys(&full["logo"]),
             [
@@ -1420,9 +1602,15 @@ mod tests {
                 "use_muted_background_image",
             ]
         );
-        assert_eq!(keys(&full["background"]), ["background_color", "background_image", "use_image"]);
+        assert_eq!(
+            keys(&full["background"]),
+            ["background_color", "background_image", "use_image"]
+        );
         assert_eq!(full["format"], 1);
-        assert_eq!(full["colors"], serde_json::json!({ "custom": { "css": "--color-primary: oklch(55% 0.3 240);" } }));
+        assert_eq!(
+            full["colors"],
+            serde_json::json!({ "custom": { "css": "--color-primary: oklch(55% 0.3 240);" } })
+        );
 
         // An empty image is written as null, as 3.3 does, and a part that is
         // switched off is left out rather than written as null.
@@ -1435,7 +1623,10 @@ mod tests {
         assert_eq!(keys(&plain), ["colors", "format", "logo", "name"]);
         assert!(plain["logo"]["background_image"].is_null());
         assert_eq!(keys(&plain["logo"]).len(), 10);
-        assert_eq!(plain["colors"], serde_json::json!({ "built_in": "Synthwave" }));
+        assert_eq!(
+            plain["colors"],
+            serde_json::json!({ "built_in": "Synthwave" })
+        );
     }
 
     /// An author and a description are the keys a file may have beyond
@@ -1448,11 +1639,21 @@ mod tests {
         theme.description = Some("Pink and blue. Credit: Pinterest".to_string());
         let bytes = to_bytes(&theme).unwrap();
         assert_eq!(manifest_json(&bytes)["author"], "Mechvibes");
-        assert_eq!(manifest_json(&bytes)["description"], "Pink and blue. Credit: Pinterest");
+        assert_eq!(
+            manifest_json(&bytes)["description"],
+            "Pink and blue. Credit: Pinterest"
+        );
         let read = from_bytes(&bytes).unwrap();
         assert_eq!(read.author.as_deref(), Some("Mechvibes"));
-        assert_eq!(read.description.as_deref(), Some("Pink and blue. Credit: Pinterest"));
-        assert_eq!(read.fingerprint(), look().fingerprint(), "neither changes anything on screen");
+        assert_eq!(
+            read.description.as_deref(),
+            Some("Pink and blue. Credit: Pinterest")
+        );
+        assert_eq!(
+            read.fingerprint(),
+            look().fingerprint(),
+            "neither changes anything on screen"
+        );
 
         let with = |author: &str, description: &str| {
             let manifest = serde_json::json!({
@@ -1462,19 +1663,30 @@ mod tests {
                 "description": description,
                 "colors": { "built_in": "Dark" },
             });
-            let read = from_bytes(&zip_with(&[(MANIFEST_NAME, manifest.to_string().as_bytes())])).unwrap();
+            let read = from_bytes(&zip_with(&[(
+                MANIFEST_NAME,
+                manifest.to_string().as_bytes(),
+            )]))
+            .unwrap();
             (read.author, read.description)
         };
         assert_eq!(
             with(" Mech\nvibes ", "Pink\n\nand\tblue.\u{7}"),
-            (Some("Mechvibes".to_string()), Some("Pink and blue.".to_string()))
+            (
+                Some("Mechvibes".to_string()),
+                Some("Pink and blue.".to_string())
+            )
         );
         assert_eq!(with(" \n ", " \n "), (None, None));
         let (author, description) = with(&"x".repeat(600), &"x".repeat(600));
         assert_eq!(author.unwrap().chars().count(), MAX_NAME_CHARS);
         assert_eq!(description.unwrap().chars().count(), MAX_DESCRIPTION_CHARS);
 
-        let without = from_bytes(&zip_with(&[(MANIFEST_NAME, br#"{"format": 1, "name": "x", "colors": {"built_in": "Dark"}}"#)])).unwrap();
+        let without = from_bytes(&zip_with(&[(
+            MANIFEST_NAME,
+            br#"{"format": 1, "name": "x", "colors": {"built_in": "Dark"}}"#,
+        )]))
+        .unwrap();
         assert_eq!((without.author, without.description), (None, None));
     }
 
@@ -1500,9 +1712,15 @@ mod tests {
             v3_3_file!("unknown-fields"),
             v3_3_file!("library-rewritten"),
         ]
-            .into_iter()
-            .map(|(name, bytes, expected)| (name, bytes, as_this_build_reads(name, serde_json::from_str(expected).unwrap())))
-            .collect()
+        .into_iter()
+        .map(|(name, bytes, expected)| {
+            (
+                name,
+                bytes,
+                as_this_build_reads(name, serde_json::from_str(expected).unwrap()),
+            )
+        })
+        .collect()
     }
 
     /// Where this build reads `unknown-fields` differently from 3.3 on
@@ -1514,10 +1732,18 @@ mod tests {
             for snapshot in ["read", "written_again"] {
                 let css = &mut expected[snapshot]["colors"]["custom"]["css"];
                 let kept = css.as_str().unwrap().replace("\n--sparkle-size: 3rem;", "");
-                assert_ne!(css.as_str().unwrap(), kept, "{}: the line 3.3 kept", snapshot);
+                assert_ne!(
+                    css.as_str().unwrap(),
+                    kept,
+                    "{}: the line 3.3 kept",
+                    snapshot
+                );
                 *css = kept.into();
             }
-            assert!(expected["written_again"].get("author").is_none(), "3.3 dropped the author");
+            assert!(
+                expected["written_again"].get("author").is_none(),
+                "3.3 dropped the author"
+            );
             expected["written_again"]["author"] = "Someone".into();
         }
         expected
@@ -1529,16 +1755,19 @@ mod tests {
         let field = |key: &str| look[key].clone();
         let mut config = base.clone();
         config.theme = serde_json::from_value(field("theme")).unwrap();
-        config.enable_logo_customization = serde_json::from_value(field("enable_logo_customization")).unwrap();
+        config.enable_logo_customization =
+            serde_json::from_value(field("enable_logo_customization")).unwrap();
         config.logo_customization = serde_json::from_value(field("logo_customization")).unwrap();
-        config.enable_background_customization = serde_json::from_value(field("enable_background_customization")).unwrap();
-        config.background_customization = serde_json::from_value(field("background_customization")).unwrap();
+        config.enable_background_customization =
+            serde_json::from_value(field("enable_background_customization")).unwrap();
+        config.background_customization =
+            serde_json::from_value(field("background_customization")).unwrap();
         config
     }
 
     #[test]
     fn format_one_files_from_v3_3_read_the_same() {
-        use sha2::{ Digest, Sha256 };
+        use sha2::{Digest, Sha256};
 
         for (name, bytes, expected) in v3_3_files() {
             let read = from_bytes(bytes).unwrap_or_else(|e| panic!("{}: {}", name, e));
@@ -1546,23 +1775,34 @@ mod tests {
 
             assert_eq!(read.name, expected["name"], "{}: name", name);
             let colors = match &read.colors {
-                SharedColors::BuiltIn(theme) => serde_json::json!({ "built_in": format!("{:?}", theme) }),
+                SharedColors::BuiltIn(theme) => {
+                    serde_json::json!({ "built_in": format!("{:?}", theme) })
+                }
                 SharedColors::Custom { css } => serde_json::json!({ "custom": { "css": css } }),
             };
             assert_eq!(colors, expected["colors"], "{}: colors", name);
-            let logo: Option<LogoCustomization> = serde_json::from_value(expected["logo"].clone()).unwrap();
+            let logo: Option<LogoCustomization> =
+                serde_json::from_value(expected["logo"].clone()).unwrap();
             assert_eq!(read.logo, logo, "{}: logo", name);
-            let background: Option<BackgroundCustomization> = serde_json
-                ::from_value(expected["background"].clone())
-                .unwrap();
+            let background: Option<BackgroundCustomization> =
+                serde_json::from_value(expected["background"].clone()).unwrap();
             assert_eq!(read.background, background, "{}: background", name);
-            let images: serde_json::Map<String, serde_json::Value> = read.images
+            let images: serde_json::Map<String, serde_json::Value> = read
+                .images
                 .iter()
                 .map(|(image, bytes)| {
-                    (image.clone(), crate::utils::update_installer::hex_encode(&Sha256::digest(bytes)).into())
+                    (
+                        image.clone(),
+                        crate::utils::checksum::hex_encode(&Sha256::digest(bytes)).into(),
+                    )
                 })
                 .collect();
-            assert_eq!(serde_json::Value::Object(images), expected["images"], "{}: images", name);
+            assert_eq!(
+                serde_json::Value::Object(images),
+                expected["images"],
+                "{}: images",
+                name
+            );
         }
     }
 
@@ -1582,11 +1822,19 @@ mod tests {
             // user has it, where 3.3 switched it off. 3.3 kept its settings.
             let mut applied = with_look(&base, &expected["applied"]);
             if theme.logo.is_none() {
-                assert!(!applied.enable_logo_customization, "{}: 3.3 switched the logo off", name);
+                assert!(
+                    !applied.enable_logo_customization,
+                    "{}: 3.3 switched the logo off",
+                    name
+                );
                 applied.enable_logo_customization = start.enable_logo_customization;
             }
             if theme.background.is_none() {
-                assert!(!applied.enable_background_customization, "{}: 3.3 switched the background off", name);
+                assert!(
+                    !applied.enable_background_customization,
+                    "{}: 3.3 switched the background off",
+                    name
+                );
                 applied.enable_background_customization = start.enable_background_customization;
             }
             assert_eq!(config, applied, "{}", name);
@@ -1598,15 +1846,24 @@ mod tests {
     #[test]
     fn writing_a_v3_3_file_again_keeps_its_fields() {
         for (name, bytes, expected) in v3_3_files() {
-            let written = to_bytes(&from_bytes(bytes).unwrap_or_else(|e| panic!("{}: {}", name, e))).unwrap();
-            assert_eq!(manifest_json(&written), expected["written_again"], "{}", name);
+            let written =
+                to_bytes(&from_bytes(bytes).unwrap_or_else(|e| panic!("{}: {}", name, e))).unwrap();
+            assert_eq!(
+                manifest_json(&written),
+                expected["written_again"],
+                "{}",
+                name
+            );
         }
     }
 
     #[test]
     fn an_unknown_built_in_name_is_damaged() {
         let manifest = br#"{"format": 1, "name": "x", "colors": {"built_in": "Neon"}}"#;
-        assert_eq!(from_bytes(&zip_with(&[(MANIFEST_NAME, manifest)])).unwrap_err(), "This theme file is damaged.");
+        assert_eq!(
+            from_bytes(&zip_with(&[(MANIFEST_NAME, manifest)])).unwrap_err(),
+            "This theme file is damaged."
+        );
         let manifest = br#"{"format": 1, "name": "x", "colors": {"built_in": "Synthwave"}}"#;
         assert!(from_bytes(&zip_with(&[(MANIFEST_NAME, manifest)])).is_ok());
     }
@@ -1641,20 +1898,39 @@ mod tests {
 
     #[test]
     fn a_file_that_is_not_a_theme_is_refused() {
-        assert!(from_bytes(b"not a zip").unwrap_err().contains("not a Mechvibes theme"));
+        assert!(
+            from_bytes(b"not a zip")
+                .unwrap_err()
+                .contains("not a Mechvibes theme")
+        );
         let bytes = zip_with(&[("config.json", b"{}")]);
-        assert!(from_bytes(&bytes).unwrap_err().contains("not a Mechvibes theme"));
+        assert!(
+            from_bytes(&bytes)
+                .unwrap_err()
+                .contains("not a Mechvibes theme")
+        );
     }
 
     #[test]
     fn an_image_that_is_missing_or_not_an_image_is_refused() {
         let mut theme = look();
         theme.images.remove("background.jpg");
-        assert!(from_bytes(&to_bytes(&theme).unwrap()).unwrap_err().contains("image"));
+        assert!(
+            from_bytes(&to_bytes(&theme).unwrap())
+                .unwrap_err()
+                .contains("image")
+        );
 
         let mut theme = look();
-        theme.images.insert("background.jpg".to_string(), b"<svg onload=alert(1)>".to_vec());
-        assert!(from_bytes(&to_bytes(&theme).unwrap()).unwrap_err().contains("image"));
+        theme.images.insert(
+            "background.jpg".to_string(),
+            b"<svg onload=alert(1)>".to_vec(),
+        );
+        assert!(
+            from_bytes(&to_bytes(&theme).unwrap())
+                .unwrap_err()
+                .contains("image")
+        );
     }
 
     #[test]
@@ -1667,8 +1943,13 @@ mod tests {
     #[test]
     fn a_colour_that_could_load_something_is_refused() {
         let mut theme = look();
-        theme.logo.as_mut().unwrap().border_color = "red; background: url(https://example.com/x)".to_string();
-        assert!(from_bytes(&to_bytes(&theme).unwrap()).unwrap_err().contains("color"));
+        theme.logo.as_mut().unwrap().border_color =
+            "red; background: url(https://example.com/x)".to_string();
+        assert!(
+            from_bytes(&to_bytes(&theme).unwrap())
+                .unwrap_err()
+                .contains("color")
+        );
     }
 
     #[test]
@@ -1677,13 +1958,22 @@ mod tests {
         theme.background.as_mut().unwrap().background_color = String::new();
         theme.logo.as_mut().unwrap().text_color = " ".to_string();
         let read = from_bytes(&to_bytes(&theme).unwrap()).unwrap();
-        assert_eq!(read.background.unwrap().background_color, BackgroundCustomization::default().background_color);
-        assert_eq!(read.logo.unwrap().text_color, LogoCustomization::default().text_color);
+        assert_eq!(
+            read.background.unwrap().background_color,
+            BackgroundCustomization::default().background_color
+        );
+        assert_eq!(
+            read.logo.unwrap().text_color,
+            LogoCustomization::default().text_color
+        );
     }
 
     #[test]
     fn colours_keep_only_colour_functions() {
-        assert_eq!(safe_css_value(" oklch(55% 0.3 240) ").as_deref(), Some("oklch(55% 0.3 240)"));
+        assert_eq!(
+            safe_css_value(" oklch(55% 0.3 240) ").as_deref(),
+            Some("oklch(55% 0.3 240)")
+        );
         assert!(safe_css_value("var(--color-base-200)").is_some());
         assert!(safe_css_value("color-mix(in oklab, red 40%, blue)").is_some());
         assert!(safe_css_value("#ff00aa").is_some());
@@ -1781,9 +2071,14 @@ mod tests {
         ] {
             assert!(is_invisible_color(invisible), "{}", invisible);
         }
-        assert!(!is_invisible_color("oklch(from var(--color-primary) l c h / alpha)"));
+        assert!(!is_invisible_color(
+            "oklch(from var(--color-primary) l c h / alpha)"
+        ));
         assert!(!is_invisible_color("rgb(0 0 0 / 1e0)"));
-        assert_eq!(safe_theme_css("--color-base-content: transparent !important;"), "");
+        assert_eq!(
+            safe_theme_css("--color-base-content: transparent !important;"),
+            ""
+        );
         assert_eq!(safe_theme_css("--color-base-content: red !important;"), "");
     }
 
@@ -1808,30 +2103,49 @@ mod tests {
         assert!(from_bytes(&to_bytes(&theme).unwrap()).is_err());
 
         let mut theme = look();
-        theme.logo.as_mut().unwrap().shadow_color = "oklch(from var(--color-primary) l c h / 0.05)".to_string();
-        assert!(from_bytes(&to_bytes(&theme).unwrap()).is_ok(), "spaces inside a function are fine");
+        theme.logo.as_mut().unwrap().shadow_color =
+            "oklch(from var(--color-primary) l c h / 0.05)".to_string();
+        assert!(
+            from_bytes(&to_bytes(&theme).unwrap()).is_ok(),
+            "spaces inside a function are fine"
+        );
     }
 
     #[test]
     fn theme_sizes_must_stay_in_range() {
         let kept = |declaration: &str| !safe_theme_css(declaration).is_empty();
-        assert!(kept("--radius-box: 0;") && kept("--radius-box: 2rem;") && kept("--radius-field: 32px;"));
-        assert!(!kept("--radius-box: 2.5rem;") && !kept("--radius-box: -1px;") && !kept("--radius-box: 1em;"));
+        assert!(
+            kept("--radius-box: 0;")
+                && kept("--radius-box: 2rem;")
+                && kept("--radius-field: 32px;")
+        );
+        assert!(
+            !kept("--radius-box: 2.5rem;")
+                && !kept("--radius-box: -1px;")
+                && !kept("--radius-box: 1em;")
+        );
         assert!(kept("--size-field: 0.125rem;") && kept("--size-selector: 8px;"));
-        assert!(!kept("--size-field: 0;") && !kept("--size-field: 1px;") && !kept("--size-field: 1e1px;"));
+        assert!(
+            !kept("--size-field: 0;")
+                && !kept("--size-field: 1px;")
+                && !kept("--size-field: 1e1px;")
+        );
         assert!(kept("--border: 0.5px;") && kept("--border: 2px;"));
         assert!(!kept("--border: 0;") && !kept("--border: 3px;"));
         assert!(kept("--depth: 1;") && kept("--noise: 0;"));
         assert!(!kept("--depth: 2;") && !kept("--noise: 0.5;"));
         assert!(kept("color-scheme: light;") && !kept("color-scheme: normal;"));
-        assert!(!kept("--color-: red;") && !kept("--color-a_b: red;") && !kept("--radius-other: 1px;"));
+        assert!(
+            !kept("--color-: red;") && !kept("--color-a_b: red;") && !kept("--radius-other: 1px;")
+        );
     }
 
     #[test]
     fn the_default_colors_template_passes_the_filter() {
         use crate::components::customize::colors_editor_modal::THEME_DEFAULT_CSS;
 
-        let declarations: Vec<&str> = THEME_DEFAULT_CSS.lines()
+        let declarations: Vec<&str> = THEME_DEFAULT_CSS
+            .lines()
             .map(str::trim)
             .filter(|line| !line.is_empty() && !line.starts_with("/*"))
             .collect();
@@ -1841,8 +2155,14 @@ mod tests {
 
     #[test]
     fn names_are_tidied_and_bounded() {
-        assert_eq!(clean_name("  Night \n drive\u{0}  ").as_deref(), Some("Night drive"));
-        assert_eq!(clean_name(&"a".repeat(100)).unwrap().chars().count(), MAX_NAME_CHARS);
+        assert_eq!(
+            clean_name("  Night \n drive\u{0}  ").as_deref(),
+            Some("Night drive")
+        );
+        assert_eq!(
+            clean_name(&"a".repeat(100)).unwrap().chars().count(),
+            MAX_NAME_CHARS
+        );
         assert_eq!(clean_name(" \t "), None);
     }
 
@@ -1875,21 +2195,31 @@ mod tests {
 
     /// The noise as a best quality JPEG, the way a camera saves a photo.
     fn noisy_jpeg(width: u32, height: u32) -> Vec<u8> {
-        let rgb = image::load_from_memory(&noisy_png(width, height, 255)).unwrap().to_rgb8();
+        let rgb = image::load_from_memory(&noisy_png(width, height, 255))
+            .unwrap()
+            .to_rgb8();
         let mut bytes = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, 100).encode_image(&rgb).unwrap();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, 100)
+            .encode_image(&rgb)
+            .unwrap();
         bytes
     }
 
     fn dimensions(bytes: &[u8]) -> (u32, u32) {
-        image::load_from_memory(bytes).map(|image| (image.width(), image.height())).unwrap()
+        image::load_from_memory(bytes)
+            .map(|image| (image.width(), image.height()))
+            .unwrap()
     }
 
     #[test]
     fn a_wide_wallpaper_is_cut_to_the_window_shape_as_jpeg() {
         let out = shrink_image(&noisy_png(3000, 1000, 255), true).expect("smaller");
         assert_eq!(image_extension(&out), Some("jpg"));
-        assert_eq!(dimensions(&out), (783, 1000), "470:600 around the centre, not enlarged");
+        assert_eq!(
+            dimensions(&out),
+            (783, 1000),
+            "470:600 around the centre, not enlarged"
+        );
     }
 
     #[test]
@@ -1907,18 +2237,36 @@ mod tests {
 
     #[test]
     fn an_image_is_kept_when_shrinking_cannot_help() {
-        assert_eq!(shrink_image(b"GIF89a-an-animation", true), None, "a GIF keeps its frames");
+        assert_eq!(
+            shrink_image(b"GIF89a-an-animation", true),
+            None,
+            "a GIF keeps its frames"
+        );
         assert_eq!(shrink_image(PNG, true), None, "unreadable");
         let tiny = noisy_png(4, 4, 255);
-        assert_eq!(shrink_image(&tiny, false), None, "already smaller than any JPEG");
+        assert_eq!(
+            shrink_image(&tiny, false),
+            None,
+            "already smaller than any JPEG"
+        );
     }
 
     #[test]
     fn sharing_renames_shrunk_images_and_points_the_look_at_them() {
         let mut theme = look();
-        theme.images.insert("background.jpg".to_string(), noisy_png(1200, 1200, 255));
+        theme
+            .images
+            .insert("background.jpg".to_string(), noisy_png(1200, 1200, 255));
         let shrunk = shrink_images(&theme);
-        assert_eq!(shrunk.background.as_ref().unwrap().background_image.as_deref(), Some("background.jpg"));
+        assert_eq!(
+            shrunk
+                .background
+                .as_ref()
+                .unwrap()
+                .background_image
+                .as_deref(),
+            Some("background.jpg")
+        );
         assert_eq!(dimensions(&shrunk.images["background.jpg"]), (940, 1200));
 
         // A JPEG logo comes back as JPEG, under the name of its new type.
@@ -1926,10 +2274,25 @@ mod tests {
         theme.images.remove("logo.png");
         theme.images.insert("logo.jpg".to_string(), logo);
         theme.logo.as_mut().unwrap().background_image = Some("logo.jpg".to_string());
-        theme.images.insert("background.jpg".to_string(), noisy_png(1200, 1200, 255));
+        theme
+            .images
+            .insert("background.jpg".to_string(), noisy_png(1200, 1200, 255));
         let shrunk = shrink_images(&theme);
-        assert_eq!(shrunk.background.as_ref().unwrap().background_image.as_deref(), Some("background.jpg"));
-        assert!(!shrunk.images.values().any(|bytes| image_extension(bytes) == Some("png")));
+        assert_eq!(
+            shrunk
+                .background
+                .as_ref()
+                .unwrap()
+                .background_image
+                .as_deref(),
+            Some("background.jpg")
+        );
+        assert!(
+            !shrunk
+                .images
+                .values()
+                .any(|bytes| image_extension(bytes) == Some("png"))
+        );
         assert_eq!(dimensions(&shrunk.images["logo.jpg"]), (960, 960));
         let read_back = from_bytes(&to_bytes(&shrunk).unwrap()).unwrap();
         assert_eq!(read_back, shrunk);
@@ -1944,7 +2307,12 @@ mod tests {
 
     /// A JPEG with an EXIF block holding `orientation`, written in either byte
     /// order, the way cameras and phones store a photo taken sideways.
-    fn jpeg_with_orientation(width: u32, height: u32, orientation: u16, big_endian: bool) -> Vec<u8> {
+    fn jpeg_with_orientation(
+        width: u32,
+        height: u32,
+        orientation: u16,
+        big_endian: bool,
+    ) -> Vec<u8> {
         let jpeg = noisy_jpeg(width, height);
         let (u16b, u32b): (fn(u16) -> [u8; 2], fn(u32) -> [u8; 4]) = if big_endian {
             (u16::to_be_bytes, u32::to_be_bytes)
@@ -1975,7 +2343,11 @@ mod tests {
     fn the_exif_orientation_is_read_in_either_byte_order() {
         assert_eq!(jpeg_orientation(&jpeg_with_orientation(8, 8, 6, false)), 6);
         assert_eq!(jpeg_orientation(&jpeg_with_orientation(8, 8, 8, true)), 8);
-        assert_eq!(jpeg_orientation(&jpeg_with_orientation(8, 8, 9, true)), 1, "not an orientation");
+        assert_eq!(
+            jpeg_orientation(&jpeg_with_orientation(8, 8, 9, true)),
+            1,
+            "not an orientation"
+        );
         assert_eq!(jpeg_orientation(JPEG), 1, "no EXIF");
         assert_eq!(jpeg_orientation(PNG), 1);
     }
@@ -1985,7 +2357,11 @@ mod tests {
     fn a_sideways_photo_is_turned_upright_before_it_is_cut() {
         let photo = jpeg_with_orientation(1200, 400, 6, false);
         let out = shrink_image(&photo, true).expect("smaller");
-        assert_eq!(dimensions(&out), (400, 511), "shown 400 x 1200, cut to 470:600");
+        assert_eq!(
+            dimensions(&out),
+            (400, 511),
+            "shown 400 x 1200, cut to 470:600"
+        );
     }
 
     #[test]
@@ -2017,7 +2393,13 @@ mod tests {
 
     fn webp_file(chunks: &[Vec<u8>]) -> Vec<u8> {
         let body = chunks.concat();
-        [b"RIFF".as_slice(), &((body.len() + 4) as u32).to_le_bytes(), b"WEBP", &body].concat()
+        [
+            b"RIFF".as_slice(),
+            &((body.len() + 4) as u32).to_le_bytes(),
+            b"WEBP",
+            &body,
+        ]
+        .concat()
     }
 
     fn u24(value: u32) -> [u8; 3] {
@@ -2033,39 +2415,71 @@ mod tests {
 
     /// The start of a lossy picture that claims `width` x `height`.
     fn vp8(width: u16, height: u16) -> Vec<u8> {
-        riff_chunk(b"VP8 ", &[[0x30, 0x01, 0x00, 0x9d, 0x01, 0x2a].as_slice(), &width.to_le_bytes(), &height.to_le_bytes()].concat())
+        riff_chunk(
+            b"VP8 ",
+            &[
+                [0x30, 0x01, 0x00, 0x9d, 0x01, 0x2a].as_slice(),
+                &width.to_le_bytes(),
+                &height.to_le_bytes(),
+            ]
+            .concat(),
+        )
     }
 
     fn vp8x(width: u32, height: u32) -> Vec<u8> {
-        riff_chunk(b"VP8X", &[[0x02, 0, 0, 0].as_slice(), &u24(width - 1), &u24(height - 1)].concat())
+        riff_chunk(
+            b"VP8X",
+            &[
+                [0x02, 0, 0, 0].as_slice(),
+                &u24(width - 1),
+                &u24(height - 1),
+            ]
+            .concat(),
+        )
     }
 
     /// A frame of an animation at `x`, `y` on the canvas, holding `picture`.
     fn anmf(x: u32, y: u32, width: u32, height: u32, picture: &[u8]) -> Vec<u8> {
-        let header = [u24(x / 2), u24(y / 2), u24(width - 1), u24(height - 1), u24(100)].concat();
+        let header = [
+            u24(x / 2),
+            u24(y / 2),
+            u24(width - 1),
+            u24(height - 1),
+            u24(100),
+        ]
+        .concat();
         riff_chunk(b"ANMF", &[header.as_slice(), &[0], picture].concat())
     }
 
     /// The two pictures of the `library-rewritten` fixture, as the theme
     /// library wrote them: a lossless and a lossy WebP of one pixel.
     const LIBRARY_VP8L: &[u8] = &[
-        0x52, 0x49, 0x46, 0x46, 0x1a, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4c, 0x0d, 0x00,
-        0x00, 0x00, 0x2f, 0x00, 0x00, 0x00, 0x10, 0x07, 0x10, 0x11, 0x11, 0x88, 0x88, 0xfe, 0x07, 0x00,
+        0x52, 0x49, 0x46, 0x46, 0x1a, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38,
+        0x4c, 0x0d, 0x00, 0x00, 0x00, 0x2f, 0x00, 0x00, 0x00, 0x10, 0x07, 0x10, 0x11, 0x11, 0x88,
+        0x88, 0xfe, 0x07, 0x00,
     ];
     const LIBRARY_VP8: &[u8] = &[
-        0x52, 0x49, 0x46, 0x46, 0x22, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20, 0x16, 0x00,
-        0x00, 0x00, 0x30, 0x01, 0x00, 0x9d, 0x01, 0x2a, 0x01, 0x00, 0x01, 0x00, 0x0e, 0xc0, 0xfe, 0x25, 0xa4, 0x00,
-        0x03, 0x70, 0x00, 0x00, 0x00, 0x00,
+        0x52, 0x49, 0x46, 0x46, 0x22, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38,
+        0x20, 0x16, 0x00, 0x00, 0x00, 0x30, 0x01, 0x00, 0x9d, 0x01, 0x2a, 0x01, 0x00, 0x01, 0x00,
+        0x0e, 0xc0, 0xfe, 0x25, 0xa4, 0x00, 0x03, 0x70, 0x00, 0x00, 0x00, 0x00,
     ];
 
     #[test]
     fn a_webp_size_is_read_from_its_chunks() {
-        let fits = |chunks: &[Vec<u8>]| small_enough_to_decode(&webp_file(chunks), MAX_SHRINK_PIXELS);
+        let fits =
+            |chunks: &[Vec<u8>]| small_enough_to_decode(&webp_file(chunks), MAX_SHRINK_PIXELS);
         assert!(small_enough_to_decode(LIBRARY_VP8L, MAX_SHRINK_PIXELS));
         assert!(small_enough_to_decode(LIBRARY_VP8, MAX_SHRINK_PIXELS));
-        assert!(fits(&[vp8x(1, 1), LIBRARY_VP8L[12..].to_vec()]), "a still picture with a canvas");
+        assert!(
+            fits(&[vp8x(1, 1), LIBRARY_VP8L[12..].to_vec()]),
+            "a still picture with a canvas"
+        );
         assert!(fits(&[vp8l(16384, 2441)]), "just under 40 million pixels");
-        assert!(fits(&[vp8x(64, 64), riff_chunk(b"ANIM", &[0; 6]), anmf(32, 32, 32, 32, &vp8l(32, 32))]));
+        assert!(fits(&[
+            vp8x(64, 64),
+            riff_chunk(b"ANIM", &[0; 6]),
+            anmf(32, 32, 32, 32, &vp8l(32, 32))
+        ]));
         for (pixels, size) in [(10_000, (100, 100)), (9_999, (100, 100))] {
             let file = webp_file(&[vp8l(size.0, size.1)]);
             assert_eq!(small_enough_to_decode(&file, pixels), pixels == 10_000);
@@ -2077,24 +2491,53 @@ mod tests {
     /// sees them.
     #[test]
     fn a_webp_that_claims_a_huge_picture_is_never_decoded() {
-        let fits = |chunks: &[Vec<u8>]| small_enough_to_decode(&webp_file(chunks), MAX_SHRINK_PIXELS);
+        let fits =
+            |chunks: &[Vec<u8>]| small_enough_to_decode(&webp_file(chunks), MAX_SHRINK_PIXELS);
         assert!(!fits(&[vp8l(16384, 16384)]));
         assert!(!fits(&[vp8(16383, 16383)]));
         assert!(!fits(&[vp8x(16384, 16384), vp8l(1, 1)]), "a huge canvas");
-        assert!(!fits(&[vp8x(1, 1), vp8l(16384, 16384)]), "a picture larger than its canvas");
-        assert!(!fits(&[vp8x(1, 1), vp8l(2, 1)]), "a picture wider than its canvas");
-        assert!(!fits(&[vp8x(64, 64), anmf(0, 0, 64, 64, &vp8l(16384, 16384))]), "a huge frame picture");
-        assert!(!fits(&[vp8x(64, 64), anmf(34, 0, 32, 32, &vp8l(32, 32))]), "a frame off the canvas");
-        assert!(!fits(&[anmf(0, 0, 1, 1, &vp8l(1, 1))]), "a frame without a canvas");
-        assert!(!fits(&[vp8x(1, 1), anmf(0, 0, 1, 1, &anmf(0, 0, 1, 1, &vp8l(1, 1)))]), "a frame in a frame");
+        assert!(
+            !fits(&[vp8x(1, 1), vp8l(16384, 16384)]),
+            "a picture larger than its canvas"
+        );
+        assert!(
+            !fits(&[vp8x(1, 1), vp8l(2, 1)]),
+            "a picture wider than its canvas"
+        );
+        assert!(
+            !fits(&[vp8x(64, 64), anmf(0, 0, 64, 64, &vp8l(16384, 16384))]),
+            "a huge frame picture"
+        );
+        assert!(
+            !fits(&[vp8x(64, 64), anmf(34, 0, 32, 32, &vp8l(32, 32))]),
+            "a frame off the canvas"
+        );
+        assert!(
+            !fits(&[anmf(0, 0, 1, 1, &vp8l(1, 1))]),
+            "a frame without a canvas"
+        );
+        assert!(
+            !fits(&[vp8x(1, 1), anmf(0, 0, 1, 1, &anmf(0, 0, 1, 1, &vp8l(1, 1)))]),
+            "a frame in a frame"
+        );
     }
 
     #[test]
     fn a_webp_whose_size_cannot_be_read_is_never_decoded() {
-        let fits = |chunks: &[Vec<u8>]| small_enough_to_decode(&webp_file(chunks), MAX_SHRINK_PIXELS);
+        let fits =
+            |chunks: &[Vec<u8>]| small_enough_to_decode(&webp_file(chunks), MAX_SHRINK_PIXELS);
         assert!(!fits(&[riff_chunk(b"VP8L", &[0x2f, 0, 0])]), "cut short");
-        assert!(!fits(&[riff_chunk(b"VP8L", &[0x2e, 0, 0, 0, 0])]), "no signature");
-        assert!(!fits(&[riff_chunk(b"VP8 ", &[0x30, 0x01, 0x00, 0, 0, 0, 1, 0, 1, 0])]), "no start code");
+        assert!(
+            !fits(&[riff_chunk(b"VP8L", &[0x2e, 0, 0, 0, 0])]),
+            "no signature"
+        );
+        assert!(
+            !fits(&[riff_chunk(
+                b"VP8 ",
+                &[0x30, 0x01, 0x00, 0, 0, 0, 1, 0, 1, 0]
+            )]),
+            "no start code"
+        );
         assert!(!fits(&[vp8(0, 10)]), "no width");
         assert!(!fits(&[riff_chunk(b"VP8X", &[0; 9])]));
         // The decoder reads on past the length the RIFF header gives.
@@ -2127,8 +2570,16 @@ mod tests {
         let mut config = AppConfig::default();
         config.enable_logo_customization = true;
         config.logo_customization.text_color = "red".to_string();
-        let theme = SharedTheme { logo: None, ..look() };
-        apply_to_config(&theme, Some(Theme::BuiltIn(BuiltInTheme::Dark)), ImportParts::ALL, &mut config);
+        let theme = SharedTheme {
+            logo: None,
+            ..look()
+        };
+        apply_to_config(
+            &theme,
+            Some(Theme::BuiltIn(BuiltInTheme::Dark)),
+            ImportParts::ALL,
+            &mut config,
+        );
         assert_eq!(config.theme, Theme::BuiltIn(BuiltInTheme::Dark));
         assert!(config.enable_logo_customization);
         assert_eq!(config.logo_customization.text_color, "red");
@@ -2152,9 +2603,17 @@ mod tests {
         let mut config = AppConfig::default();
         config.enable_logo_customization = true;
         config.logo_customization.text_color = "red".to_string();
-        let theme = SharedTheme { logo: None, ..look() };
+        let theme = SharedTheme {
+            logo: None,
+            ..look()
+        };
         let mut expected = config.clone();
-        apply_to_config(&theme, Some(Theme::BuiltIn(BuiltInTheme::Dark)), ImportParts::ALL, &mut config);
+        apply_to_config(
+            &theme,
+            Some(Theme::BuiltIn(BuiltInTheme::Dark)),
+            ImportParts::ALL,
+            &mut config,
+        );
 
         expected.theme = Theme::BuiltIn(BuiltInTheme::Dark);
         expected.enable_background_customization = true;
@@ -2168,37 +2627,95 @@ mod tests {
         let mine = my_config();
 
         let mut config = mine.clone();
-        let parts = ImportParts { logo: false, ..ImportParts::ALL };
-        apply_to_config(&theme, Some(Theme::Custom("night".to_string())), parts, &mut config);
-        assert_eq!(config.enable_logo_customization, mine.enable_logo_customization);
+        let parts = ImportParts {
+            logo: false,
+            ..ImportParts::ALL
+        };
+        apply_to_config(
+            &theme,
+            Some(Theme::Custom("night".to_string())),
+            parts,
+            &mut config,
+        );
+        assert_eq!(
+            config.enable_logo_customization,
+            mine.enable_logo_customization
+        );
         assert_eq!(config.logo_customization, mine.logo_customization);
         assert_eq!(config.theme, Theme::Custom("night".to_string()));
-        assert_eq!(config.background_customization, theme.background.clone().unwrap());
+        assert_eq!(
+            config.background_customization,
+            theme.background.clone().unwrap()
+        );
 
         let mut config = mine.clone();
-        let parts = ImportParts { colors: false, ..ImportParts::ALL };
+        let parts = ImportParts {
+            colors: false,
+            ..ImportParts::ALL
+        };
         apply_to_config(&theme, None, parts, &mut config);
         assert_eq!(config.theme, mine.theme);
-        apply_to_config(&theme, Some(Theme::Custom("night".to_string())), parts, &mut config);
-        assert_eq!(config.theme, mine.theme, "unticked colours stay even when a choice is passed");
+        apply_to_config(
+            &theme,
+            Some(Theme::Custom("night".to_string())),
+            parts,
+            &mut config,
+        );
+        assert_eq!(
+            config.theme, mine.theme,
+            "unticked colours stay even when a choice is passed"
+        );
 
         let mut config = mine.clone();
-        let none = ImportParts { colors: false, logo: false, background: false };
-        apply_to_config(&theme, Some(Theme::Custom("night".to_string())), none, &mut config);
+        let none = ImportParts {
+            colors: false,
+            logo: false,
+            background: false,
+        };
+        apply_to_config(
+            &theme,
+            Some(Theme::Custom("night".to_string())),
+            none,
+            &mut config,
+        );
         assert_eq!(config, mine);
     }
 
     #[test]
     fn a_ticked_absent_part_leaves_yours_on_or_off() {
-        let theme = SharedTheme { logo: None, background: None, ..look() };
+        let theme = SharedTheme {
+            logo: None,
+            background: None,
+            ..look()
+        };
         let mine = my_config();
         let mut config = mine.clone();
-        apply_to_config(&theme, None, ImportParts { colors: false, ..ImportParts::ALL }, &mut config);
+        apply_to_config(
+            &theme,
+            None,
+            ImportParts {
+                colors: false,
+                ..ImportParts::ALL
+            },
+            &mut config,
+        );
         assert_eq!(config, mine, "yours on stays on");
 
-        let off = AppConfig { enable_logo_customization: false, enable_background_customization: false, ..mine };
+        let off = AppConfig {
+            enable_logo_customization: false,
+            enable_background_customization: false,
+            ..mine
+        };
         let mut config = off.clone();
-        apply_to_config(&theme, None, ImportParts { colors: false, ..ImportParts::ALL }, &mut config);
+        apply_to_config(
+            &theme,
+            None,
+            ImportParts {
+                colors: false,
+                ..ImportParts::ALL
+            },
+            &mut config,
+        );
         assert_eq!(config, off, "yours off stays off");
     }
 
@@ -2223,7 +2740,11 @@ mod tests {
 
         // A part the theme does not have: importing leaves yours on, while a
         // saved theme is put on whole and switches it off, keeping its settings.
-        let theme = SharedTheme { logo: None, background: None, ..look() };
+        let theme = SharedTheme {
+            logo: None,
+            background: None,
+            ..look()
+        };
         let mut imported = mine.clone();
         apply_to_config(&theme, Some(night.clone()), ImportParts::ALL, &mut imported);
         assert!(imported.enable_logo_customization && imported.enable_background_customization);
@@ -2231,8 +2752,14 @@ mod tests {
         look_of(&theme).write_to(night.clone(), &mut saved);
         assert_eq!(saved.theme, night);
         assert!(!saved.enable_logo_customization && !saved.enable_background_customization);
-        assert_eq!(saved.logo_customization, mine.logo_customization, "the logo settings wait for later");
-        assert_eq!(saved.background_customization, mine.background_customization);
+        assert_eq!(
+            saved.logo_customization, mine.logo_customization,
+            "the logo settings wait for later"
+        );
+        assert_eq!(
+            saved.background_customization,
+            mine.background_customization
+        );
     }
 
     #[test]
@@ -2244,14 +2771,32 @@ mod tests {
         // The colours are on screen through the palette they became.
         let night = Theme::Custom(themes.import_theme("Night", css).unwrap());
         let mine = my_config();
-        for theme in [look(), SharedTheme { logo: None, ..look() }, SharedTheme { background: None, ..look() }] {
+        for theme in [
+            look(),
+            SharedTheme {
+                logo: None,
+                ..look()
+            },
+            SharedTheme {
+                background: None,
+                ..look()
+            },
+        ] {
             for colors in [true, false] {
                 for logo in [true, false] {
                     for background in [true, false] {
-                        let parts = ImportParts { colors, logo, background };
+                        let parts = ImportParts {
+                            colors,
+                            logo,
+                            background,
+                        };
                         let mut config = mine.clone();
                         apply_to_config(&theme, Some(night.clone()), parts, &mut config);
-                        let shown = after_import(&Look::from_config(&mine, &themes), look_of(&theme), parts);
+                        let shown = after_import(
+                            &Look::from_config(&mine, &themes),
+                            look_of(&theme),
+                            parts,
+                        );
                         assert_eq!(shown, Look::from_config(&config, &themes), "{:?}", parts);
                     }
                 }
@@ -2262,12 +2807,25 @@ mod tests {
     #[test]
     fn only_the_parts_a_look_has_can_be_ticked() {
         assert_eq!(look().parts(), ImportParts::ALL);
-        let theme = SharedTheme { logo: None, ..look() };
-        assert_eq!(theme.parts(), ImportParts { logo: false, ..ImportParts::ALL });
+        let theme = SharedTheme {
+            logo: None,
+            ..look()
+        };
+        assert_eq!(
+            theme.parts(),
+            ImportParts {
+                logo: false,
+                ..ImportParts::ALL
+            }
+        );
         assert_eq!(ImportParts::ALL.within(theme.parts()), theme.parts());
 
         // Unticking the colours of a look with only colours leaves nothing to use.
-        let colors_only = SharedTheme { logo: None, background: None, ..look() };
+        let colors_only = SharedTheme {
+            logo: None,
+            background: None,
+            ..look()
+        };
         let ticked = ImportParts::ALL.with(Part::Colors, false);
         assert!(ticked.any());
         assert!(!ticked.within(colors_only.parts()).any());
@@ -2276,12 +2834,18 @@ mod tests {
     #[test]
     fn unticked_parts_bring_no_images() {
         let mut theme = look();
-        theme.keep_parts(ImportParts { background: false, ..ImportParts::ALL });
+        theme.keep_parts(ImportParts {
+            background: false,
+            ..ImportParts::ALL
+        });
         assert_eq!(theme.background, None);
         assert_eq!(theme.images.keys().collect::<Vec<_>>(), ["logo.png"]);
 
         let mut theme = look();
-        theme.keep_parts(ImportParts { logo: false, ..ImportParts::ALL });
+        theme.keep_parts(ImportParts {
+            logo: false,
+            ..ImportParts::ALL
+        });
         assert_eq!(theme.logo, None);
         assert_eq!(theme.images.keys().collect::<Vec<_>>(), ["background.jpg"]);
 
@@ -2289,7 +2853,10 @@ mod tests {
         let mut theme = look();
         theme.background.as_mut().unwrap().background_image = Some("logo.png".to_string());
         theme.images.remove("background.jpg");
-        theme.keep_parts(ImportParts { logo: false, ..ImportParts::ALL });
+        theme.keep_parts(ImportParts {
+            logo: false,
+            ..ImportParts::ALL
+        });
         assert_eq!(theme.images.keys().collect::<Vec<_>>(), ["logo.png"]);
 
         let mut theme = look();
@@ -2306,13 +2873,20 @@ mod tests {
         assert_eq!(theme.logo_label(), Some("Logo with images"));
         assert_eq!(theme.background_label(), Some("Background image"));
 
-        let mut theme = SharedTheme { colors: SharedColors::BuiltIn(BuiltInTheme::Synthwave), background: None, ..look() };
+        let mut theme = SharedTheme {
+            colors: SharedColors::BuiltIn(BuiltInTheme::Synthwave),
+            background: None,
+            ..look()
+        };
         theme.logo.as_mut().unwrap().use_background_image = false;
         assert_eq!(theme.colors_label(), "Synthwave");
         assert_eq!(theme.logo_label(), Some("Logo style"));
         assert_eq!(theme.background_label(), None);
 
-        theme.background = Some(BackgroundCustomization { use_image: false, ..look().background.unwrap() });
+        theme.background = Some(BackgroundCustomization {
+            use_image: false,
+            ..look().background.unwrap()
+        });
         assert_eq!(theme.background_label(), Some("Background color"));
     }
 
@@ -2322,9 +2896,18 @@ mod tests {
         let mut config = AppConfig::default();
         config.enable_logo_customization = true;
         let [colors, logo, background] = checklist(&theme, &config);
-        assert_eq!((colors.part, colors.label.as_str(), colors.note), (Part::Colors, "Colors: Custom colors", None));
-        assert_eq!((logo.part, logo.label.as_str(), logo.note), (Part::Logo, "Logo with images", Some("Replaces your logo")));
-        assert_eq!((background.part, background.label.as_str(), background.note), (Part::Background, "Background image", None));
+        assert_eq!(
+            (colors.part, colors.label.as_str(), colors.note),
+            (Part::Colors, "Colors: Custom colors", None)
+        );
+        assert_eq!(
+            (logo.part, logo.label.as_str(), logo.note),
+            (Part::Logo, "Logo with images", Some("Replaces your logo"))
+        );
+        assert_eq!(
+            (background.part, background.label.as_str(), background.note),
+            (Part::Background, "Background image", None)
+        );
 
         config.enable_logo_customization = false;
         config.enable_background_customization = true;
@@ -2338,7 +2921,10 @@ mod tests {
         // The library listed a logo (`has_logo: true`), but the file it served
         // has none. The checklist only ever reads the file.
         let dir = temp_dir("library");
-        let mut theme = SharedTheme { logo: None, ..look() };
+        let mut theme = SharedTheme {
+            logo: None,
+            ..look()
+        };
         let [_, logo, _] = checklist(&theme, &my_config());
         assert_eq!(logo.label, "Logo");
         assert!(!logo.in_theme);
@@ -2346,12 +2932,26 @@ mod tests {
 
         theme.keep_parts(ImportParts::ALL);
         let created = install_images_in(&mut theme, &dir, &owned_list(&dir)).unwrap();
-        let background = theme.background.as_ref().unwrap().background_image.clone().unwrap();
-        assert_eq!(created, [dir.join(background.trim_start_matches("/custom-images/"))], "no logo image is saved");
+        let background = theme
+            .background
+            .as_ref()
+            .unwrap()
+            .background_image
+            .clone()
+            .unwrap();
+        assert_eq!(
+            created,
+            [dir.join(background.trim_start_matches("/custom-images/"))],
+            "no logo image is saved"
+        );
         let mut config = my_config();
         apply_to_config(&theme, None, ImportParts::ALL, &mut config);
         assert!(config.enable_logo_customization);
-        assert_eq!(config.logo_customization, my_config().logo_customization, "nothing of a logo is put on");
+        assert_eq!(
+            config.logo_customization,
+            my_config().logo_customization,
+            "nothing of a logo is put on"
+        );
         let _ = std::fs::remove_dir_all(&dir);
 
         // The library said there is no logo (`has_logo: false`), but the file
@@ -2365,11 +2965,19 @@ mod tests {
     #[test]
     fn parts_are_ticked_one_at_a_time() {
         let parts = ImportParts::ALL.with(Part::Logo, false);
-        assert_eq!(parts, ImportParts { logo: false, ..ImportParts::ALL });
+        assert_eq!(
+            parts,
+            ImportParts {
+                logo: false,
+                ..ImportParts::ALL
+            }
+        );
         assert!(!parts.has(Part::Logo) && parts.has(Part::Colors) && parts.has(Part::Background));
         assert!(parts.any());
 
-        let none = parts.with(Part::Colors, false).with(Part::Background, false);
+        let none = parts
+            .with(Part::Colors, false)
+            .with(Part::Background, false);
         assert!(!none.any(), "nothing ticked leaves nothing to use");
         assert!(none.with(Part::Background, true).any());
     }
@@ -2377,19 +2985,32 @@ mod tests {
     #[test]
     fn the_look_on_screen_reads_custom_colors_from_the_list() {
         let mut themes = ThemesConfig::default();
-        let id = themes.import_theme("Night", "--color-primary: red;").unwrap();
+        let id = themes
+            .import_theme("Night", "--color-primary: red;")
+            .unwrap();
         let mut config = my_config();
         config.theme = Theme::Custom(id);
         config.enable_background_customization = false;
 
         let look = Look::from_config(&config, &themes);
-        assert_eq!(look.colors, LookColors::Known(SharedColors::Custom { css: "--color-primary: red;".to_string() }));
+        assert_eq!(
+            look.colors,
+            LookColors::Known(SharedColors::Custom {
+                css: "--color-primary: red;".to_string()
+            })
+        );
         assert_eq!(look.logo, Some(config.logo_customization.clone()));
-        assert_eq!(look.background, None, "a part that is off is not in the look");
+        assert_eq!(
+            look.background, None,
+            "a part that is off is not in the look"
+        );
 
         config.theme = Theme::BuiltIn(BuiltInTheme::Dark);
         let look = Look::from_config(&config, &themes);
-        assert_eq!(look.colors, LookColors::Known(SharedColors::BuiltIn(BuiltInTheme::Dark)));
+        assert_eq!(
+            look.colors,
+            LookColors::Known(SharedColors::BuiltIn(BuiltInTheme::Dark))
+        );
     }
 
     #[test]
@@ -2411,7 +3032,12 @@ mod tests {
         );
 
         config.theme = Theme::BuiltIn(BuiltInTheme::Dark);
-        let shared = gather("Mine", &Look::from_config(&config, &ThemesConfig::default())).await.unwrap();
+        let shared = gather(
+            "Mine",
+            &Look::from_config(&config, &ThemesConfig::default()),
+        )
+        .await
+        .unwrap();
         assert_eq!(shared.colors, SharedColors::BuiltIn(BuiltInTheme::Dark));
         assert_eq!(shared.logo, Some(config.logo_customization.clone()));
     }
@@ -2419,7 +3045,9 @@ mod tests {
     #[test]
     fn a_shared_name_says_theme_not_look() {
         let mut themes = ThemesConfig::default();
-        let id = themes.import_theme("Night", "--color-primary: red;").unwrap();
+        let id = themes
+            .import_theme("Night", "--color-primary: red;")
+            .unwrap();
         let mut config = my_config();
 
         config.theme = Theme::BuiltIn(BuiltInTheme::Dark);
@@ -2432,7 +3060,8 @@ mod tests {
 
     /// An empty folder of its own under the system temp folder.
     fn temp_dir(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("mechvibes-theme-{}-{}", name, uuid::Uuid::new_v4()));
+        let dir =
+            std::env::temp_dir().join(format!("mechvibes-theme-{}-{}", name, uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -2446,15 +3075,39 @@ mod tests {
     #[test]
     fn installing_reports_only_files_it_created() {
         let dir = temp_dir("install");
-        let (in_use, _) = crate::utils::custom_images::save_in(&dir, &owned_list(&dir), PNG, None).unwrap();
+        let (in_use, _) =
+            crate::utils::custom_images::save_in(&dir, &owned_list(&dir), PNG, None).unwrap();
 
         let mut theme = look();
         let created = install_images_in(&mut theme, &dir, &owned_list(&dir)).unwrap();
-        let logo = theme.logo.as_ref().unwrap().background_image.clone().unwrap();
-        let background = theme.background.as_ref().unwrap().background_image.clone().unwrap();
-        assert_eq!(logo, format!("/custom-images/{}", in_use), "the same image is not saved again");
-        assert!(background.starts_with("/custom-images/img-") && background.ends_with(".jpg"), "{}", background);
-        assert_eq!(created, [dir.join(background.trim_start_matches("/custom-images/"))]);
+        let logo = theme
+            .logo
+            .as_ref()
+            .unwrap()
+            .background_image
+            .clone()
+            .unwrap();
+        let background = theme
+            .background
+            .as_ref()
+            .unwrap()
+            .background_image
+            .clone()
+            .unwrap();
+        assert_eq!(
+            logo,
+            format!("/custom-images/{}", in_use),
+            "the same image is not saved again"
+        );
+        assert!(
+            background.starts_with("/custom-images/img-") && background.ends_with(".jpg"),
+            "{}",
+            background
+        );
+        assert_eq!(
+            created,
+            [dir.join(background.trim_start_matches("/custom-images/"))]
+        );
         assert!(theme.images.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2468,7 +3121,10 @@ mod tests {
             from_bytes(bytes).unwrap().fingerprint(),
             "the same file read twice"
         );
-        assert_ne!(from_bytes(bytes).unwrap().fingerprint(), theme.fingerprint());
+        assert_ne!(
+            from_bytes(bytes).unwrap().fingerprint(),
+            theme.fingerprint()
+        );
 
         // The same picture under another name inside the file.
         let mut renamed = look();
@@ -2478,7 +3134,9 @@ mod tests {
         assert_eq!(renamed.fingerprint(), theme.fingerprint());
 
         let mut other_picture = look();
-        other_picture.images.insert("logo.png".to_string(), [PNG, b"!"].concat());
+        other_picture
+            .images
+            .insert("logo.png".to_string(), [PNG, b"!"].concat());
         assert_ne!(other_picture.fingerprint(), theme.fingerprint());
 
         let mut other_name = look();
@@ -2486,26 +3144,33 @@ mod tests {
         assert_ne!(other_name.fingerprint(), theme.fingerprint());
 
         let mut fewer_parts = look();
-        fewer_parts.keep_parts(ImportParts { background: false, ..ImportParts::ALL });
+        fewer_parts.keep_parts(ImportParts {
+            background: false,
+            ..ImportParts::ALL
+        });
         assert_ne!(fewer_parts.fingerprint(), theme.fingerprint());
     }
 
     #[test]
     fn undoing_an_import_keeps_an_image_already_in_use() {
         let dir = temp_dir("undo");
-        let (in_use, _) = crate::utils::custom_images::save_in(&dir, &owned_list(&dir), PNG, None).unwrap();
+        let (in_use, _) =
+            crate::utils::custom_images::save_in(&dir, &owned_list(&dir), PNG, None).unwrap();
 
         let mut theme = look();
         let created = install_images_in(&mut theme, &dir, &owned_list(&dir)).unwrap();
         remove_images(&created);
         assert_eq!(std::fs::read(dir.join(&in_use)).unwrap(), PNG);
-        let left: Vec<_> = std::fs
-            ::read_dir(&dir)
+        let left: Vec<_> = std::fs::read_dir(&dir)
             .unwrap()
             .map(|entry| entry.unwrap().path())
             .filter(|path| *path != owned_list(&dir))
             .collect();
-        assert_eq!(left, [dir.join(&in_use)], "only the image that was there before");
+        assert_eq!(
+            left,
+            [dir.join(&in_use)],
+            "only the image that was there before"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2514,7 +3179,10 @@ mod tests {
         let dir = temp_dir("folder");
         let folder = dir.join("looks-like-a.mvtheme");
         std::fs::create_dir_all(&folder).unwrap();
-        assert_eq!(open(&folder).unwrap_err(), "This is not a Mechvibes theme file.");
+        assert_eq!(
+            open(&folder).unwrap_err(),
+            "This is not a Mechvibes theme file."
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2523,9 +3191,15 @@ mod tests {
     fn a_pipe_is_refused_without_waiting_for_a_writer() {
         let dir = temp_dir("pipe");
         let pipe = dir.join("cool.mvtheme");
-        let made = std::process::Command::new("mkfifo").arg(&pipe).status().unwrap();
+        let made = std::process::Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .unwrap();
         assert!(made.success());
-        assert_eq!(open(&pipe).unwrap_err(), "This is not a Mechvibes theme file.");
+        assert_eq!(
+            open(&pipe).unwrap_err(),
+            "This is not a Mechvibes theme file."
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2539,14 +3213,20 @@ mod tests {
             share_target(&dir.join("Neon v1.2")).unwrap(),
             (dir.join("Neon v1.2.mvtheme"), "Neon v1.2".to_string())
         );
-        assert!(share_target(&dir.join("notes")).is_err(), "the dialog never asked about notes.mvtheme");
+        assert!(
+            share_target(&dir.join("notes")).is_err(),
+            "the dialog never asked about notes.mvtheme"
+        );
         // A name the dialog showed with its extension was already asked about.
         assert_eq!(
             share_target(&dir.join("notes.mvtheme")).unwrap(),
             (dir.join("notes.mvtheme"), "notes".to_string())
         );
         assert_eq!(share_target(&dir.join("Night.MVTHEME")).unwrap().1, "Night");
-        assert_eq!(std::fs::read(dir.join("Neon v1.mvtheme")).unwrap(), b"another theme");
+        assert_eq!(
+            std::fs::read(dir.join("Neon v1.mvtheme")).unwrap(),
+            b"another theme"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2554,7 +3234,10 @@ mod tests {
     fn a_file_over_the_limit_is_refused_without_reading_it_all() {
         let dir = temp_dir("large");
         let path = dir.join("large.mvtheme");
-        std::fs::File::create(&path).unwrap().set_len(MAX_FILE_BYTES * 4).unwrap();
+        std::fs::File::create(&path)
+            .unwrap()
+            .set_len(MAX_FILE_BYTES * 4)
+            .unwrap();
         assert_eq!(open(&path).unwrap_err(), "This theme file is too large.");
 
         let theme = look();

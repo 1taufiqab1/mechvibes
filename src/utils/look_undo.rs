@@ -8,7 +8,7 @@
 //! once something else changed it, going back would throw that change away.
 
 use crate::libs::theme::Theme;
-use crate::state::config::{ AppConfig, BackgroundCustomization, LogoCustomization };
+use crate::state::config::{AppConfig, BackgroundCustomization, LogoCustomization};
 use std::sync::Mutex;
 
 /// The config fields a theme can change, and the saved theme the look
@@ -122,7 +122,11 @@ mod tests {
         let mut changed = after.clone();
         changed.enable_logo = false;
         assert_eq!(last.take_undo(&changed), None);
-        assert_eq!(last.take_undo(&after), None, "the step is gone once the look moved on");
+        assert_eq!(
+            last.take_undo(&after),
+            None,
+            "the step is gone once the look moved on"
+        );
     }
 
     #[test]
@@ -139,7 +143,10 @@ mod tests {
         let (before, after) = looks();
         let mut last = UndoStep::default();
         assert!(last.remember(before.clone(), after.clone()));
-        assert!(!last.remember(after.clone(), after.clone()), "a second click on the same look");
+        assert!(
+            !last.remember(after.clone(), after.clone()),
+            "a second click on the same look"
+        );
         assert_eq!(last.take_undo(&after), Some(before));
     }
 

@@ -1,11 +1,11 @@
 use crate::state::paths;
 use crate::state::soundpack::SoundPack;
-use crate::state::soundpack::{ SoundpackCache, SoundpackMetadata };
+use crate::state::soundpack::{SoundpackCache, SoundpackMetadata};
 use std::path::{Component, Path};
 use std::sync::Arc;
 
 use super::audio_context::AudioContext;
-use super::engine::{ AudioCommand, EngineState };
+use super::engine::{AudioCommand, EngineState};
 
 /// Determine soundpack type based on the soundpack path
 fn determine_soundpack_type(soundpack_id: &str) -> crate::state::soundpack::SoundpackType {
@@ -41,7 +41,7 @@ pub fn load_keyboard_soundpack(context: &AudioContext, soundpack_id: &str) -> Re
 pub fn load_keyboard_soundpack_with_cache_control(
     context: &AudioContext,
     soundpack_id: &str,
-    update_cache_on_error: bool
+    update_cache_on_error: bool,
 ) -> Result<(), String> {
     // An empty id means the config has no pack for this slot - a hand-edited
     // or freshly created config, not an error. Nothing to load, and nothing is
@@ -68,7 +68,7 @@ pub fn load_mouse_soundpack(context: &AudioContext, soundpack_id: &str) -> Resul
 pub fn load_mouse_soundpack_with_cache_control(
     context: &AudioContext,
     soundpack_id: &str,
-    update_cache_on_error: bool
+    update_cache_on_error: bool,
 ) -> Result<(), String> {
     // See the keyboard loader: an empty slot is tolerated, not unloaded.
     if soundpack_id.is_empty() {
@@ -105,31 +105,27 @@ type DecodedAudio = (Vec<f32>, u16, u32);
 fn load_audio_file(
     soundpack_path: &str,
     soundpack: &mut SoundPack,
-    device_rate: Option<u32>
+    device_rate: Option<u32>,
 ) -> Result<(DecodedAudio, DecodedAudio), String> {
     let (samples, channels, file_rate) = if soundpack.definition_method == "multi" {
         decode_multi_pack(soundpack_path, soundpack, device_rate)?
     } else {
-        let audio_file = soundpack.audio_file
+        let audio_file = soundpack
+            .audio_file
             .as_ref()
             .ok_or_else(|| "No audio_file field in soundpack config".to_string())?;
         let sound_file_path = pack_file_path(soundpack_path, audio_file)?;
 
         // Use Symphonia for audio loading instead of Rodio
-        load_audio_with_symphonia(&sound_file_path).map_err(|e|
-            format!("Failed to load audio: {}", e)
-        )?
+        load_audio_with_symphonia(&sound_file_path)
+            .map_err(|e| format!("Failed to load audio: {}", e))?
     };
 
     match device_rate {
         Some(device_rate) if device_rate != file_rate => {
             let start = std::time::Instant::now();
-            let resampled = super::resampler::resample_interleaved(
-                &samples,
-                channels,
-                file_rate,
-                device_rate
-            );
+            let resampled =
+                super::resampler::resample_interleaved(&samples, channels, file_rate, device_rate);
             crate::always_print!(
                 "🔁 Resampled soundpack audio {}Hz -> {}Hz in {:.1}ms",
                 file_rate,
@@ -158,9 +154,11 @@ fn pack_file_path(soundpack_path: &str, file: &str) -> Result<String, String> {
     }
 
     let relative = Path::new(file);
-    if relative.is_absolute() || relative.components().any(|component| {
-        !matches!(component, Component::Normal(_) | Component::CurDir)
-    }) {
+    if relative.is_absolute()
+        || relative
+            .components()
+            .any(|component| !matches!(component, Component::Normal(_) | Component::CurDir))
+    {
         return Err("Soundpack audio path must stay relative to its package".to_string());
     }
 
@@ -181,7 +179,10 @@ fn pack_file_path(soundpack_path: &str, file: &str) -> Result<String, String> {
 
 /// The file a key of a "multi" pack plays from: its own, or the pack's
 /// `audio_file` when it names none. An empty name counts as none.
-fn multi_key_file<'a>(key_file: Option<&'a String>, pack_file: Option<&'a String>) -> Option<&'a String> {
+fn multi_key_file<'a>(
+    key_file: Option<&'a String>,
+    pack_file: Option<&'a String>,
+) -> Option<&'a String> {
     let named = |file: &&String| !file.trim().is_empty();
     key_file.filter(named).or(pack_file.filter(named))
 }
@@ -202,9 +203,10 @@ struct Placement {
 fn decode_multi_pack(
     soundpack_path: &str,
     soundpack: &mut SoundPack,
-    device_rate: Option<u32>
+    device_rate: Option<u32>,
 ) -> Result<DecodedAudio, String> {
-    let mut files: Vec<String> = soundpack.definitions
+    let mut files: Vec<String> = soundpack
+        .definitions
         .values()
         .filter_map(|key_def| {
             multi_key_file(key_def.audio_file.as_ref(), soundpack.audio_file.as_ref()).cloned()
@@ -221,20 +223,26 @@ fn decode_multi_pack(
         let audio_path = match pack_file_path(soundpack_path, &file) {
             Ok(path) => path,
             Err(e) => {
-                crate::always_eprint!("⚠️  {}: rejected audio path {}: {}", soundpack.name, file, e);
+                crate::always_eprint!(
+                    "⚠️  {}: rejected audio path {}: {}",
+                    soundpack.name,
+                    file,
+                    e
+                );
                 continue;
             }
         };
 
         match load_audio_with_symphonia(&audio_path) {
             Ok(audio) => decoded.push((file, audio)),
-            Err(e) => crate::always_eprint!("⚠️  {}: could not load {}: {}", soundpack.name, file, e),
+            Err(e) => {
+                crate::always_eprint!("⚠️  {}: could not load {}: {}", soundpack.name, file, e)
+            }
         }
     }
 
-    let (combined, placements) = combine_decoded(decoded, device_rate).ok_or_else(||
-        "None of the pack's audio files could be loaded".to_string()
-    )?;
+    let (combined, placements) = combine_decoded(decoded, device_rate)
+        .ok_or_else(|| "None of the pack's audio files could be loaded".to_string())?;
     place_multi_timings(soundpack, &placements);
     Ok(combined)
 }
@@ -247,7 +255,7 @@ fn decode_multi_pack(
 /// has nothing left to do.
 fn combine_decoded(
     files: Vec<(String, DecodedAudio)>,
-    device_rate: Option<u32>
+    device_rate: Option<u32>,
 ) -> Option<(DecodedAudio, std::collections::HashMap<String, Placement>)> {
     let channels = files
         .iter()
@@ -267,17 +275,21 @@ fn combine_decoded(
     let mut placements = std::collections::HashMap::new();
     for (file, (samples, from_channels, from_rate)) in files {
         let start = combined.len() / (channels as usize);
-        combined.extend(
-            crate::utils::config_converter::convert_audio_format(
-                &samples,
-                from_channels,
-                from_rate,
-                channels,
-                rate
-            )
-        );
+        combined.extend(crate::utils::config_converter::convert_audio_format(
+            &samples,
+            from_channels,
+            from_rate,
+            channels,
+            rate,
+        ));
         let end = combined.len() / (channels as usize);
-        placements.insert(file, Placement { offset: to_ms(start), duration: to_ms(end - start) });
+        placements.insert(
+            file,
+            Placement {
+                offset: to_ms(start),
+                duration: to_ms(end - start),
+            },
+        );
     }
     Some(((combined, channels, rate), placements))
 }
@@ -292,13 +304,13 @@ fn combine_decoded(
 ///   dropped, so it stays silent instead of playing some other key's sound.
 fn place_multi_timings(
     soundpack: &mut SoundPack,
-    placements: &std::collections::HashMap<String, Placement>
+    placements: &std::collections::HashMap<String, Placement>,
 ) {
     let pack_file = soundpack.audio_file.clone();
     soundpack.definitions.retain(|_, key_def| {
-        let Some(place) = multi_key_file(key_def.audio_file.as_ref(), pack_file.as_ref()).and_then(
-            |file| placements.get(file)
-        ) else {
+        let Some(place) = multi_key_file(key_def.audio_file.as_ref(), pack_file.as_ref())
+            .and_then(|file| placements.get(file))
+        else {
             return false;
         };
         if key_def.timing.is_empty() {
@@ -319,18 +331,17 @@ fn place_multi_timings(
 
 /// Load audio file using Symphonia for consistent duration detection
 fn load_audio_with_symphonia(file_path: &str) -> Result<(Vec<f32>, u16, u32), String> {
-    use symphonia::core::audio::{ AudioBufferRef, Signal };
-    use symphonia::core::codecs::{ DecoderOptions, CODEC_TYPE_NULL };
+    use std::fs::File;
+    use symphonia::core::audio::{AudioBufferRef, Signal};
+    use symphonia::core::codecs::{CODEC_TYPE_NULL, DecoderOptions};
     use symphonia::core::formats::FormatOptions;
     use symphonia::core::io::MediaSourceStream;
     use symphonia::core::meta::MetadataOptions;
     use symphonia::core::probe::Hint;
-    use std::fs::File;
 
     // First, check if file exists and has content
-    let metadata = std::fs
-        ::metadata(file_path)
-        .map_err(|e| format!("Failed to get file metadata: {}", e))?;
+    let metadata =
+        std::fs::metadata(file_path).map_err(|e| format!("Failed to get file metadata: {}", e))?;
     if metadata.len() == 0 {
         return Err(format!("Audio file is empty: {}", file_path));
     }
@@ -347,8 +358,7 @@ fn load_audio_with_symphonia(file_path: &str) -> Result<(Vec<f32>, u16, u32), St
     let meta_opts: MetadataOptions = Default::default();
     let fmt_opts: FormatOptions = Default::default();
 
-    let probed = symphonia::default
-        ::get_probe()
+    let probed = symphonia::default::get_probe()
         .format(&hint, mss, &fmt_opts, &meta_opts)
         .map_err(|e| {
             format!(
@@ -367,8 +377,7 @@ fn load_audio_with_symphonia(file_path: &str) -> Result<(Vec<f32>, u16, u32), St
         .ok_or("No supported audio tracks found")?;
 
     let dec_opts: DecoderOptions = Default::default();
-    let mut decoder = symphonia::default
-        ::get_codecs()
+    let mut decoder = symphonia::default::get_codecs()
         .make(&track.codec_params, &dec_opts)
         .map_err(|e| format!("Failed to create decoder: {}", e))?;
 
@@ -458,8 +467,8 @@ fn load_audio_with_symphonia(file_path: &str) -> Result<(Vec<f32>, u16, u32), St
                         if channels == 1 {
                             for &sample in buf.chan(0) {
                                 samples.push(
-                                    ((sample as f32) - (u32::MAX as f32) / 2.0) /
-                                        ((u32::MAX as f32) / 2.0)
+                                    ((sample as f32) - (u32::MAX as f32) / 2.0)
+                                        / ((u32::MAX as f32) / 2.0),
                                 );
                             }
                         } else {
@@ -471,12 +480,12 @@ fn load_audio_with_symphonia(file_path: &str) -> Result<(Vec<f32>, u16, u32), St
                             };
                             for (left, right) in left_chan.iter().zip(right_chan.iter()) {
                                 samples.push(
-                                    ((*left as f32) - (u32::MAX as f32) / 2.0) /
-                                        ((u32::MAX as f32) / 2.0)
+                                    ((*left as f32) - (u32::MAX as f32) / 2.0)
+                                        / ((u32::MAX as f32) / 2.0),
                                 );
                                 samples.push(
-                                    ((*right as f32) - (u32::MAX as f32) / 2.0) /
-                                        ((u32::MAX as f32) / 2.0)
+                                    ((*right as f32) - (u32::MAX as f32) / 2.0)
+                                        / ((u32::MAX as f32) / 2.0),
                                 );
                             }
                         }
@@ -485,8 +494,8 @@ fn load_audio_with_symphonia(file_path: &str) -> Result<(Vec<f32>, u16, u32), St
                         if channels == 1 {
                             for &sample in buf.chan(0) {
                                 samples.push(
-                                    ((sample as f32) - (u16::MAX as f32) / 2.0) /
-                                        ((u16::MAX as f32) / 2.0)
+                                    ((sample as f32) - (u16::MAX as f32) / 2.0)
+                                        / ((u16::MAX as f32) / 2.0),
                                 );
                             }
                         } else {
@@ -498,12 +507,12 @@ fn load_audio_with_symphonia(file_path: &str) -> Result<(Vec<f32>, u16, u32), St
                             };
                             for (left, right) in left_chan.iter().zip(right_chan.iter()) {
                                 samples.push(
-                                    ((*left as f32) - (u16::MAX as f32) / 2.0) /
-                                        ((u16::MAX as f32) / 2.0)
+                                    ((*left as f32) - (u16::MAX as f32) / 2.0)
+                                        / ((u16::MAX as f32) / 2.0),
                                 );
                                 samples.push(
-                                    ((*right as f32) - (u16::MAX as f32) / 2.0) /
-                                        ((u16::MAX as f32) / 2.0)
+                                    ((*right as f32) - (u16::MAX as f32) / 2.0)
+                                        / ((u16::MAX as f32) / 2.0),
                                 );
                             }
                         }
@@ -656,12 +665,16 @@ fn relative_soundpack_id(soundpack_path: &str, roots: &[String]) -> String {
         .collect();
     tail.reverse();
 
-    if tail.is_empty() { "unknown".to_string() } else { tail.join("/") }
+    if tail.is_empty() {
+        "unknown".to_string()
+    } else {
+        tail.join("/")
+    }
 }
 
 fn create_soundpack_metadata(
     soundpack_path: &str,
-    soundpack: &SoundPack
+    soundpack: &SoundPack,
 ) -> Result<SoundpackMetadata, String> {
     // Extract the soundpack ID from the full path
     // e.g., "/path/to/soundpacks/keyboard/Apex by teia" -> "keyboard/Apex by teia"
@@ -677,13 +690,12 @@ fn create_soundpack_metadata(
 
     // Get file metadata
     let last_modified = match std::fs::metadata(soundpack_path) {
-        Ok(metadata) =>
-            metadata
-                .modified()
-                .unwrap_or(std::time::SystemTime::UNIX_EPOCH)
-                .duration_since(std::time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs(),
+        Ok(metadata) => metadata
+            .modified()
+            .unwrap_or(std::time::SystemTime::UNIX_EPOCH)
+            .duration_since(std::time::SystemTime::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs(),
         Err(_) => 0,
     };
 
@@ -692,7 +704,10 @@ fn create_soundpack_metadata(
         name: soundpack.name.clone(),
         author: soundpack.author.clone(),
         description: soundpack.description.clone(),
-        version: soundpack.version.clone().unwrap_or_else(|| "1.0".to_string()),
+        version: soundpack
+            .version
+            .clone()
+            .unwrap_or_else(|| "1.0".to_string()),
         tags: soundpack.tags.clone().unwrap_or_default(),
         icon: {
             // Generate dynamic URL for icon instead of base64 conversion
@@ -709,10 +724,9 @@ fn create_soundpack_metadata(
             }
         },
         soundpack_type: soundpack.soundpack_type.clone(), // Include the mouse field
-        folder_path: id, // Use the derived folder path for loading
+        folder_path: id,                                  // Use the derived folder path for loading
         last_modified,
-        last_accessed: std::time::SystemTime
-            ::now()
+        last_accessed: std::time::SystemTime::now()
             .duration_since(std::time::SystemTime::UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(), // Add validation fields with default values
@@ -727,14 +741,15 @@ fn create_soundpack_metadata(
 
 fn create_key_mappings(
     soundpack: &SoundPack,
-    _samples: &[f32]
+    _samples: &[f32],
 ) -> std::collections::HashMap<String, Vec<(f64, f64)>> {
     let mut key_mappings = std::collections::HashMap::new(); // For keyboard soundpacks, use the definitions field for keyboard mappings
     // For mouse soundpacks, return empty key mappings
     if soundpack.soundpack_type == crate::state::soundpack::SoundpackType::Keyboard {
         for (key, key_def) in &soundpack.definitions {
             // Convert KeyDefinition timing to Vec<(f64, f64)>
-            let converted_mappings: Vec<(f64, f64)> = key_def.timing
+            let converted_mappings: Vec<(f64, f64)> = key_def
+                .timing
                 .iter()
                 .map(|pair| (pair[0] as f64, pair[1] as f64))
                 .collect();
@@ -766,20 +781,21 @@ fn mouse_button_for_definition(definition: &str) -> &str {
 
 fn create_mouse_mappings(
     soundpack: &SoundPack,
-    _samples: &[f32]
+    _samples: &[f32],
 ) -> std::collections::HashMap<String, Vec<(f64, f64)>> {
     let mut mouse_mappings = std::collections::HashMap::new(); // For mouse soundpacks, use the definitions field directly
     if soundpack.soundpack_type == crate::state::soundpack::SoundpackType::Mouse {
         // This is a mouse soundpack, use definitions field for mouse mappings
         for (button, key_def) in &soundpack.definitions {
             // Convert KeyDefinition timing to Vec<(f64, f64)>
-            let converted_mappings: Vec<(f64, f64)> = key_def.timing
+            let converted_mappings: Vec<(f64, f64)> = key_def
+                .timing
                 .iter()
                 .map(|pair| (pair[0] as f64, pair[1] as f64))
                 .collect();
             mouse_mappings.insert(
                 mouse_button_for_definition(button).to_string(),
-                converted_mappings
+                converted_mappings,
             );
         }
     } else {
@@ -803,7 +819,8 @@ fn create_mouse_mappings(
         ];
         for (mouse_button, keyboard_key) in &fallback_mappings {
             if let Some(key_def) = soundpack.definitions.get(*keyboard_key) {
-                let converted_mappings: Vec<(f64, f64)> = key_def.timing
+                let converted_mappings: Vec<(f64, f64)> = key_def
+                    .timing
                     .iter()
                     .map(|pair| (pair[0] as f64, pair[1] as f64))
                     .collect();
@@ -822,7 +839,7 @@ fn create_mouse_mappings(
 pub(super) fn load_keyboard_pack_into_engine(
     state: &mut EngineState,
     soundpack_id: &str,
-    update_cache_on_error: bool
+    update_cache_on_error: bool,
 ) -> Result<String, String> {
     if soundpack_id.is_empty() {
         return Err("empty soundpack ID".to_string());
@@ -841,15 +858,13 @@ pub(super) fn load_keyboard_pack_into_engine(
 
 fn load_keyboard_pack_into_engine_inner(
     state: &mut EngineState,
-    soundpack_id: &str
+    soundpack_id: &str,
 ) -> Result<String, String> {
     let soundpack_path = paths::soundpacks::soundpack_dir(soundpack_id);
     let config_path = paths::soundpacks::config_json(soundpack_id);
-    let config_content = std::fs
-        ::read_to_string(&config_path)
+    let config_content = std::fs::read_to_string(&config_path)
         .map_err(|e| format!("Failed to read config: {}", e))?;
-    let mut soundpack: SoundPack = serde_json
-        ::from_str(&config_content)
+    let mut soundpack: SoundPack = serde_json::from_str(&config_content)
         .map_err(|e| format!("Failed to parse V2 soundpack config: {}", e))?;
     soundpack.soundpack_type = determine_soundpack_type(soundpack_id);
 
@@ -857,7 +872,8 @@ fn load_keyboard_pack_into_engine_inner(
         return Err("This is a mouse soundpack, not a keyboard soundpack".to_string());
     }
 
-    let (original, resampled) = load_audio_file(&soundpack_path, &mut soundpack, state.device_rate)?;
+    let (original, resampled) =
+        load_audio_file(&soundpack_path, &mut soundpack, state.device_rate)?;
     let key_mappings = create_key_mappings(&soundpack, &resampled.0);
 
     let (audio_samples, channels, sample_rate) = resampled;
@@ -885,7 +901,7 @@ fn load_keyboard_pack_into_engine_inner(
 pub(super) fn load_mouse_pack_into_engine(
     state: &mut EngineState,
     soundpack_id: &str,
-    update_cache_on_error: bool
+    update_cache_on_error: bool,
 ) -> Result<String, String> {
     if soundpack_id.is_empty() {
         return Err("empty soundpack ID".to_string());
@@ -904,15 +920,13 @@ pub(super) fn load_mouse_pack_into_engine(
 
 fn load_mouse_pack_into_engine_inner(
     state: &mut EngineState,
-    soundpack_id: &str
+    soundpack_id: &str,
 ) -> Result<String, String> {
     let soundpack_path = paths::soundpacks::soundpack_dir(soundpack_id);
     let config_path = paths::soundpacks::config_json(soundpack_id);
-    let config_content = std::fs
-        ::read_to_string(&config_path)
+    let config_content = std::fs::read_to_string(&config_path)
         .map_err(|e| format!("Failed to read config: {}", e))?;
-    let mut soundpack: SoundPack = serde_json
-        ::from_str(&config_content)
+    let mut soundpack: SoundPack = serde_json::from_str(&config_content)
         .map_err(|e| format!("Failed to parse config: {}", e))?;
     soundpack.soundpack_type = determine_soundpack_type(soundpack_id);
 
@@ -920,7 +934,8 @@ fn load_mouse_pack_into_engine_inner(
         return Err("This is a keyboard soundpack, not a mouse soundpack".to_string());
     }
 
-    let (original, resampled) = load_audio_file(&soundpack_path, &mut soundpack, state.device_rate)?;
+    let (original, resampled) =
+        load_audio_file(&soundpack_path, &mut soundpack, state.device_rate)?;
     let mouse_mappings = create_mouse_mappings(&soundpack, &resampled.0);
 
     let (audio_samples, channels, sample_rate) = resampled;
@@ -989,8 +1004,7 @@ fn capture_soundpack_loading_error(soundpack_id: &str, error: &str) {
             soundpack_type: determine_soundpack_type(soundpack_id),
             folder_path: soundpack_id.to_string(), // Add folder_path for error entries
             last_modified: 0,
-            last_accessed: std::time::SystemTime
-                ::now()
+            last_accessed: std::time::SystemTime::now()
                 .duration_since(std::time::SystemTime::UNIX_EPOCH)
                 .unwrap_or_default()
                 .as_secs(),
@@ -1001,16 +1015,21 @@ fn capture_soundpack_loading_error(soundpack_id: &str, error: &str) {
             last_error: Some(error.to_string()),
         };
 
-        cache.soundpacks.insert(soundpack_id.to_string(), error_metadata);
+        cache
+            .soundpacks
+            .insert(soundpack_id.to_string(), error_metadata);
     }
 
     cache.save();
-    crate::always_print!("💾 Updated cache with error information for {}", soundpack_id);
+    crate::always_print!(
+        "💾 Updated cache with error information for {}",
+        soundpack_id
+    );
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{ mouse_button_for_definition, pack_file_path, relative_soundpack_id };
+    use super::{mouse_button_for_definition, pack_file_path, relative_soundpack_id};
 
     /// Joins with the running platform's separator. `Path::components` only
     /// splits on the native one, so a hard-coded `\` is a single component on
@@ -1024,7 +1043,15 @@ mod tests {
     }
 
     fn custom_root() -> String {
-        native_path(&["", "home", "someone", ".local", "share", "mechvibes", "soundpacks"])
+        native_path(&[
+            "",
+            "home",
+            "someone",
+            ".local",
+            "share",
+            "mechvibes",
+            "soundpacks",
+        ])
     }
 
     fn roots() -> Vec<String> {
@@ -1033,7 +1060,8 @@ mod tests {
 
     #[test]
     fn audio_paths_stay_inside_the_soundpack_directory() {
-        let root = std::env::temp_dir().join(format!("mechvibes-pack-path-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("mechvibes-pack-path-{}", uuid::Uuid::new_v4()));
         let nested = root.join("nested");
         std::fs::create_dir_all(&nested).expect("create soundpack directory");
         std::fs::write(nested.join("sound.wav"), b"test").expect("write test file");
@@ -1047,7 +1075,10 @@ mod tests {
             r"C:\Windows\win.ini",
             "C:/Windows/win.ini",
         ] {
-            assert!(pack_file_path(root_str, filename).is_err(), "accepted {filename}");
+            assert!(
+                pack_file_path(root_str, filename).is_err(),
+                "accepted {filename}"
+            );
         }
 
         #[cfg(unix)]
@@ -1124,7 +1155,7 @@ mod tests {
     fn two_files() -> Vec<(String, super::DecodedAudio)> {
         vec![
             ("a.ogg".to_string(), (vec![0.1; 100], 1, 1000)),
-            ("b.ogg".to_string(), (vec![0.2; 50], 1, 1000))
+            ("b.ogg".to_string(), (vec![0.2; 50], 1, 1000)),
         ]
     }
 
@@ -1135,12 +1166,23 @@ mod tests {
 
     #[test]
     fn files_are_appended_and_each_one_records_where_it_sits() {
-        let ((samples, channels, rate), placements) = super::combine_decoded(two_files(), None).expect(
-            "combined"
-        );
+        let ((samples, channels, rate), placements) =
+            super::combine_decoded(two_files(), None).expect("combined");
         assert_eq!((samples.len(), channels, rate), (150, 1, 1000));
-        assert_eq!(placements["a.ogg"], super::Placement { offset: 0.0, duration: 100.0 });
-        assert_eq!(placements["b.ogg"], super::Placement { offset: 100.0, duration: 50.0 });
+        assert_eq!(
+            placements["a.ogg"],
+            super::Placement {
+                offset: 0.0,
+                duration: 100.0
+            }
+        );
+        assert_eq!(
+            placements["b.ogg"],
+            super::Placement {
+                offset: 100.0,
+                duration: 50.0
+            }
+        );
     }
 
     /// A mono file first must not pull the whole pack down to mono, nor a low
@@ -1150,22 +1192,26 @@ mod tests {
     fn the_buffer_takes_the_most_channels_and_the_highest_rate() {
         let files = vec![
             ("a.ogg".to_string(), (vec![0.1; 50], 1, 500)),
-            ("b.ogg".to_string(), (vec![0.2; 200], 2, 1000))
+            ("b.ogg".to_string(), (vec![0.2; 200], 2, 1000)),
         ];
-        let ((samples, channels, rate), placements) = super::combine_decoded(files, None).expect(
-            "combined"
-        );
+        let ((samples, channels, rate), placements) =
+            super::combine_decoded(files, None).expect("combined");
         assert_eq!((channels, rate), (2, 1000));
         assert_eq!(placements["a.ogg"].duration, 100.0);
-        assert_eq!(placements["b.ogg"], super::Placement { offset: 100.0, duration: 100.0 });
+        assert_eq!(
+            placements["b.ogg"],
+            super::Placement {
+                offset: 100.0,
+                duration: 100.0
+            }
+        );
         assert_eq!(samples.len(), 400);
     }
 
     #[test]
     fn a_known_device_rate_is_used_directly() {
-        let ((_, _, rate), placements) = super::combine_decoded(two_files(), Some(2000)).expect(
-            "combined"
-        );
+        let ((_, _, rate), placements) =
+            super::combine_decoded(two_files(), Some(2000)).expect("combined");
         assert_eq!(rate, 2000);
         assert_eq!(placements["b.ogg"].offset, 100.0);
     }
@@ -1187,11 +1233,14 @@ mod tests {
     "KeyA": { "audio_file": "a.ogg", "timing": [[0, 40]] },
     "KeyB": { "audio_file": "b.ogg", "timing": [[0, 20], [20, 50]] }
   }
-}"#
+}"#,
         );
         placed(&mut pack);
         assert_eq!(pack.definitions["KeyA"].timing, vec![[0.0, 40.0]]);
-        assert_eq!(pack.definitions["KeyB"].timing, vec![[100.0, 120.0], [120.0, 150.0]]);
+        assert_eq!(
+            pack.definitions["KeyB"].timing,
+            vec![[100.0, 120.0], [120.0, 150.0]]
+        );
     }
 
     /// An end past the key's own file is cut there instead of running into the
@@ -1206,12 +1255,15 @@ mod tests {
     "KeyB": { "audio_file": "a.ogg", "timing": [[0, 30], [120, 160]] },
     "KeyC": { "audio_file": "a.ogg", "timing": [[150, 200]] }
   }
-}"#
+}"#,
         );
         placed(&mut pack);
         assert_eq!(pack.definitions["KeyA"].timing, vec![[0.0, 100.0]]);
         assert_eq!(pack.definitions["KeyB"].timing, vec![[0.0, 30.0]]);
-        assert!(!pack.definitions.contains_key("KeyC"), "nothing left to play");
+        assert!(
+            !pack.definitions.contains_key("KeyC"),
+            "nothing left to play"
+        );
     }
 
     #[test]
@@ -1220,7 +1272,7 @@ mod tests {
             r#"{
   "id": "multi", "name": "Multi", "definition_method": "multi",
   "definitions": { "KeyB": { "audio_file": "b.ogg" } }
-}"#
+}"#,
         );
         placed(&mut pack);
         assert_eq!(pack.definitions["KeyB"].timing, vec![[100.0, 150.0]]);
@@ -1235,11 +1287,15 @@ mod tests {
     "Space": { "timing": [[5, 45]] },
     "Enter": { "audio_file": "", "timing": [[0, 10]] }
   }
-}"#
+}"#,
         );
         placed(&mut pack);
         assert_eq!(pack.definitions["Space"].timing, vec![[105.0, 145.0]]);
-        assert_eq!(pack.definitions["Enter"].timing, vec![[100.0, 110.0]], "an empty name counts as none");
+        assert_eq!(
+            pack.definitions["Enter"].timing,
+            vec![[100.0, 110.0]],
+            "an empty name counts as none"
+        );
     }
 
     /// A key whose file did not load stays silent rather than playing a slice
@@ -1253,7 +1309,7 @@ mod tests {
     "KeyA": { "audio_file": "a.ogg", "timing": [[0, 40]] },
     "KeyC": { "audio_file": "missing.ogg", "timing": [[0, 40]] }
   }
-}"#
+}"#,
         );
         placed(&mut pack);
         assert!(pack.definitions.contains_key("KeyA"));
@@ -1263,13 +1319,18 @@ mod tests {
     #[test]
     fn a_pack_that_names_no_file_says_so() {
         let mut pack = multi_pack(
-            r#"{ "id": "multi", "name": "Multi", "definition_method": "multi", "definitions": { "KeyA": { "timing": [[0, 40]] } } }"#
+            r#"{ "id": "multi", "name": "Multi", "definition_method": "multi", "definitions": { "KeyA": { "timing": [[0, 40]] } } }"#,
         );
         let error = super::decode_multi_pack("nowhere", &mut pack, None).expect_err("no file");
         assert_eq!(error, "The pack names no audio file");
     }
 
-    fn write_silence_wav(path: &std::path::Path, sample_rate: u32, channels: u16, duration_ms: u32) {
+    fn write_silence_wav(
+        path: &std::path::Path,
+        sample_rate: u32,
+        channels: u16,
+        duration_ms: u32,
+    ) {
         let spec = hound::WavSpec {
             channels,
             sample_rate,
@@ -1301,16 +1362,19 @@ mod tests {
         std::fs::write(dir.join("config.json"), config).expect("config");
 
         let mut pack = multi_pack(config);
-        let (samples, channels, rate) = super::decode_multi_pack(
-            dir.to_str().unwrap(),
-            &mut pack,
-            None
-        ).expect("decode");
+        let (samples, channels, rate) =
+            super::decode_multi_pack(dir.to_str().unwrap(), &mut pack, None).expect("decode");
 
         assert_eq!((channels, rate), (2, 44100));
         let ms = ((samples.len() as f64) / 2.0 / 44.1).round();
-        assert_eq!(ms, 300.0, "200 ms of a.wav, then 100 ms of b.wav at the shared rate");
+        assert_eq!(
+            ms, 300.0,
+            "200 ms of a.wav, then 100 ms of b.wav at the shared rate"
+        );
         assert_eq!(pack.definitions["KeyB"].timing, vec![[210.0, 260.0]]);
-        assert_eq!(std::fs::read_to_string(dir.join("config.json")).expect("config"), config);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("config.json")).expect("config"),
+            config
+        );
     }
 }

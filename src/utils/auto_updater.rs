@@ -3,7 +3,7 @@
 #[cfg(test)]
 use crate::state::config::AppConfig;
 use crate::utils::constants::APP_NAME;
-use crate::utils::update_installer::{
+use crate::utils::checksum::{
     self,
     StageError,
     StagedUpdate,

@@ -41,9 +41,9 @@
 //! That is the whole orphan-prevention mechanism; no Job Object needed.
 #![cfg(target_os = "windows")]
 
-use std::io::{ BufWriter, Read, Write };
+use std::io::{BufWriter, Read, Write};
 
-use crate::libs::rawinput_listener::{ run_rawinput_loop, EventKind, RawInputEvent };
+use crate::libs::rawinput_listener::{EventKind, RawInputEvent, run_rawinput_loop};
 
 /// Command-line flag that selects this mode. Checked in `main()` before any
 /// other initialization.
@@ -56,28 +56,30 @@ pub fn run() {
 
     let mut out = BufWriter::new(std::io::stdout());
 
-    let result = run_rawinput_loop(
-        Box::new(move |event: RawInputEvent| {
-            let kind = match event.kind {
-                EventKind::Keyboard => 'K',
-                EventKind::Mouse => 'M',
-            };
-            let device_id = event.device_id.as_deref().unwrap_or("-");
-            let direction = if event.is_down { "down" } else { "up" };
+    let result = run_rawinput_loop(Box::new(move |event: RawInputEvent| {
+        let kind = match event.kind {
+            EventKind::Keyboard => 'K',
+            EventKind::Mouse => 'M',
+        };
+        let device_id = event.device_id.as_deref().unwrap_or("-");
+        let direction = if event.is_down { "down" } else { "up" };
 
-            // Flushed per event on purpose: a BufWriter that only flushes
-            // when full would hold keystrokes back until the next burst,
-            // which is exactly the latency this architecture exists to
-            // remove. The write is a few dozen bytes into a pipe.
-            if
-                writeln!(out, "{}\t{}\t{}\t{}", kind, device_id, event.code, direction).is_err() ||
-                out.flush().is_err()
-            {
-                // Parent went away mid-write; nothing left to serve.
-                std::process::exit(0);
-            }
-        })
-    );
+        // Flushed per event on purpose: a BufWriter that only flushes
+        // when full would hold keystrokes back until the next burst,
+        // which is exactly the latency this architecture exists to
+        // remove. The write is a few dozen bytes into a pipe.
+        if writeln!(
+            out,
+            "{}\t{}\t{}\t{}",
+            kind, device_id, event.code, direction
+        )
+        .is_err()
+            || out.flush().is_err()
+        {
+            // Parent went away mid-write; nothing left to serve.
+            std::process::exit(0);
+        }
+    }));
 
     if let Err(e) = result {
         eprintln!("[worker] Raw Input listener failed: {}", e);
@@ -103,7 +105,7 @@ fn spawn_stdin_lifeline() {
         loop {
             match stdin.read(&mut buf) {
                 Ok(0) => break, // EOF - parent is gone
-                Ok(_) => {} // host currently sends nothing; ignore and keep waiting
+                Ok(_) => {}     // host currently sends nothing; ignore and keep waiting
                 Err(_) => break,
             }
         }

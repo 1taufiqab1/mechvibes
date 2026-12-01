@@ -15,7 +15,7 @@
 use crate::utils::constants::APP_NAME;
 use objc2::msg_send;
 use objc2::rc::Retained;
-use objc2::runtime::{ AnyClass, AnyObject, Bool };
+use objc2::runtime::{AnyClass, AnyObject, Bool};
 use objc2_foundation::NSString;
 
 /// Brings the app's main window to the front, restoring it if it was hidden or
@@ -79,7 +79,11 @@ const ACTIVATION_POLICY_ACCESSORY: isize = 1;
 
 /// The activation policy that gives the app a Dock icon or takes it away.
 fn activation_policy(dock_icon_visible: bool) -> isize {
-    if dock_icon_visible { ACTIVATION_POLICY_REGULAR } else { ACTIVATION_POLICY_ACCESSORY }
+    if dock_icon_visible {
+        ACTIVATION_POLICY_REGULAR
+    } else {
+        ACTIVATION_POLICY_ACCESSORY
+    }
 }
 
 /// Shows or hides the app's Dock icon.
@@ -114,7 +118,10 @@ pub fn set_dock_icon_visible(visible: bool) {
         }
         let changed: Bool = msg_send![app, setActivationPolicy: policy];
         if !changed.as_bool() {
-            crate::always_eprint!("⚠️ Could not {} the Dock icon", if visible { "show" } else { "hide" });
+            crate::always_eprint!(
+                "⚠️ Could not {} the Dock icon",
+                if visible { "show" } else { "hide" }
+            );
         }
     }
 }
@@ -136,8 +143,8 @@ pub fn set_dock_icon_visible(visible: bool) {
 /// to the front every time it was tried.
 #[cfg(target_os = "macos")]
 pub fn activate_app() {
-    use objc2::{ msg_send, sel };
-    use objc2::runtime::{ AnyClass, AnyObject, Bool };
+    use objc2::runtime::{AnyClass, AnyObject, Bool};
+    use objc2::{msg_send, sel};
 
     /// NSApplicationActivateAllWindows | NSApplicationActivateIgnoringOtherApps
     const ACTIVATE_ALL_WINDOWS_IGNORING_OTHER_APPS: usize = 1 | 2;
@@ -179,7 +186,15 @@ mod tests {
     /// hide the Dock icon when the window comes back instead of when it goes.
     #[test]
     fn the_dock_icon_follows_the_regular_and_accessory_policies() {
-        assert_eq!(activation_policy(true), 0, "a visible Dock icon is the Regular policy");
-        assert_eq!(activation_policy(false), 1, "a hidden Dock icon is the Accessory policy");
+        assert_eq!(
+            activation_policy(true),
+            0,
+            "a visible Dock icon is the Regular policy"
+        );
+        assert_eq!(
+            activation_policy(false),
+            1,
+            "a hidden Dock icon is the Accessory policy"
+        );
     }
 }

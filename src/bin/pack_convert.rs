@@ -42,10 +42,10 @@ macro_rules! always_eprint {
 // out of a folder that is not there with `..`.
 #[path = "../utils/config_converter.rs"]
 pub mod config_converter;
-#[path = "../utils/soundpack_validator.rs"]
-pub mod soundpack_validator;
 #[path = "../libs/audio/resampler.rs"]
 pub mod resampler;
+#[path = "../utils/soundpack_validator.rs"]
+pub mod soundpack_validator;
 
 /// Stands in for `utils::path`, which in the app pulls in the app data
 /// directory resolution. The converter and validator only need this one. It
@@ -67,12 +67,12 @@ mod libs {
     }
 }
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use utils::config_converter::convert_v1_to_v2;
-use utils::soundpack_validator::{validate_soundpack_config, SoundpackValidationStatus};
+use utils::soundpack_validator::{SoundpackValidationStatus, validate_soundpack_config};
 
 /// Upper bound on what one archive may expand to. Inputs are untrusted downloads.
 const MAX_UNPACKED_BYTES: u64 = 1 << 30;
@@ -108,7 +108,10 @@ fn run() -> Result<Value, String> {
     let work = ScratchDir::new()?;
     extract(Path::new(input), work.path())?;
     let config_path = find_config(work.path())?;
-    let pack_dir = config_path.parent().ok_or("config.json has no parent folder")?.to_path_buf();
+    let pack_dir = config_path
+        .parent()
+        .ok_or("config.json has no parent folder")?
+        .to_path_buf();
     strip_bom(&config_path)?;
 
     let summary = convert(&config_path, is_mouse, author.as_deref())?;
@@ -117,11 +120,7 @@ fn run() -> Result<Value, String> {
 }
 
 /// Run the app's conversion pipeline on `config_path` and describe what happened.
-fn convert(
-    config_path: &Path,
-    is_mouse: bool,
-    author: Option<&str>
-) -> Result<Value, String> {
+fn convert(config_path: &Path, is_mouse: bool, author: Option<&str>) -> Result<Value, String> {
     let config_str = config_path.to_str().ok_or("path is not valid UTF-8")?;
 
     let validation = validate_soundpack_config(config_str);
@@ -146,7 +145,12 @@ fn convert(
                 .to_string();
             (2, method)
         }
-        _ => return Err(format!("not a convertible sound pack: {}", validation.message)),
+        _ => {
+            return Err(format!(
+                "not a convertible sound pack: {}",
+                validation.message
+            ));
+        }
     };
 
     // V1 configs have no author, so the converter leaves it out and the app's
@@ -155,7 +159,8 @@ fn convert(
         let mut config = read_json(config_path)?;
         if config.get("author").is_none() {
             config["author"] = Value::String(author.to_string());
-            let text = serde_json::to_string_pretty(&config).map_err(|e| format!("cannot serialise config.json: {}", e))?;
+            let text = serde_json::to_string_pretty(&config)
+                .map_err(|e| format!("cannot serialise config.json: {}", e))?;
             fs::write(config_path, text).map_err(|e| format!("cannot write config.json: {}", e))?;
         }
     }
@@ -170,7 +175,10 @@ fn convert(
     if only_author_missing {
         eprintln!("pack-convert: warning: output has no author; pass --author to set one");
     } else if revalidation.status != SoundpackValidationStatus::Valid {
-        return Err(format!("converted pack failed validation: {}", revalidation.message));
+        return Err(format!(
+            "converted pack failed validation: {}",
+            revalidation.message
+        ));
     }
 
     let after = read_json(config_path)?;
@@ -199,12 +207,24 @@ fn convert(
 /// Every audio file a config plays from: its `audio_file`, and for a multi
 /// pack the file each key names. Sorted, without repeats.
 fn audio_files(config: &Value) -> Vec<&str> {
-    let mut files: Vec<&str> = config.get("audio_file").and_then(Value::as_str).into_iter().collect();
+    let mut files: Vec<&str> = config
+        .get("audio_file")
+        .and_then(Value::as_str)
+        .into_iter()
+        .collect();
     // Only a multi pack plays from the file a key names; the app ignores it in
     // a single pack, so a stale one there must not be required.
     let is_multi = config.get("definition_method").and_then(Value::as_str) == Some("multi");
-    if let Some(definitions) = config.get("definitions").and_then(Value::as_object).filter(|_| is_multi) {
-        files.extend(definitions.values().filter_map(|d| d.get("audio_file").and_then(Value::as_str)));
+    if let Some(definitions) = config
+        .get("definitions")
+        .and_then(Value::as_object)
+        .filter(|_| is_multi)
+    {
+        files.extend(
+            definitions
+                .values()
+                .filter_map(|d| d.get("audio_file").and_then(Value::as_str)),
+        );
     }
     // An empty name means "no file", as it does in the app.
     files.retain(|file| !file.trim().is_empty());
@@ -253,18 +273,24 @@ fn safe_relative(entry_name: &str) -> Option<PathBuf> {
 }
 
 fn extract(zip_path: &Path, dest: &Path) -> Result<(), String> {
-    let file = File::open(zip_path).map_err(|e| format!("cannot open {}: {}", zip_path.display(), e))?;
+    let file =
+        File::open(zip_path).map_err(|e| format!("cannot open {}: {}", zip_path.display(), e))?;
     let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("not a valid zip: {}", e))?;
 
     let declared: u64 = (0..archive.len())
         .filter_map(|i| archive.by_index_raw(i).ok().map(|f| f.size()))
         .sum();
     if declared > MAX_UNPACKED_BYTES {
-        return Err(format!("archive expands to {} bytes, over the {} limit", declared, MAX_UNPACKED_BYTES));
+        return Err(format!(
+            "archive expands to {} bytes, over the {} limit",
+            declared, MAX_UNPACKED_BYTES
+        ));
     }
 
     for i in 0..archive.len() {
-        let mut entry = archive.by_index(i).map_err(|e| format!("cannot read zip entry {}: {}", i, e))?;
+        let mut entry = archive
+            .by_index(i)
+            .map_err(|e| format!("cannot read zip entry {}: {}", i, e))?;
         if entry.is_dir() {
             continue;
         }
@@ -275,7 +301,8 @@ fn extract(zip_path: &Path, dest: &Path) -> Result<(), String> {
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent).map_err(|e| format!("cannot create folder: {}", e))?;
         }
-        let mut out = File::create(&target).map_err(|e| format!("cannot create {}: {}", target.display(), e))?;
+        let mut out = File::create(&target)
+            .map_err(|e| format!("cannot create {}: {}", target.display(), e))?;
         io::copy(&mut entry.by_ref().take(MAX_UNPACKED_BYTES), &mut out)
             .map_err(|e| format!("cannot extract {}: {}", relative.display(), e))?;
     }
@@ -288,17 +315,27 @@ fn find_config(root: &Path) -> Result<PathBuf, String> {
     let mut found: Vec<PathBuf> = Vec::new();
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        for entry in fs::read_dir(&dir).map_err(|e| format!("cannot list {}: {}", dir.display(), e))? {
-            let path = entry.map_err(|e| format!("cannot list folder: {}", e))?.path();
+        for entry in
+            fs::read_dir(&dir).map_err(|e| format!("cannot list {}: {}", dir.display(), e))?
+        {
+            let path = entry
+                .map_err(|e| format!("cannot list folder: {}", e))?
+                .path();
             if path.is_dir() {
                 stack.push(path);
-            } else if path.file_name().is_some_and(|n| n.eq_ignore_ascii_case("config.json")) {
+            } else if path
+                .file_name()
+                .is_some_and(|n| n.eq_ignore_ascii_case("config.json"))
+            {
                 found.push(path);
             }
         }
     }
     found.sort_by_key(|p| (p.components().count(), p.clone()));
-    found.into_iter().next().ok_or_else(|| "no config.json found in the archive".to_string())
+    found
+        .into_iter()
+        .next()
+        .ok_or_else(|| "no config.json found in the archive".to_string())
 }
 
 /// Write the output zip: `config.json` at the root, plus the audio files and
@@ -306,11 +343,16 @@ fn find_config(root: &Path) -> Result<PathBuf, String> {
 /// each key names, as well as the pack's own `audio_file` if it has one.
 fn pack(config_path: &Path, pack_dir: &Path, output: &Path) -> Result<(), String> {
     let config = read_json(config_path)?;
-    let mut members: Vec<(String, PathBuf)> = vec![("config.json".to_string(), config_path.to_path_buf())];
+    let mut members: Vec<(String, PathBuf)> =
+        vec![("config.json".to_string(), config_path.to_path_buf())];
 
     // Every audio file has to be there; the icon is optional.
     let icon = config.get("icon").and_then(Value::as_str);
-    for (name, required) in audio_files(&config).into_iter().map(|n| (n, true)).chain(icon.map(|n| (n, false))) {
+    for (name, required) in audio_files(&config)
+        .into_iter()
+        .map(|n| (n, true))
+        .chain(icon.map(|n| (n, false)))
+    {
         let relative = safe_relative(name.trim_start_matches("./"))
             .ok_or_else(|| format!("'{}' is not a safe relative path", name))?;
         let source = pack_dir.join(&relative);
@@ -326,17 +368,28 @@ fn pack(config_path: &Path, pack_dir: &Path, output: &Path) -> Result<(), String
         }
     }
 
-    let out_file = File::create(output).map_err(|e| format!("cannot create {}: {}", output.display(), e))?;
+    let out_file =
+        File::create(output).map_err(|e| format!("cannot create {}: {}", output.display(), e))?;
     let mut writer = zip::ZipWriter::new(out_file);
-    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
     for (name, source) in members {
-        writer.start_file(name, options).map_err(|e| format!("cannot write zip: {}", e))?;
-        let mut reader = File::open(&source).map_err(|e| format!("cannot read {}: {}", source.display(), e))?;
+        writer
+            .start_file(name, options)
+            .map_err(|e| format!("cannot write zip: {}", e))?;
+        let mut reader =
+            File::open(&source).map_err(|e| format!("cannot read {}: {}", source.display(), e))?;
         let mut buffer = Vec::new();
-        reader.read_to_end(&mut buffer).map_err(|e| format!("cannot read {}: {}", source.display(), e))?;
-        writer.write_all(&buffer).map_err(|e| format!("cannot write zip: {}", e))?;
+        reader
+            .read_to_end(&mut buffer)
+            .map_err(|e| format!("cannot read {}: {}", source.display(), e))?;
+        writer
+            .write_all(&buffer)
+            .map_err(|e| format!("cannot write zip: {}", e))?;
     }
-    writer.finish().map_err(|e| format!("cannot finish zip: {}", e))?;
+    writer
+        .finish()
+        .map_err(|e| format!("cannot finish zip: {}", e))?;
     Ok(())
 }
 
@@ -345,7 +398,11 @@ struct ScratchDir(PathBuf);
 
 impl ScratchDir {
     fn new() -> Result<Self, String> {
-        let path = std::env::temp_dir().join(format!("pack-convert-{}-{}", std::process::id(), uuid::Uuid::new_v4()));
+        let path = std::env::temp_dir().join(format!(
+            "pack-convert-{}-{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
         fs::create_dir_all(&path).map_err(|e| format!("cannot create temp folder: {}", e))?;
         Ok(Self(path))
     }
@@ -365,7 +422,11 @@ mod tests {
     use super::*;
 
     fn scratch(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("pack-convert-test-{}-{}", tag, uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!(
+            "pack-convert-test-{}-{}",
+            tag,
+            uuid::Uuid::new_v4()
+        ));
         fs::create_dir_all(&dir).expect("scratch dir");
         dir
     }
@@ -389,15 +450,23 @@ mod tests {
         let options = zip::write::SimpleFileOptions::default();
         for (name, source) in files {
             writer.start_file(*name, options).expect("entry");
-            writer.write_all(&fs::read(source).expect("read")).expect("write");
+            writer
+                .write_all(&fs::read(source).expect("read"))
+                .expect("write");
         }
         writer.finish().expect("finish");
     }
 
     #[test]
     fn unsafe_and_noise_entries_are_dropped() {
-        assert_eq!(safe_relative("a/b.txt"), Some(PathBuf::from("a").join("b.txt")));
-        assert_eq!(safe_relative(r"a\b.txt"), Some(PathBuf::from("a").join("b.txt")));
+        assert_eq!(
+            safe_relative("a/b.txt"),
+            Some(PathBuf::from("a").join("b.txt"))
+        );
+        assert_eq!(
+            safe_relative(r"a\b.txt"),
+            Some(PathBuf::from("a").join("b.txt"))
+        );
         assert_eq!(safe_relative("../evil.txt"), None);
         assert_eq!(safe_relative("/abs.txt"), None);
         assert_eq!(safe_relative("__MACOSX/pack/config.json"), None);
@@ -411,7 +480,10 @@ mod tests {
         fs::create_dir_all(root.join("a/b")).expect("dirs");
         fs::write(root.join("a/b/config.json"), "{}").expect("deep");
         fs::write(root.join("a/config.json"), "{}").expect("shallow");
-        assert_eq!(find_config(&root).expect("found"), root.join("a/config.json"));
+        assert_eq!(
+            find_config(&root).expect("found"),
+            root.join("a/config.json")
+        );
     }
 
     #[test]
@@ -426,7 +498,10 @@ mod tests {
         )
         .expect("config");
         let input = dir.join("in.zip");
-        zip_dir(&input, &[("pack/config.json", &config), ("pack/sound.wav", &wav)]);
+        zip_dir(
+            &input,
+            &[("pack/config.json", &config), ("pack/sound.wav", &wav)],
+        );
 
         let work = ScratchDir::new().expect("work");
         extract(&input, work.path()).expect("extract");
@@ -440,11 +515,17 @@ mod tests {
         let output = dir.join("out.zip");
         pack(&config_path, &pack_dir, &output).expect("pack");
         let mut archive = zip::ZipArchive::new(File::open(&output).expect("open")).expect("zip");
-        let mut names: Vec<String> = (0..archive.len()).map(|i| archive.by_index(i).expect("entry").name().to_string()).collect();
+        let mut names: Vec<String> = (0..archive.len())
+            .map(|i| archive.by_index(i).expect("entry").name().to_string())
+            .collect();
         names.sort();
         assert_eq!(names, ["config.json", "sound.wav"]);
         let mut text = String::new();
-        archive.by_name("config.json").expect("config").read_to_string(&mut text).expect("read");
+        archive
+            .by_name("config.json")
+            .expect("config")
+            .read_to_string(&mut text)
+            .expect("read");
         let out: Value = serde_json::from_str(&text).expect("json");
         assert_eq!(out["config_version"], "2");
         assert_eq!(out["author"], "Tester");
@@ -479,11 +560,17 @@ mod tests {
         let output = dir.join("out.zip");
         pack(&config, &dir, &output).expect("pack");
         let mut archive = zip::ZipArchive::new(File::open(&output).expect("open")).expect("zip");
-        let mut names: Vec<String> = (0..archive.len()).map(|i| archive.by_index(i).expect("entry").name().to_string()).collect();
+        let mut names: Vec<String> = (0..archive.len())
+            .map(|i| archive.by_index(i).expect("entry").name().to_string())
+            .collect();
         names.sort();
         assert_eq!(names, ["a.wav", "b.wav", "config.json"]);
         let mut text = String::new();
-        archive.by_name("config.json").expect("config").read_to_string(&mut text).expect("read");
+        archive
+            .by_name("config.json")
+            .expect("config")
+            .read_to_string(&mut text)
+            .expect("read");
         let out: Value = serde_json::from_str(&text).expect("json");
         assert_eq!(out["definition_method"], "multi");
         assert_eq!(out["definitions"]["KeyB"]["audio_file"], "b.wav");

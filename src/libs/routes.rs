@@ -1,16 +1,22 @@
 use dioxus::prelude::*;
 
-use crate::libs::theme::{ use_theme, BuiltInTheme, Theme };
+use crate::libs::theme::{BuiltInTheme, Theme, use_theme};
 use crate::state::themes::ThemesConfig;
-use crate::utils::{ config::use_config, theme::use_themes };
+use crate::utils::{config::use_config, theme::use_themes};
 
 #[derive(Clone, Routable, Debug, PartialEq)]
 pub enum Route {
-    #[layout(Layout)] #[route("/")] Home {},
-    #[route("/customize")] Customize {},
-    #[route("/soundpacks")] Soundpacks {},
-    #[route("/mood")] Mood {},
-    #[route("/settings")] Settings {},
+    #[layout(Layout)]
+    #[route("/")]
+    Home {},
+    #[route("/customize")]
+    Customize {},
+    #[route("/soundpacks")]
+    Soundpacks {},
+    #[route("/mood")]
+    Mood {},
+    #[route("/settings")]
+    Settings {},
 }
 
 /// Lets the stylesheet decide the background again, the same as writing no
@@ -28,7 +34,7 @@ pub(crate) const THEME_BACKGROUND: &str = "background: revert-layer;";
 /// `THEME_BACKGROUND` means "let the theme show through".
 pub(crate) fn background_style_for(
     enabled: bool,
-    bg: &crate::state::config::BackgroundCustomization
+    bg: &crate::state::config::BackgroundCustomization,
 ) -> String {
     if !enabled {
         return THEME_BACKGROUND.to_string();
@@ -36,14 +42,20 @@ pub(crate) fn background_style_for(
 
     match &bg.background_image {
         Some(image) if bg.use_image => {
-            format!("background: url({}) center center / cover no-repeat;", image)
+            format!(
+                "background: url({}) center center / cover no-repeat;",
+                image
+            )
         }
         // Configs written before the default became a theme variable still hold
         // an empty string here, and `background: ;` is invalid CSS - the whole
         // declaration is dropped, so the app kept the theme background while the
         // panel showed a customisation as active. Defer to the theme explicitly.
         _ if bg.background_color.trim().is_empty() => THEME_BACKGROUND.to_string(),
-        _ => format!("{} background-color: {};", THEME_BACKGROUND, bg.background_color),
+        _ => format!(
+            "{} background-color: {};",
+            THEME_BACKGROUND, bg.background_color
+        ),
     }
 }
 
@@ -52,7 +64,9 @@ pub(crate) fn background_style_for(
 /// them, rather than as daisyUI's own fallback that nobody picked.
 fn daisy_theme_for(theme: &Theme, themes: &ThemesConfig) -> String {
     match theme {
-        Theme::Custom(id) if themes.get_theme_by_id(id).is_none() => BuiltInTheme::System.to_daisy_theme(),
+        Theme::Custom(id) if themes.get_theme_by_id(id).is_none() => {
+            BuiltInTheme::System.to_daisy_theme()
+        }
         _ => theme.to_daisy_theme(),
     }
 }
@@ -109,7 +123,7 @@ pub fn Layout() -> Element {
         let config = config_signal.read();
         background_style_for(
             config.enable_background_customization,
-            &config.background_customization
+            &config.background_customization,
         )
     });
 
@@ -285,8 +299,14 @@ mod tests {
         let after_reset = BackgroundCustomization::default();
         let style = background_style_for(true, &after_reset);
 
-        assert!(!style.contains("url("), "reset must not leave the image behind: {style}");
-        assert!(!style.contains("wallpaper.png"), "reset must not leave the image behind: {style}");
+        assert!(
+            !style.contains("url("),
+            "reset must not leave the image behind: {style}"
+        );
+        assert!(
+            !style.contains("wallpaper.png"),
+            "reset must not leave the image behind: {style}"
+        );
     }
 
     /// And switching the section off must stop applying it too, even though the
@@ -318,8 +338,14 @@ mod tests {
             background_image: Some("/custom-images/img-0.webp".to_string()),
             use_image: true,
         };
-        let colour = BackgroundCustomization { use_image: false, ..image.clone() };
-        let empty = BackgroundCustomization { background_color: String::new(), ..colour.clone() };
+        let colour = BackgroundCustomization {
+            use_image: false,
+            ..image.clone()
+        };
+        let empty = BackgroundCustomization {
+            background_color: String::new(),
+            ..colour.clone()
+        };
 
         for style in [
             background_style_for(false, &image),
@@ -354,11 +380,22 @@ mod tests {
     #[test]
     fn missing_custom_colors_render_as_default() {
         let mut themes = ThemesConfig::default();
-        let id = themes.import_theme("Night", "--color-primary: red;").unwrap();
+        let id = themes
+            .import_theme("Night", "--color-primary: red;")
+            .unwrap();
 
-        assert_eq!(daisy_theme_for(&Theme::Custom("gone".to_string()), &themes), "light");
-        assert_eq!(daisy_theme_for(&Theme::Custom(id.clone()), &themes), format!("custom-{}", id));
-        assert_eq!(daisy_theme_for(&Theme::BuiltIn(BuiltInTheme::Dark), &themes), "dark");
+        assert_eq!(
+            daisy_theme_for(&Theme::Custom("gone".to_string()), &themes),
+            "light"
+        );
+        assert_eq!(
+            daisy_theme_for(&Theme::Custom(id.clone()), &themes),
+            format!("custom-{}", id)
+        );
+        assert_eq!(
+            daisy_theme_for(&Theme::BuiltIn(BuiltInTheme::Dark), &themes),
+            "dark"
+        );
     }
 
     /// Every path `navigate` is called with must parse back to a real route and

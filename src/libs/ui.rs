@@ -1,17 +1,17 @@
-use crate::components::window_controller::WindowController;
 use crate::components::header::Header;
-use crate::libs::routes::Route;
-use crate::libs::input_manager::set_window_focus;
+use crate::components::window_controller::WindowController;
 use crate::libs::AudioContext;
+use crate::libs::input_manager::set_window_focus;
+use crate::libs::routes::Route;
 use crate::state::keyboard::KeyboardState;
 use crate::state::paths;
 use crate::utils::delay;
-use crate::{ debug_print, always_eprint };
+use crate::{always_eprint, debug_print};
 
-use dioxus::prelude::*;
-use dioxus::desktop::{ use_asset_handler, use_wry_event_handler, wry::http::Response };
-use dioxus::desktop::tao::event::{ Event as TaoEvent };
+use dioxus::desktop::tao::event::Event as TaoEvent;
+use dioxus::desktop::{use_asset_handler, use_wry_event_handler, wry::http::Response};
 use dioxus::html::HasFileData;
+use dioxus::prelude::*;
 use lucide_dioxus::Download;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -105,7 +105,11 @@ pub fn app() -> Element {
         use dioxus::desktop::tao::event::WindowEvent;
 
         use_wry_event_handler(move |event, _target| {
-            if let TaoEvent::WindowEvent { event: window_event, .. } = event {
+            if let TaoEvent::WindowEvent {
+                event: window_event,
+                ..
+            } = event
+            {
                 // Check for focus events using proper pattern matching
                 if let WindowEvent::Focused(focused) = window_event {
                     // Update global focus state
@@ -182,28 +186,25 @@ pub fn app() -> Element {
                         crate::libs::audio::UiEvent::KeyUp(key) => {
                             last_state = Some((false, key));
                         }
-                        crate::libs::audio::UiEvent::DeviceSwitched(result) => {
-                            match result {
-                                Ok(label) => debug_print!("🔊 Switched audio device: {}", label),
-                                Err(e) => always_eprint!("❌ Failed to switch audio device: {}", e),
-                            }
-                        }
-                        crate::libs::audio::UiEvent::PackLoaded { is_keyboard, result } => {
-                            match result {
-                                Ok(name) =>
-                                    debug_print!(
-                                        "✅ Loaded {} pack: {}",
-                                        if is_keyboard { "keyboard" } else { "mouse" },
-                                        name
-                                    ),
-                                Err(e) =>
-                                    always_eprint!(
-                                        "❌ Failed to load {} pack: {}",
-                                        if is_keyboard { "keyboard" } else { "mouse" },
-                                        e
-                                    ),
-                            }
-                        }
+                        crate::libs::audio::UiEvent::DeviceSwitched(result) => match result {
+                            Ok(label) => debug_print!("🔊 Switched audio device: {}", label),
+                            Err(e) => always_eprint!("❌ Failed to switch audio device: {}", e),
+                        },
+                        crate::libs::audio::UiEvent::PackLoaded {
+                            is_keyboard,
+                            result,
+                        } => match result {
+                            Ok(name) => debug_print!(
+                                "✅ Loaded {} pack: {}",
+                                if is_keyboard { "keyboard" } else { "mouse" },
+                                name
+                            ),
+                            Err(e) => always_eprint!(
+                                "❌ Failed to load {} pack: {}",
+                                if is_keyboard { "keyboard" } else { "mouse" },
+                                e
+                            ),
+                        },
                     }
                 }
 
@@ -221,11 +222,7 @@ pub fn app() -> Element {
                     };
 
                     if changed {
-                        crate::libs::trace::record(
-                            crate::libs::trace::Point::UiWrite,
-                            &key,
-                            0.0
-                        );
+                        crate::libs::trace::record(crate::libs::trace::Point::UiWrite, &key, 0.0);
                         let mut state = keyboard_state.write();
                         state.key_pressed = pressed;
                         if pressed {
@@ -254,22 +251,22 @@ pub fn app() -> Element {
             // Security: Validate path segments to prevent directory traversal
             // Reject empty segments, path separators, and parent directory references
             if device_type.is_empty() || soundpack_name.is_empty() || filename.is_empty() {
-                let error_response = Response::builder()
-                    .status(400)
-                    .body(Vec::new())
-                    .unwrap();
+                let error_response = Response::builder().status(400).body(Vec::new()).unwrap();
                 response.respond(error_response);
                 return;
             }
 
-            if device_type.contains("..") || device_type.contains('/') || device_type.contains('\\')
-                || soundpack_name.contains("..") || soundpack_name.contains('/') || soundpack_name.contains('\\')
-                || filename.contains("..") || filename.contains('/') || filename.contains('\\')
+            if device_type.contains("..")
+                || device_type.contains('/')
+                || device_type.contains('\\')
+                || soundpack_name.contains("..")
+                || soundpack_name.contains('/')
+                || soundpack_name.contains('\\')
+                || filename.contains("..")
+                || filename.contains('/')
+                || filename.contains('\\')
             {
-                let error_response = Response::builder()
-                    .status(400)
-                    .body(Vec::new())
-                    .unwrap();
+                let error_response = Response::builder().status(400).body(Vec::new()).unwrap();
                 response.respond(error_response);
                 return;
             }
@@ -324,11 +321,10 @@ pub fn app() -> Element {
         }
 
         // Return 404 for invalid paths or missing files
-        if
-            let Ok(not_found_response) = Response::builder()
-                .status(404)
-                .header("Content-Type", "text/plain")
-                .body(b"Not Found".to_vec())
+        if let Ok(not_found_response) = Response::builder()
+            .status(404)
+            .header("Content-Type", "text/plain")
+            .body(b"Not Found".to_vec())
         {
             response.respond(not_found_response);
         }
@@ -346,10 +342,7 @@ pub fn app() -> Element {
 
             // Security: Reject empty filenames (e.g., trailing slash /custom-images/)
             if filename.is_empty() {
-                let error_response = Response::builder()
-                    .status(400)
-                    .body(Vec::new())
-                    .unwrap();
+                let error_response = Response::builder().status(400).body(Vec::new()).unwrap();
                 response.respond(error_response);
                 return;
             }
@@ -357,10 +350,7 @@ pub fn app() -> Element {
             // Security: Validate filename to prevent directory traversal
             // Reject path separators and parent directory references
             if filename.contains("..") || filename.contains('/') || filename.contains('\\') {
-                let error_response = Response::builder()
-                    .status(400)
-                    .body(Vec::new())
-                    .unwrap();
+                let error_response = Response::builder().status(400).body(Vec::new()).unwrap();
                 response.respond(error_response);
                 return;
             }
@@ -373,10 +363,8 @@ pub fn app() -> Element {
             if let Ok(canonical_path) = image_path.canonicalize() {
                 if let Ok(canonical_base) = custom_images_dir.canonicalize() {
                     if !canonical_path.starts_with(&canonical_base) {
-                        let error_response = Response::builder()
-                            .status(403)
-                            .body(Vec::new())
-                            .unwrap();
+                        let error_response =
+                            Response::builder().status(403).body(Vec::new()).unwrap();
                         response.respond(error_response);
                         return;
                     }
@@ -427,11 +415,10 @@ pub fn app() -> Element {
         }
 
         // Return 404 for invalid paths or missing files
-        if
-            let Ok(not_found_response) = Response::builder()
-                .status(404)
-                .header("Content-Type", "text/plain")
-                .body(b"Not Found".to_vec())
+        if let Ok(not_found_response) = Response::builder()
+            .status(404)
+            .header("Content-Type", "text/plain")
+            .body(b"Not Found".to_vec())
         {
             response.respond(not_found_response);
         }
@@ -440,30 +427,31 @@ pub fn app() -> Element {
     // The images of the themes that come with the app, for their cards:
     // /starter-themes/{slug}/{image name}. Served from the copy built into the
     // app, and only a name a starter's own file holds, so no path is read.
-    use_asset_handler(crate::utils::starter_themes::IMAGE_ROUTE, |request, response| {
-        let path = request.uri().path().trim_start_matches('/');
-        let found = match path.split('/').collect::<Vec<_>>().as_slice() {
-            [route, slug, name] if *route == crate::utils::starter_themes::IMAGE_ROUTE => {
-                crate::utils::starter_themes::image(slug, name)
-            }
-            _ => None,
-        };
-        let built = match found {
-            Some((bytes, media_type)) =>
-                Response::builder()
+    use_asset_handler(
+        crate::utils::starter_themes::IMAGE_ROUTE,
+        |request, response| {
+            let path = request.uri().path().trim_start_matches('/');
+            let found = match path.split('/').collect::<Vec<_>>().as_slice() {
+                [route, slug, name] if *route == crate::utils::starter_themes::IMAGE_ROUTE => {
+                    crate::utils::starter_themes::image(slug, name)
+                }
+                _ => None,
+            };
+            let built = match found {
+                Some((bytes, media_type)) => Response::builder()
                     .header("Content-Type", media_type)
                     .header("Cache-Control", "public, max-age=3600")
                     .body(bytes.to_vec()),
-            None =>
-                Response::builder()
+                None => Response::builder()
                     .status(404)
                     .header("Content-Type", "text/plain")
                     .body(b"Not Found".to_vec()),
-        };
-        if let Ok(built) = built {
-            response.respond(built);
-        }
-    });
+            };
+            if let Ok(built) = built {
+                response.respond(built);
+            }
+        },
+    );
 
     rsx! {
         // Loading overlay (shown while CSS loads)
@@ -566,10 +554,7 @@ const DROP_OVERLAY_GRACE: std::time::Duration = std::time::Duration::from_millis
 /// The files being dragged, by their real paths. The webview hands the page
 /// placeholders, so these come from the window instead.
 fn dragged_paths(evt: &DragEvent) -> Vec<PathBuf> {
-    evt.files()
-        .iter()
-        .map(|file| file.path())
-        .collect()
+    evt.files().iter().map(|file| file.path()).collect()
 }
 
 /// The first theme file among `paths`, which is the one a drop opens.
@@ -633,7 +618,10 @@ mod tests {
     #[test]
     fn only_a_theme_file_shows_the_drop_overlay() {
         let paths = |names: &[&str]| names.iter().map(PathBuf::from).collect::<Vec<_>>();
-        assert_eq!(theme_file_in(&paths(&["Synthwave.MVTHEME"])), Some(PathBuf::from("Synthwave.MVTHEME")));
+        assert_eq!(
+            theme_file_in(&paths(&["Synthwave.MVTHEME"])),
+            Some(PathBuf::from("Synthwave.MVTHEME"))
+        );
         assert_eq!(theme_file_in(&paths(&["Synthwave.zip"])), None);
         assert_eq!(theme_file_in(&paths(&[])), None);
         // Several files at once: the first theme file is the one used.

@@ -27,10 +27,10 @@
 //! this file.
 #![cfg(target_os = "windows")]
 
-use std::collections::{ HashMap, HashSet };
+use std::collections::{HashMap, HashSet};
 use std::ptr::null_mut;
 
-use winapi::shared::minwindef::{ LPARAM, LRESULT, UINT, WPARAM };
+use winapi::shared::minwindef::{LPARAM, LRESULT, UINT, WPARAM};
 use winapi::shared::windef::HWND;
 use winapi::um::libloaderapi::GetModuleHandleW;
 use winapi::um::winuser::*;
@@ -153,7 +153,7 @@ fn run_message_loop() -> Result<(), String> {
             null_mut(),
             null_mut(),
             hinstance,
-            null_mut()
+            null_mut(),
         );
 
         if hwnd.is_null() {
@@ -192,7 +192,7 @@ fn register_raw_input_devices(hwnd: HWND) -> Result<(), String> {
     let devices = [
         RAWINPUTDEVICE {
             usUsagePage: 0x01, // Generic Desktop Controls
-            usUsage: 0x06, // Keyboard
+            usUsage: 0x06,     // Keyboard
             dwFlags: RIDEV_INPUTSINK,
             hwndTarget: hwnd,
         },
@@ -208,13 +208,16 @@ fn register_raw_input_devices(hwnd: HWND) -> Result<(), String> {
         RegisterRawInputDevices(
             devices.as_ptr(),
             devices.len() as u32,
-            std::mem::size_of::<RAWINPUTDEVICE>() as u32
+            std::mem::size_of::<RAWINPUTDEVICE>() as u32,
         )
     };
 
     if ok == 0 {
         let err = unsafe { winapi::um::errhandlingapi::GetLastError() };
-        return Err(format!("RegisterRawInputDevices failed (GetLastError={})", err));
+        return Err(format!(
+            "RegisterRawInputDevices failed (GetLastError={})",
+            err
+        ));
     }
 
     Ok(())
@@ -224,7 +227,7 @@ unsafe extern "system" fn wnd_proc(
     hwnd: HWND,
     msg: UINT,
     wparam: WPARAM,
-    lparam: LPARAM
+    lparam: LPARAM,
 ) -> LRESULT {
     match msg {
         WM_INPUT => {
@@ -252,7 +255,7 @@ fn handle_wm_input(lparam: LPARAM) {
             RID_INPUT,
             null_mut(),
             &mut size,
-            std::mem::size_of::<RAWINPUTHEADER>() as u32
+            std::mem::size_of::<RAWINPUTHEADER>() as u32,
         );
     }
     if size == 0 {
@@ -277,7 +280,7 @@ fn handle_wm_input(lparam: LPARAM) {
             RID_INPUT,
             buffer.as_mut_ptr() as *mut _,
             &mut size,
-            std::mem::size_of::<RAWINPUTHEADER>() as u32
+            std::mem::size_of::<RAWINPUTHEADER>() as u32,
         )
     };
     if read != size {
@@ -319,7 +322,8 @@ fn handle_keyboard(raw: &RAWINPUT) {
             return;
         };
 
-        let Some(transition) = classify_key_transition(&mut state.pressed_keys, &code, is_up) else {
+        let Some(transition) = classify_key_transition(&mut state.pressed_keys, &code, is_up)
+        else {
             return;
         };
 
@@ -400,7 +404,7 @@ enum KeyTransition {
 fn classify_key_transition(
     pressed_keys: &mut HashSet<String>,
     code: &str,
-    is_up: bool
+    is_up: bool,
 ) -> Option<KeyTransition> {
     if is_up {
         return Some(if pressed_keys.remove(code) {
@@ -410,7 +414,11 @@ fn classify_key_transition(
         });
     }
 
-    if pressed_keys.insert(code.to_string()) { Some(KeyTransition::Down) } else { None }
+    if pressed_keys.insert(code.to_string()) {
+        Some(KeyTransition::Down)
+    } else {
+        None
+    }
 }
 
 fn handle_mouse(raw: &RAWINPUT) {
@@ -426,7 +434,8 @@ fn handle_mouse(raw: &RAWINPUT) {
             return;
         };
 
-        let transitions = classify_mouse_packet(&mut state.pressed_buttons, flags, mouse.usButtonData);
+        let transitions =
+            classify_mouse_packet(&mut state.pressed_buttons, flags, mouse.usButtonData);
         if transitions.is_empty() {
             return;
         }
@@ -455,7 +464,7 @@ fn handle_mouse(raw: &RAWINPUT) {
 fn classify_mouse_packet(
     pressed_buttons: &mut HashSet<String>,
     flags: u16,
-    button_data: u16
+    button_data: u16,
 ) -> Vec<(&'static str, bool)> {
     let mut out = Vec::new();
 
@@ -511,9 +520,21 @@ fn map_wheel_delta(delta: i16) -> Option<&'static str> {
 /// phase-04-raw-input-windows.md Risk Assessment).
 fn mouse_button_flag_pairs() -> [(&'static str, u16, u16); 5] {
     [
-        ("MouseLeft", RI_MOUSE_LEFT_BUTTON_DOWN, RI_MOUSE_LEFT_BUTTON_UP),
-        ("MouseRight", RI_MOUSE_RIGHT_BUTTON_DOWN, RI_MOUSE_RIGHT_BUTTON_UP),
-        ("MouseMiddle", RI_MOUSE_MIDDLE_BUTTON_DOWN, RI_MOUSE_MIDDLE_BUTTON_UP),
+        (
+            "MouseLeft",
+            RI_MOUSE_LEFT_BUTTON_DOWN,
+            RI_MOUSE_LEFT_BUTTON_UP,
+        ),
+        (
+            "MouseRight",
+            RI_MOUSE_RIGHT_BUTTON_DOWN,
+            RI_MOUSE_RIGHT_BUTTON_UP,
+        ),
+        (
+            "MouseMiddle",
+            RI_MOUSE_MIDDLE_BUTTON_DOWN,
+            RI_MOUSE_MIDDLE_BUTTON_UP,
+        ),
         ("Mouse4", RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_4_UP),
         ("Mouse5", RI_MOUSE_BUTTON_5_DOWN, RI_MOUSE_BUTTON_5_UP),
     ]
@@ -521,7 +542,10 @@ fn mouse_button_flag_pairs() -> [(&'static str, u16, u16); 5] {
 
 fn to_wide(s: &str) -> Vec<u16> {
     use std::os::windows::ffi::OsStrExt;
-    std::ffi::OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+    std::ffi::OsStr::new(s)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect()
 }
 
 /// Maps a Raw Input VKey + scancode + extended-key flags to the same key
@@ -683,13 +707,13 @@ fn map_vkey_to_code(vkey: u16, scancode: u16, is_e0: bool) -> Option<String> {
         VK_OEM_PLUS => "Equal",
         VK_OEM_COMMA => "Comma",
         VK_OEM_PERIOD => "Period",
-        VK_OEM_1 => "Semicolon", // US layout ;:
-        VK_OEM_2 => "Slash", // US layout /?
-        VK_OEM_3 => "Backquote", // US layout `~
-        VK_OEM_4 => "BracketLeft", // US layout [{
-        VK_OEM_5 => "Backslash", // US layout \|
-        VK_OEM_6 => "BracketRight", // US layout ]}
-        VK_OEM_7 => "Quote", // US layout '"
+        VK_OEM_1 => "Semicolon",       // US layout ;:
+        VK_OEM_2 => "Slash",           // US layout /?
+        VK_OEM_3 => "Backquote",       // US layout `~
+        VK_OEM_4 => "BracketLeft",     // US layout [{
+        VK_OEM_5 => "Backslash",       // US layout \|
+        VK_OEM_6 => "BracketRight",    // US layout ]}
+        VK_OEM_7 => "Quote",           // US layout '"
         VK_OEM_102 => "IntlBackslash", // extra key on ISO keyboards
 
         _ => {
@@ -747,7 +771,12 @@ mod tests {
     fn auto_repeat_downs_still_collapse_to_one_sound() {
         // Raw Input resends the down for a held key; only the first crosses.
         assert_eq!(
-            emitted(&[("KeyA", false), ("KeyA", false), ("KeyA", false), ("KeyA", true)]),
+            emitted(&[
+                ("KeyA", false),
+                ("KeyA", false),
+                ("KeyA", false),
+                ("KeyA", true)
+            ]),
             vec![("KeyA".to_string(), true), ("KeyA".to_string(), false)]
         );
     }
@@ -775,7 +804,10 @@ mod tests {
         // pressed_keys, its up would look like an orphan and every keystroke
         // would fire twice.
         let mut pressed = HashSet::new();
-        assert_eq!(classify_key_transition(&mut pressed, "KeyA", false), Some(KeyTransition::Down));
+        assert_eq!(
+            classify_key_transition(&mut pressed, "KeyA", false),
+            Some(KeyTransition::Down)
+        );
         assert_eq!(
             classify_key_transition(&mut pressed, "KeyA", true),
             Some(KeyTransition::Up),
@@ -864,7 +896,10 @@ mod tests {
     #[test]
     fn smooth_wheel_steps_smaller_than_a_notch_still_count() {
         let mut pressed = HashSet::new();
-        assert_eq!(classify_mouse_packet(&mut pressed, RI_MOUSE_WHEEL, wheel_data(8)), vec![("MouseWheelUp", true)]);
+        assert_eq!(
+            classify_mouse_packet(&mut pressed, RI_MOUSE_WHEEL, wheel_data(8)),
+            vec![("MouseWheelUp", true)]
+        );
         assert_eq!(
             classify_mouse_packet(&mut pressed, RI_MOUSE_WHEEL, wheel_data(-8)),
             vec![("MouseWheelDown", true)]
@@ -897,7 +932,10 @@ mod tests {
                 vec![("MouseWheelUp", true)]
             );
         }
-        assert!(pressed.is_empty(), "a wheel step must not be recorded as a held button");
+        assert!(
+            pressed.is_empty(),
+            "a wheel step must not be recorded as a held button"
+        );
     }
 
     #[test]
@@ -940,4 +978,3 @@ mod tests {
         );
     }
 }
-

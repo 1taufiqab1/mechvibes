@@ -47,7 +47,12 @@ pub struct Rect {
 
 impl Rect {
     pub fn new(x: i32, y: i32, width: u32, height: u32) -> Self {
-        Self { x, y, width, height }
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 }
 
@@ -82,8 +87,14 @@ pub fn fit_to_work_area(work_area: Rect, desired: (u32, u32), min_size: (u32, u3
 
     // `.min(work_area)` last, so the work area overrides the minimum whenever
     // the two disagree.
-    let width = desired_w.min(work_area.width).max(min_w).min(work_area.width);
-    let height = desired_h.min(work_area.height).max(min_h).min(work_area.height);
+    let width = desired_w
+        .min(work_area.width)
+        .max(min_w)
+        .min(work_area.width);
+    let height = desired_h
+        .min(work_area.height)
+        .max(min_h)
+        .min(work_area.height);
 
     // Centre, then guard the top-left. `saturating_sub` on the u32 difference
     // handles the case where the window is still larger than the work area
@@ -92,7 +103,12 @@ pub fn fit_to_work_area(work_area: Rect, desired: (u32, u32), min_size: (u32, u3
     let x = work_area.x + ((work_area.width.saturating_sub(width) / 2) as i32);
     let y = work_area.y + ((work_area.height.saturating_sub(height) / 2) as i32);
 
-    Placement { width, height, x, y }
+    Placement {
+        width,
+        height,
+        x,
+        y,
+    }
 }
 
 /// The work area of the monitor the window is on, in physical pixels.
@@ -108,7 +124,7 @@ pub fn fit_to_work_area(work_area: Rect, desired: (u32, u32), min_size: (u32, u3
 #[cfg(target_os = "windows")]
 pub fn monitor_work_area(monitor: &dioxus::desktop::tao::monitor::MonitorHandle) -> Option<Rect> {
     use dioxus::desktop::tao::platform::windows::MonitorHandleExtWindows;
-    use winapi::um::winuser::{ GetMonitorInfoW, MONITORINFO };
+    use winapi::um::winuser::{GetMonitorInfoW, MONITORINFO};
 
     let hmonitor = monitor.hmonitor();
     if hmonitor == 0 {
@@ -168,12 +184,14 @@ pub fn monitor_work_area(monitor: &dioxus::desktop::tao::monitor::MonitorHandle)
 pub fn fit_window_to_monitor(
     window: &dioxus::desktop::tao::window::Window,
     desired: (u32, u32),
-    min_size: (u32, u32)
+    min_size: (u32, u32),
 ) {
-    use dioxus::desktop::tao::dpi::{ PhysicalPosition, PhysicalSize };
+    use dioxus::desktop::tao::dpi::{PhysicalPosition, PhysicalSize};
 
     let Some(monitor) = window.current_monitor() else {
-        crate::debug_print!("📐 No monitor reported for the window; leaving its size and position alone");
+        crate::debug_print!(
+            "📐 No monitor reported for the window; leaving its size and position alone"
+        );
         return;
     };
 
@@ -199,9 +217,10 @@ pub fn fit_window_to_monitor(
     // lowered only as far as necessary, so on a normal screen the user still
     // cannot drag the window below a usable height.
     let (min_w, min_h) = to_physical(min_size);
-    window.set_min_inner_size(
-        Some(PhysicalSize::new(min_w.min(placement.width), min_h.min(placement.height)))
-    );
+    window.set_min_inner_size(Some(PhysicalSize::new(
+        min_w.min(placement.width),
+        min_h.min(placement.height),
+    )));
     // Raising the height cap alongside the new size matters: the window was
     // built with a maximum equal to its default height, so without this the
     // platform would refuse to ever grow it back if the user moves to a larger
@@ -230,9 +249,19 @@ mod tests {
     use super::*;
 
     /// A 1920x1080 desktop with a standard Windows taskbar.
-    const DESKTOP: Rect = Rect { x: 0, y: 0, width: 1920, height: 1040 };
+    const DESKTOP: Rect = Rect {
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1040,
+    };
     /// The 1366x768 laptop from the report, taskbar included.
-    const LAPTOP: Rect = Rect { x: 0, y: 0, width: 1366, height: 728 };
+    const LAPTOP: Rect = Rect {
+        x: 0,
+        y: 0,
+        width: 1366,
+        height: 728,
+    };
 
     /// The app's own numbers, in logical points at 100% scaling.
     const DESIRED: (u32, u32) = (470, 820);
@@ -241,7 +270,11 @@ mod tests {
     #[test]
     fn a_window_that_fits_keeps_its_size_and_is_centred() {
         let placement = fit_to_work_area(DESKTOP, DESIRED, MIN);
-        assert_eq!((placement.width, placement.height), DESIRED, "no need to shrink here");
+        assert_eq!(
+            (placement.width, placement.height),
+            DESIRED,
+            "no need to shrink here"
+        );
         assert_eq!(placement.x, (1920 - 470) / 2);
         assert_eq!(placement.y, (1040 - 820) / 2);
     }
@@ -251,7 +284,10 @@ mod tests {
         // The reported bug: 820 tall on a 728 tall work area put the dock and
         // the controls above it below the bottom edge of the screen.
         let placement = fit_to_work_area(LAPTOP, DESIRED, MIN);
-        assert_eq!(placement.height, 728, "the window must not exceed the work area");
+        assert_eq!(
+            placement.height, 728,
+            "the window must not exceed the work area"
+        );
         assert_eq!(placement.width, 470, "width already fits, leave it alone");
         assert_eq!(placement.y, 0);
         assert!(
@@ -316,7 +352,11 @@ mod tests {
         // takes the whole work area: cramped but wholly reachable.
         let tiny = Rect::new(0, 0, 320, 240);
         let p = fit_to_work_area(tiny, DESIRED, MIN);
-        assert_eq!((p.width, p.height), (320, 240), "fitting the screen outranks the minimum");
+        assert_eq!(
+            (p.width, p.height),
+            (320, 240),
+            "fitting the screen outranks the minimum"
+        );
         assert_eq!((p.x, p.y), (0, 0));
     }
 
@@ -331,7 +371,10 @@ mod tests {
     /// The conversion `fit_window_to_monitor` applies before clamping, split
     /// out so the unit arithmetic can be checked without a live window.
     fn to_physical(points: (u32, u32), scale: f64) -> (u32, u32) {
-        (((points.0 as f64) * scale).round() as u32, ((points.1 as f64) * scale).round() as u32)
+        (
+            ((points.0 as f64) * scale).round() as u32,
+            ((points.1 as f64) * scale).round() as u32,
+        )
     }
 
     #[test]

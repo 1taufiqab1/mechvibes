@@ -13,31 +13,23 @@
 #![cfg(target_os = "windows")]
 
 use std::collections::hash_map::DefaultHasher;
-use std::hash::{ Hash, Hasher };
+use std::hash::{Hash, Hasher};
 use std::ptr::null_mut;
 
 use winapi::shared::minwindef::DWORD;
+use winapi::shared::sddl::{
+    ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+};
 use winapi::um::errhandlingapi::GetLastError;
 use winapi::um::handleapi::CloseHandle;
 use winapi::um::minwinbase::SECURITY_ATTRIBUTES;
-use winapi::um::processthreadsapi::{ GetCurrentProcess, OpenProcessToken };
-use winapi::shared::sddl::{
-    ConvertSidToStringSidW,
-    ConvertStringSecurityDescriptorToSecurityDescriptorW,
-    SDDL_REVISION_1,
-};
+use winapi::um::processthreadsapi::{GetCurrentProcess, OpenProcessToken};
 use winapi::um::securitybaseapi::GetTokenInformation;
-use winapi::um::synchapi::{ CreateEventW, CreateMutexW, OpenEventW, SetEvent, WaitForSingleObject };
+use winapi::um::synchapi::{CreateEventW, CreateMutexW, OpenEventW, SetEvent, WaitForSingleObject};
 use winapi::um::winbase::LocalFree;
 use winapi::um::winnt::{
+    EVENT_MODIFY_STATE, HANDLE, LPWSTR, PSECURITY_DESCRIPTOR, SYNCHRONIZE, TOKEN_QUERY, TOKEN_USER,
     TokenUser,
-    EVENT_MODIFY_STATE,
-    HANDLE,
-    LPWSTR,
-    PSECURITY_DESCRIPTOR,
-    SYNCHRONIZE,
-    TOKEN_QUERY,
-    TOKEN_USER,
 };
 
 /// Session-local (`Local\`) so two different users logged into the same
@@ -114,7 +106,10 @@ fn wake_event_name() -> String {
 /// Encode a name for the Win32 `*W` APIs.
 fn wide(value: &str) -> Vec<u16> {
     use std::os::windows::ffi::OsStrExt;
-    std::ffi::OsStr::new(value).encode_wide().chain(std::iter::once(0)).collect()
+    std::ffi::OsStr::new(value)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect()
 }
 
 /// Ask the already-running instance to show and focus its window.
@@ -157,7 +152,9 @@ pub fn listen_for_wake_requests(on_wake: impl Fn() + Send + 'static) {
     // thread is simply not started.
     let handle = create_wake_event(&name);
     if handle.is_null() {
-        crate::always_eprint!("⚠️ Could not create the wake-up event; a second launch will not raise the window");
+        crate::always_eprint!(
+            "⚠️ Could not create the wake-up event; a second launch will not raise the window"
+        );
         return;
     }
 
@@ -202,7 +199,9 @@ unsafe impl Send for WakeEvent {}
 /// window that only a copy with the same rights can raise is better than one
 /// nothing can raise.
 fn create_wake_event(name: &[u16]) -> HANDLE {
-    if let Some(security) = current_user_sid().and_then(|sid| SecurityDescriptor::from_sddl(&wake_event_sddl(&sid))) {
+    if let Some(security) =
+        current_user_sid().and_then(|sid| SecurityDescriptor::from_sddl(&wake_event_sddl(&sid)))
+    {
         let mut attributes = SECURITY_ATTRIBUTES {
             nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as DWORD,
             lpSecurityDescriptor: security.0,
@@ -254,7 +253,13 @@ fn current_user_sid() -> Option<String> {
         let mut needed: DWORD = 0;
         GetTokenInformation(token, TokenUser, null_mut(), 0, &mut needed);
         let mut buffer = vec![0u64; (needed as usize).div_ceil(8)];
-        let read = GetTokenInformation(token, TokenUser, buffer.as_mut_ptr().cast(), needed, &mut needed);
+        let read = GetTokenInformation(
+            token,
+            TokenUser,
+            buffer.as_mut_ptr().cast(),
+            needed,
+            &mut needed,
+        );
         CloseHandle(token);
         if read == 0 || needed == 0 {
             return None;
@@ -287,7 +292,7 @@ impl SecurityDescriptor {
                 sddl.as_ptr(),
                 SDDL_REVISION_1 as DWORD,
                 &mut descriptor,
-                null_mut()
+                null_mut(),
             )
         };
         (built != 0 && !descriptor.is_null()).then_some(SecurityDescriptor(descriptor))
@@ -398,14 +403,20 @@ mod tests {
 
     #[test]
     fn an_existing_mutex_means_another_copy_is_running() {
-        assert_eq!(mutex_outcome(false, ERROR_ALREADY_EXISTS), MutexOutcome::AlreadyRunning);
+        assert_eq!(
+            mutex_outcome(false, ERROR_ALREADY_EXISTS),
+            MutexOutcome::AlreadyRunning
+        );
     }
 
     /// A copy running as administrator owns a mutex that a copy without
     /// admin rights cannot open; that copy must still be turned away.
     #[test]
     fn access_denied_means_another_copy_is_running() {
-        assert_eq!(mutex_outcome(true, ERROR_ACCESS_DENIED), MutexOutcome::AlreadyRunning);
+        assert_eq!(
+            mutex_outcome(true, ERROR_ACCESS_DENIED),
+            MutexOutcome::AlreadyRunning
+        );
     }
 
     /// Any other failure gives no answer, and this copy is let through.
@@ -420,7 +431,10 @@ mod tests {
     /// the mutex was created and the stale error code means nothing.
     #[test]
     fn access_denied_with_a_handle_is_still_claimed() {
-        assert_eq!(mutex_outcome(false, ERROR_ACCESS_DENIED), MutexOutcome::Claimed);
+        assert_eq!(
+            mutex_outcome(false, ERROR_ACCESS_DENIED),
+            MutexOutcome::Claimed
+        );
     }
 
     /// The user gets exactly "set" and "wait" (0x2 | 0x100000), the system
@@ -450,10 +464,14 @@ mod tests {
 
     /// Name for an event only this test run uses.
     fn test_event_name(tag: &str) -> Vec<u16> {
-        wide(&format!(r"Local\Mechvibes-Test-{}-{}", std::process::id(), tag))
+        wide(&format!(
+            r"Local\Mechvibes-Test-{}-{}",
+            std::process::id(),
+            tag
+        ))
     }
 
-    use winapi::um::winnt::{ DACL_SECURITY_INFORMATION, LABEL_SECURITY_INFORMATION };
+    use winapi::um::winnt::{DACL_SECURITY_INFORMATION, LABEL_SECURITY_INFORMATION};
 
     /// A security descriptor as SDDL, the way Windows writes it back. Windows
     /// shortens well-known accounts there: the built-in administrator a CI
@@ -490,7 +508,13 @@ mod tests {
             GetKernelObjectSecurity(handle, which, null_mut(), 0, &mut needed);
             let mut buffer = vec![0u64; (needed as usize).div_ceil(8)];
             assert_ne!(
-                GetKernelObjectSecurity(handle, which, buffer.as_mut_ptr().cast(), needed, &mut needed),
+                GetKernelObjectSecurity(
+                    handle,
+                    which,
+                    buffer.as_mut_ptr().cast(),
+                    needed,
+                    &mut needed
+                ),
                 0,
                 "reading the event's security failed"
             );
@@ -513,11 +537,21 @@ mod tests {
         }
 
         // The user's grant as Windows writes it, short name or SID.
-        let grant = SecurityDescriptor::from_sddl(&format!("D:(A;;0x100002;;;{})", current_user_sid().unwrap())).unwrap();
+        let grant = SecurityDescriptor::from_sddl(&format!(
+            "D:(A;;0x100002;;;{})",
+            current_user_sid().unwrap()
+        ))
+        .unwrap();
         let grant = sddl_text(grant.0, DACL_SECURITY_INFORMATION);
         let grant = grant.trim_start_matches("D:");
-        assert!(grant.starts_with("(A;;0x100002;;;"), "unexpected grant {grant}");
-        assert!(sddl.contains(grant), "no grant {grant} for the user in {sddl}");
+        assert!(
+            grant.starts_with("(A;;0x100002;;;"),
+            "unexpected grant {grant}"
+        );
+        assert!(
+            sddl.contains(grant),
+            "no grant {grant} for the user in {sddl}"
+        );
         assert!(sddl.contains("(ML;;NW;;;ME)"), "no medium label in {sddl}");
     }
 
@@ -531,7 +565,11 @@ mod tests {
 
         unsafe {
             let opened = OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr());
-            assert!(!opened.is_null(), "OpenEventW failed with {}", GetLastError());
+            assert!(
+                !opened.is_null(),
+                "OpenEventW failed with {}",
+                GetLastError()
+            );
             assert_ne!(SetEvent(opened), 0);
             CloseHandle(opened);
 

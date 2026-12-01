@@ -1,16 +1,16 @@
+use crate::libs::AudioContext;
 use crate::libs::tray::{
-    handle_tray_events, store_tray, take_tray, with_tray, TrayManager, TrayMessage,
+    TrayManager, TrayMessage, handle_tray_events, store_tray, take_tray, with_tray,
 };
 use crate::libs::tray_service::TRAY_UPDATE_SERVICE;
-use crate::libs::window_manager::{ WindowAction, WINDOW_MANAGER };
-use crate::libs::AudioContext;
-use crate::{ debug_print, always_eprint };
+use crate::libs::window_manager::{WINDOW_MANAGER, WindowAction};
+use crate::{always_eprint, debug_print};
 use dioxus::desktop::use_window;
 use dioxus::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::mpsc;
 use std::sync::Arc;
+use std::sync::mpsc;
 
 /// Brings the main window back and in front, from hidden or minimized.
 ///
@@ -86,7 +86,7 @@ pub fn WindowController() -> Element {
             crate::libs::window_bounds::fit_window_to_monitor(
                 &window,
                 crate::libs::window_bounds::DEFAULT_WINDOW_SIZE,
-                crate::libs::window_bounds::MIN_WINDOW_SIZE
+                crate::libs::window_bounds::MIN_WINDOW_SIZE,
             );
         });
     }
@@ -181,7 +181,10 @@ pub fn WindowController() -> Element {
             if let Some(_) = TRAY_UPDATE_SERVICE.try_receive() {
                 let _ = with_tray(|tray| {
                     if let Err(e) = tray.update_menu() {
-                        crate::always_eprint!("❌ Failed to update tray menu from global request: {}", e);
+                        crate::always_eprint!(
+                            "❌ Failed to update tray menu from global request: {}",
+                            e
+                        );
                     } else {
                         crate::always_print!("✅ Tray menu updated from global request");
                     }
@@ -210,11 +213,9 @@ pub fn WindowController() -> Element {
                         // Publish the new flag so the mute button and the
                         // disabled sliders re-render; the audio context
                         // only writes the file.
-                        update_config(
-                            Box::new(move |config| {
-                                config.enable_sound = enabled;
-                            })
-                        );
+                        update_config(Box::new(move |config| {
+                            config.enable_sound = enabled;
+                        }));
                         debug_print!(
                             "🔇 Sounds {} via tray menu",
                             if enabled { "enabled" } else { "disabled" }
@@ -299,13 +300,10 @@ pub fn WindowController() -> Element {
         // thread, so the `!Send` tray and window objects never leave it.
         #[cfg(target_os = "linux")]
         {
-            let _ = glib::timeout_add_local(
-                std::time::Duration::from_millis(50),
-                move || {
-                    tick();
-                    glib::ControlFlow::Continue
-                }
-            );
+            let _ = glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
+                tick();
+                glib::ControlFlow::Continue
+            });
         }
 
         // Windows and macOS keep the async timer they always had. Windows never
@@ -343,7 +341,10 @@ mod tests {
     #[test]
     fn the_window_releases_the_tray_when_it_goes_away() {
         const SOURCE: &str = include_str!("window_controller.rs");
-        let runtime = SOURCE.split("#[cfg(test)]").next().expect("runtime code precedes the tests");
+        let runtime = SOURCE
+            .split("#[cfg(test)]")
+            .next()
+            .expect("runtime code precedes the tests");
 
         let release_hook = runtime
             .split("use_drop(")
@@ -390,7 +391,10 @@ mod tests {
     #[test]
     fn hiding_to_the_menu_bar_hides_the_dock_icon_and_showing_brings_it_back() {
         const SOURCE: &str = include_str!("window_controller.rs");
-        let runtime = SOURCE.split("#[cfg(test)]").next().expect("runtime code precedes the tests");
+        let runtime = SOURCE
+            .split("#[cfg(test)]")
+            .next()
+            .expect("runtime code precedes the tests");
 
         let show = runtime
             .split("fn show_window(")
@@ -437,7 +441,10 @@ mod tests {
     #[test]
     fn linux_drives_the_tray_loop_from_glib_not_the_dioxus_runtime() {
         const SOURCE: &str = include_str!("window_controller.rs");
-        let runtime = SOURCE.split("#[cfg(test)]").next().expect("runtime code precedes the tests");
+        let runtime = SOURCE
+            .split("#[cfg(test)]")
+            .next()
+            .expect("runtime code precedes the tests");
 
         let linux_driver = runtime
             .split("#[cfg(target_os = \"linux\")]")

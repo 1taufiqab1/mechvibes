@@ -6,7 +6,7 @@
 /// left: the rdev (unfocused) / device_query (focused) listeners read it to
 /// hand off to each other — the primary path on macOS/Linux-X11, and the
 /// fallback path on Windows when the Raw Input worker can't be sustained.
-use std::sync::{ Arc, Mutex, OnceLock };
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// Static global holder for window focus state
 static WINDOW_FOCUS_STATE: OnceLock<Arc<Mutex<bool>>> = OnceLock::new();
@@ -18,7 +18,10 @@ pub fn init_window_focus_state_with_value(focused: bool) {
 
 /// Get window focus state (called from UI)
 pub fn get_window_focus_state() -> Arc<Mutex<bool>> {
-    WINDOW_FOCUS_STATE.get().expect("Window focus state not initialized").clone()
+    WINDOW_FOCUS_STATE
+        .get()
+        .expect("Window focus state not initialized")
+        .clone()
 }
 
 /// Set window focus state (called from UI event handler)

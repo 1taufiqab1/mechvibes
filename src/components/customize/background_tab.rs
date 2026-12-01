@@ -1,7 +1,7 @@
 //! The Background tab: the user's own app background, a colour or an image.
 
 use crate::components::customize::look_editor::use_look_editor;
-use crate::components::customize::part_panel::{ edit_part, starting_point, PartPanel };
+use crate::components::customize::part_panel::{PartPanel, edit_part, starting_point};
 use crate::components::ui::FillField;
 use crate::libs::routes::background_style_for;
 use crate::state::config::BackgroundCustomization;
@@ -17,20 +17,26 @@ pub fn BackgroundTab() -> Element {
     let saved = config().background_customization.clone();
     // The theme's own background is the default one, so with nothing saved
     // the fields start from the defaults.
-    let background = if enabled { saved.clone() } else { starting_point(&saved, BackgroundCustomization::default()) };
+    let background = if enabled {
+        saved.clone()
+    } else {
+        starting_point(&saved, BackgroundCustomization::default())
+    };
 
     let edit: Rc<dyn Fn(Box<dyn FnOnce(&mut BackgroundCustomization)>)> = {
         let editor = editor.clone();
-        Rc::new(move |change: Box<dyn FnOnce(&mut BackgroundCustomization)>| {
-            editor.edit(move |cfg| {
-                edit_part(
-                    &mut cfg.background_customization,
-                    &mut cfg.enable_background_customization,
-                    BackgroundCustomization::default(),
-                    change
-                );
-            });
-        })
+        Rc::new(
+            move |change: Box<dyn FnOnce(&mut BackgroundCustomization)>| {
+                editor.edit(move |cfg| {
+                    edit_part(
+                        &mut cfg.background_customization,
+                        &mut cfg.enable_background_customization,
+                        BackgroundCustomization::default(),
+                        change,
+                    );
+                });
+            },
+        )
     };
 
     // Like the logo's, the switch alone never changes the saved settings.

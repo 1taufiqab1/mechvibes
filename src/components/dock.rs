@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use lucide_dioxus::{ House, Music, Palette, Settings, CloudSunRain };
+use lucide_dioxus::{CloudSunRain, House, Music, Palette, Settings};
 
 #[allow(non_snake_case)]
 #[component]

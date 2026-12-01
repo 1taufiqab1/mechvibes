@@ -1,12 +1,6 @@
 use crate::components::customize::{
-    BackgroundTab,
-    ColorsTab,
-    CurrentThemeRow,
-    CustomizeTab,
-    CustomizeTabs,
-    LogoTab,
+    BackgroundTab, CURRENT_TAB, ColorsTab, CurrentThemeRow, CustomizeTab, CustomizeTabs, LogoTab,
     ThemesTab,
-    CURRENT_TAB,
 };
 use crate::components::ui::PageHeader;
 use dioxus::prelude::*;

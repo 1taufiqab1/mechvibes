@@ -7,17 +7,19 @@
 //! import dialog at the root (`ui::theme_import_modal`), which shows what the
 //! file holds and puts it on only after the user agrees.
 
-use crate::components::customize::look_editor::{ self, Card };
+use crate::components::customize::look_editor::{self, Card};
 use crate::libs::theme::Theme;
 use crate::state::config::AppConfig;
 use crate::state::config_writer;
 use crate::state::saved_themes;
 use crate::state::themes::ThemesConfig;
-use crate::utils::look_undo::{ self, LookFields };
-use crate::utils::notice::{ self, NoticeAction, NoticeKind };
+use crate::utils::look_undo::{self, LookFields};
+use crate::utils::notice::{self, NoticeAction, NoticeKind};
 use crate::utils::theme::UpdateThemes;
-use crate::utils::theme_library::{ self, ThemeSource, DEFAULT_NAME };
-use crate::utils::theme_share::{ self, ImportParts, Look, SharedColors, SharedTheme, FILE_EXTENSION };
+use crate::utils::theme_library::{self, DEFAULT_NAME, ThemeSource};
+use crate::utils::theme_share::{
+    self, FILE_EXTENSION, ImportParts, Look, SharedColors, SharedTheme,
+};
 use dioxus::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -40,15 +42,17 @@ pub async fn put_on(
     source: ThemeSource,
     update_config: Rc<dyn Fn(Box<dyn FnOnce(&mut AppConfig)>)>,
     update_themes: UpdateThemes,
-    mut theme_signal: Signal<Theme>
+    mut theme_signal: Signal<Theme>,
 ) -> Result<String, String> {
     look_editor::save_look_on_screen()?;
     if let Some(read_only) = saved_themes::current().read_only {
         return Err(read_only.message().to_string());
     }
-    let (full, written) = tokio::task
-        ::spawn_blocking(move || theme_share::install_images(&mut theme).map(|written| (theme, written))).await
-        .unwrap_or_else(|_| Err("Importing stopped unexpectedly.".to_string()))?;
+    let (full, written) = tokio::task::spawn_blocking(move || {
+        theme_share::install_images(&mut theme).map(|written| (theme, written))
+    })
+    .await
+    .unwrap_or_else(|_| Err("Importing stopped unexpectedly.".to_string()))?;
 
     let installed = theme_library::add_installed(
         full,
@@ -56,7 +60,7 @@ pub async fn put_on(
         parts,
         &source,
         |colors, name| add_colors(&update_themes, colors, name),
-        |upsert| saved_themes::apply(|store| upsert(store)).map(|_| ())
+        |upsert| saved_themes::apply(|store| upsert(store)).map(|_| ()),
     )?;
 
     if let Some(choice) = &installed.colors {
@@ -66,16 +70,14 @@ pub async fn put_on(
     // `before` is read inside the write, so it is exactly what the config
     // held right before this theme went on.
     let before = Rc::new(RefCell::new(None));
-    update_config(
-        Box::new({
-            let before = before.clone();
-            move |cfg| {
-                *before.borrow_mut() = Some(LookFields::of(cfg));
-                theme_share::apply_to_config(&installed.shown, installed.colors, parts, cfg);
-                cfg.active_theme_id = Some(installed.card);
-            }
-        })
-    );
+    update_config(Box::new({
+        let before = before.clone();
+        move |cfg| {
+            *before.borrow_mut() = Some(LookFields::of(cfg));
+            theme_share::apply_to_config(&installed.shown, installed.colors, parts, cfg);
+            cfg.active_theme_id = Some(installed.card);
+        }
+    }));
     // A look that differs from the card is saved as a copy, before Undo
     // remembers what this step left on screen. The theme is on either way,
     // and a failed save has told the user.
@@ -88,17 +90,19 @@ pub async fn put_on(
 
 /// The theme `colors` take, added to the colors list under `name` unless the
 /// list has them already.
-fn add_colors(update_themes: &UpdateThemes, colors: &SharedColors, name: &str) -> Result<Theme, String> {
+fn add_colors(
+    update_themes: &UpdateThemes,
+    colors: &SharedColors,
+    name: &str,
+) -> Result<Theme, String> {
     let chosen = Rc::new(RefCell::new(None));
-    let saved = update_themes(
-        Box::new({
-            let chosen = chosen.clone();
-            let (colors, name) = (colors.clone(), name.to_string());
-            move |themes| {
-                *chosen.borrow_mut() = Some(theme_library::colors_choice(&colors, &name, themes));
-            }
-        })
-    );
+    let saved = update_themes(Box::new({
+        let chosen = chosen.clone();
+        let (colors, name) = (colors.clone(), name.to_string());
+        move |themes| {
+            *chosen.borrow_mut() = Some(theme_library::colors_choice(&colors, &name, themes));
+        }
+    }));
     let chosen = chosen.borrow_mut().take();
     saved.and_then(|()| chosen.unwrap_or_else(|| Err("Could not save the theme.".to_string())))
 }
@@ -108,20 +112,18 @@ fn add_colors(update_themes: &UpdateThemes, colors: &SharedColors, name: &str) -
 /// Returns whether the look went back.
 pub fn undo_look(
     update_config: &Rc<dyn Fn(Box<dyn FnOnce(&mut AppConfig)>)>,
-    mut theme_signal: Signal<Theme>
+    mut theme_signal: Signal<Theme>,
 ) -> bool {
     let restored = Rc::new(RefCell::new(None));
-    update_config(
-        Box::new({
-            let restored = restored.clone();
-            move |cfg| {
-                if let Some(before) = look_undo::take_undo(&LookFields::of(cfg)) {
-                    before.write_to(cfg);
-                    *restored.borrow_mut() = Some(before.theme);
-                }
+    update_config(Box::new({
+        let restored = restored.clone();
+        move |cfg| {
+            if let Some(before) = look_undo::take_undo(&LookFields::of(cfg)) {
+                before.write_to(cfg);
+                *restored.borrow_mut() = Some(before.theme);
             }
-        })
-    );
+        }
+    }));
     let restored = restored.borrow_mut().take();
     match restored {
         Some(theme) => {
@@ -129,7 +131,11 @@ pub fn undo_look(
             true
         }
         None => {
-            notice::report(NoticeKind::Info, "Nothing to undo. The look changed since.", None);
+            notice::report(
+                NoticeKind::Info,
+                "Nothing to undo. The look changed since.",
+                None,
+            );
             false
         }
     }
@@ -148,7 +154,11 @@ enum Shared {
 /// the card (`share_card`).
 pub async fn share_current(config: AppConfig, themes: ThemesConfig) {
     let look = Look::from_config(&config, &themes);
-    share(&theme_share::default_name(&config, &themes), Shared::Look(look)).await;
+    share(
+        &theme_share::default_name(&config, &themes),
+        Shared::Look(look),
+    )
+    .await;
 }
 
 /// Save a card's theme to a `.mvtheme` file. A theme that comes with the
@@ -166,7 +176,13 @@ pub async fn share_card(card: Card) {
 /// swapped for a dash, so the save dialog takes it as a file name.
 fn file_name_for(name: &str) -> String {
     name.chars()
-        .map(|c| if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') { '-' } else { c })
+        .map(|c| {
+            if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') {
+                '-'
+            } else {
+                c
+            }
+        })
         .collect()
 }
 
@@ -175,12 +191,13 @@ fn file_name_for(name: &str) -> String {
 /// it went and, once saved, offers to show the file.
 async fn share(name: &str, shared: Shared) {
     let suggested = format!("{}.{}", file_name_for(name), FILE_EXTENSION);
-    let Some(handle) = rfd::AsyncFileDialog
-        ::new()
+    let Some(handle) = rfd::AsyncFileDialog::new()
         .add_filter("Mechvibes theme", &[FILE_EXTENSION])
         .set_file_name(&suggested)
         .set_title("Save theme")
-        .save_file().await else {
+        .save_file()
+        .await
+    else {
         return;
     };
     let (path, name) = match theme_share::share_target(handle.path()) {
@@ -192,32 +209,30 @@ async fn share(name: &str, shared: Shared) {
     };
 
     let result = match shared {
-        Shared::Look(look) =>
-            match theme_share::gather(&name, &look).await {
-                Ok(theme) => {
-                    let path = path.clone();
-                    tokio::task
-                        ::spawn_blocking(move || theme_share::save(&theme, &path)).await
-                        .unwrap_or_else(|_| Err("Saving stopped unexpectedly.".to_string()))
-                }
-                Err(e) => Err(e),
+        Shared::Look(look) => match theme_share::gather(&name, &look).await {
+            Ok(theme) => {
+                let path = path.clone();
+                tokio::task::spawn_blocking(move || theme_share::save(&theme, &path))
+                    .await
+                    .unwrap_or_else(|_| Err("Saving stopped unexpectedly.".to_string()))
             }
+            Err(e) => Err(e),
+        },
         Shared::File(bytes) => {
             let path = path.clone();
-            tokio::task
-                ::spawn_blocking(move || {
-                    std::fs::write(&path, bytes).map_err(|e| format!("Could not save the file: {}", e))
-                }).await
-                .unwrap_or_else(|_| Err("Saving stopped unexpectedly.".to_string()))
+            tokio::task::spawn_blocking(move || {
+                std::fs::write(&path, bytes).map_err(|e| format!("Could not save the file: {}", e))
+            })
+            .await
+            .unwrap_or_else(|_| Err("Saving stopped unexpectedly.".to_string()))
         }
     };
     match result {
-        Ok(()) =>
-            notice::report(
-                NoticeKind::Info,
-                "Saved. Your friend can double-click the file to use it.",
-                Some(NoticeAction::ShowFile(path))
-            ),
+        Ok(()) => notice::report(
+            NoticeKind::Info,
+            "Saved. Your friend can double-click the file to use it.",
+            Some(NoticeAction::ShowFile(path)),
+        ),
         Err(e) => notice::report(NoticeKind::Error, e, None),
     }
 }
@@ -225,12 +240,11 @@ async fn share(name: &str, shared: Shared) {
 /// Let the user pick a theme file and hand it to the import dialog at the
 /// root, which reads it and asks.
 pub async fn pick_theme_file() {
-    if
-        let Some(handle) = rfd::AsyncFileDialog
-            ::new()
-            .add_filter("Mechvibes theme", &[FILE_EXTENSION])
-            .set_title("Import theme")
-            .pick_file().await
+    if let Some(handle) = rfd::AsyncFileDialog::new()
+        .add_filter("Mechvibes theme", &[FILE_EXTENSION])
+        .set_title("Import theme")
+        .pick_file()
+        .await
     {
         crate::utils::deep_link::deliver_theme_file(handle.path().to_path_buf());
     }
@@ -242,7 +256,10 @@ mod tests {
 
     #[test]
     fn a_theme_name_makes_a_file_name_the_save_dialog_takes() {
-        assert_eq!(file_name_for("Night drive (my copy)"), "Night drive (my copy)");
+        assert_eq!(
+            file_name_for("Night drive (my copy)"),
+            "Night drive (my copy)"
+        );
         assert_eq!(file_name_for("Day/Night: \"v2\"?"), "Day-Night- -v2--");
     }
 }

@@ -1,7 +1,7 @@
 use serde_json::Value;
 use std::fs::File;
 use std::io::Read;
-use std::path::{ Component, Path };
+use std::path::{Component, Path};
 use uuid::Uuid;
 use zip::ZipArchive;
 
@@ -29,17 +29,24 @@ const WINDOWS_RESERVED: [&str; 22] = [
 /// `NUL.txt`. A pack made on Linux must install on Windows too.
 pub fn is_portable_name(name: &str) -> bool {
     let mut components = Path::new(name).components();
-    if !matches!((components.next(), components.next()), (Some(Component::Normal(_)), None)) {
+    if !matches!(
+        (components.next(), components.next()),
+        (Some(Component::Normal(_)), None)
+    ) {
         return false;
     }
-    if name.chars().any(|c| c.is_control() || matches!(c, '/' | '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*')) {
+    if name.chars().any(|c| {
+        c.is_control() || matches!(c, '/' | '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*')
+    }) {
         return false;
     }
     if name.ends_with(['.', ' ']) {
         return false;
     }
     let stem = name.split('.').next().unwrap_or_default().trim_end();
-    !WINDOWS_RESERVED.iter().any(|reserved| stem.eq_ignore_ascii_case(reserved))
+    !WINDOWS_RESERVED
+        .iter()
+        .any(|reserved| stem.eq_ignore_ascii_case(reserved))
 }
 
 /// Archive clutter that is never part of a pack: macOS resource forks and
@@ -47,9 +54,9 @@ pub fn is_portable_name(name: &str) -> bool {
 pub fn is_archive_noise(entry_name: &str) -> bool {
     let normalised = entry_name.replace('\\', "/");
     let file = normalised.rsplit('/').next().unwrap_or_default();
-    normalised.split('/').any(|part| part == "__MACOSX") ||
-        file.starts_with("._") ||
-        [".DS_Store", "Thumbs.db", "desktop.ini"].contains(&file)
+    normalised.split('/').any(|part| part == "__MACOSX")
+        || file.starts_with("._")
+        || [".DS_Store", "Thumbs.db", "desktop.ini"].contains(&file)
 }
 
 /// The name an entry is installed under. Every file goes to the root of the
@@ -67,7 +74,10 @@ pub fn entry_file_name(entry_name: &str) -> Result<Option<&str>, String> {
     if is_portable_name(name) {
         Ok(Some(name))
     } else {
-        Err(format!("The ZIP contains a file with a name that cannot be used: '{}'", entry_name))
+        Err(format!(
+            "The ZIP contains a file with a name that cannot be used: '{}'",
+            entry_name
+        ))
     }
 }
 
@@ -80,20 +90,23 @@ pub fn entry_file_name(entry_name: &str) -> Result<Option<&str>, String> {
 /// and so there is only ever one `config.json` to pick: the one checked here
 /// is the one installed.
 pub fn locate_pack_config<R: std::io::Read + std::io::Seek>(
-    archive: &mut ZipArchive<R>
+    archive: &mut ZipArchive<R>,
 ) -> Result<usize, String> {
     let mut seen = std::collections::HashSet::new();
     let mut config = None;
     for i in 0..archive.len() {
-        let entry = archive.by_index(i).map_err(|e| format!("Failed to read archive entry: {}", e))?;
+        let entry = archive
+            .by_index(i)
+            .map_err(|e| format!("Failed to read archive entry: {}", e))?;
         let Some(name) = entry_file_name(entry.name())?.map(str::to_string) else {
             continue;
         };
         let key = name.to_lowercase();
         if !seen.insert(key.clone()) {
-            return Err(
-                format!("The ZIP has more than one file named '{}'. Every file in a sound pack needs a name of its own.", name)
-            );
+            return Err(format!(
+                "The ZIP has more than one file named '{}'. Every file in a sound pack needs a name of its own.",
+                name
+            ));
         }
         if key == "config.json" {
             config = Some(i);
@@ -106,9 +119,11 @@ pub fn locate_pack_config<R: std::io::Read + std::io::Seek>(
 /// `MAX_CONFIG_BYTES` before it is held in memory.
 pub fn read_pack_config<R: std::io::Read + std::io::Seek>(
     archive: &mut ZipArchive<R>,
-    index: usize
+    index: usize,
 ) -> Result<String, String> {
-    let entry = archive.by_index(index).map_err(|e| format!("Failed to read archive entry: {}", e))?;
+    let entry = archive
+        .by_index(index)
+        .map_err(|e| format!("Failed to read archive entry: {}", e))?;
     let mut content = String::new();
     entry
         .take(MAX_CONFIG_BYTES + 1)
@@ -504,8 +519,7 @@ mod tests {
     /// The exact `config_version` spelling every bundled pack uses: a string,
     /// not a number. Reading it as a number only is what made real V2 packs
     /// fall through to the "missing fields" branch.
-    const REAL_PACK_CONFIG: &str =
-        r#"{
+    const REAL_PACK_CONFIG: &str = r#"{
             "audio_file": "sound.ogg",
             "config_version": "2",
             "created_at": "2025-06-17T12:23:39.537516300+00:00",
@@ -523,9 +537,11 @@ mod tests {
         }"#;
 
     fn validate_json(contents: &str) -> SoundpackValidationResult {
-        let path = std::env
-            ::temp_dir()
-            .join(format!("mechvibes-validator-{}-{}.json", std::process::id(), uuid::Uuid::new_v4()));
+        let path = std::env::temp_dir().join(format!(
+            "mechvibes-validator-{}-{}.json",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
         std::fs::write(&path, contents).expect("write temp config");
         let result = validate_soundpack_config(path.to_str().expect("utf-8 temp path"));
         std::fs::remove_file(&path).ok();
@@ -550,8 +566,16 @@ mod tests {
     fn an_unreadable_config_version_is_treated_as_absent() {
         assert_eq!(version_of(r#"{}"#), None, "absent");
         assert_eq!(version_of(r#"{"config_version": null}"#), None, "null");
-        assert_eq!(version_of(r#"{"config_version": "banana"}"#), None, "garbage text");
-        assert_eq!(version_of(r#"{"config_version": ""}"#), None, "empty string");
+        assert_eq!(
+            version_of(r#"{"config_version": "banana"}"#),
+            None,
+            "garbage text"
+        );
+        assert_eq!(
+            version_of(r#"{"config_version": ""}"#),
+            None,
+            "empty string"
+        );
         assert_eq!(version_of(r#"{"config_version": -1}"#), None, "negative");
         assert_eq!(version_of(r#"{"config_version": 2.5}"#), None, "fractional");
     }
@@ -568,9 +592,16 @@ mod tests {
             "a shipped pack must validate; got: {}",
             result.message
         );
-        assert_eq!(result.config_version, Some(2), "the string \"2\" must be understood as version 2");
+        assert_eq!(
+            result.config_version,
+            Some(2),
+            "the string \"2\" must be understood as version 2"
+        );
         assert!(result.is_valid_v2);
-        assert!(!result.can_be_converted, "a valid V2 pack needs no conversion");
+        assert!(
+            !result.can_be_converted,
+            "a valid V2 pack needs no conversion"
+        );
     }
 
     /// Every pack in the repository must be loadable. This is the regression
@@ -602,13 +633,21 @@ mod tests {
                         path.display(),
                         result.message
                     );
-                    assert!(result.is_valid_v2, "bundled pack {} must be valid V2", path.display());
+                    assert!(
+                        result.is_valid_v2,
+                        "bundled pack {} must be valid V2",
+                        path.display()
+                    );
                     checked += 1;
                 }
             }
         }
 
-        assert!(checked > 0, "expected to find bundled soundpack configs under {}", root.display());
+        assert!(
+            checked > 0,
+            "expected to find bundled soundpack configs under {}",
+            root.display()
+        );
     }
 
     /// `defs` is accepted as an alias so a config using the shorter spelling is
@@ -621,10 +660,15 @@ mod tests {
                 "name": "alias pack",
                 "author": "someone",
                 "defs": { "Escape": [[0.0, 100.0]] }
-            }"#
+            }"#,
         );
 
-        assert_eq!(result.status, SoundpackValidationStatus::Valid, "got: {}", result.message);
+        assert_eq!(
+            result.status,
+            SoundpackValidationStatus::Valid,
+            "got: {}",
+            result.message
+        );
     }
 
     /// A version from the future must say so, in both spellings, rather than
@@ -632,18 +676,28 @@ mod tests {
     #[test]
     fn a_newer_config_version_asks_the_user_to_update() {
         for raw in ["3", "\"3\"", "99"] {
-            let result = validate_json(
-                &format!(r#"{{"config_version": {}, "name": "future", "author": "a"}}"#, raw)
-            );
+            let result = validate_json(&format!(
+                r#"{{"config_version": {}, "name": "future", "author": "a"}}"#,
+                raw
+            ));
 
             assert!(
-                matches!(result.status, SoundpackValidationStatus::RequiresNewerAppVersion(_)),
+                matches!(
+                    result.status,
+                    SoundpackValidationStatus::RequiresNewerAppVersion(_)
+                ),
                 "config_version {} must report a newer app version, got {:?}",
                 raw,
                 result.status
             );
-            assert_eq!(result.message, "This soundpack requires a newer version of Mechvibes");
-            assert!(!result.can_be_converted, "a future format cannot be converted by this build");
+            assert_eq!(
+                result.message,
+                "This soundpack requires a newer version of Mechvibes"
+            );
+            assert!(
+                !result.can_be_converted,
+                "a future format cannot be converted by this build"
+            );
             assert!(!result.is_valid_v2);
         }
     }
@@ -658,15 +712,21 @@ mod tests {
                 "name": "future",
                 "defines": { "1": [0, 100] },
                 "sound": "sound.ogg"
-            }"#
+            }"#,
         );
 
         assert!(
-            matches!(result.status, SoundpackValidationStatus::RequiresNewerAppVersion(_)),
+            matches!(
+                result.status,
+                SoundpackValidationStatus::RequiresNewerAppVersion(_)
+            ),
             "got {:?}",
             result.status
         );
-        assert!(!result.can_be_converted, "converting a format we cannot read would corrupt it");
+        assert!(
+            !result.can_be_converted,
+            "converting a format we cannot read would corrupt it"
+        );
     }
 
     /// V1 packs must keep taking the conversion path untouched.
@@ -678,10 +738,13 @@ mod tests {
                 "name": "old pack",
                 "defines": { "1": [0, 100] },
                 "sound": "sound.ogg"
-            }"#
+            }"#,
         );
 
-        assert_eq!(result.status, SoundpackValidationStatus::VersionOneNeedsConversion);
+        assert_eq!(
+            result.status,
+            SoundpackValidationStatus::VersionOneNeedsConversion
+        );
         assert!(result.can_be_converted);
     }
 
@@ -689,10 +752,13 @@ mod tests {
     #[test]
     fn an_unversioned_v1_pack_is_detected_by_structure() {
         let result = validate_json(
-            r#"{ "name": "old", "defines": { "1": [0, 100] }, "sound": "sound.ogg" }"#
+            r#"{ "name": "old", "defines": { "1": [0, 100] }, "sound": "sound.ogg" }"#,
         );
 
-        assert_eq!(result.status, SoundpackValidationStatus::VersionOneNeedsConversion);
+        assert_eq!(
+            result.status,
+            SoundpackValidationStatus::VersionOneNeedsConversion
+        );
         assert!(result.can_be_converted);
     }
 
@@ -720,13 +786,22 @@ mod tests {
     #[test]
     fn only_a_multi_key_with_its_own_file_may_leave_out_timing() {
         let multi = r#"{"name":"M","author":"A","config_version":"2","definition_method":"multi","definitions":{"KeyA":{"audio_file":"a.ogg"}}}"#;
-        assert_eq!(validate_json(multi).status, SoundpackValidationStatus::Valid);
+        assert_eq!(
+            validate_json(multi).status,
+            SoundpackValidationStatus::Valid
+        );
 
         let multi_without_file = r#"{"name":"M","author":"A","config_version":"2","definition_method":"multi","definitions":{"KeyA":{}}}"#;
-        assert_ne!(validate_json(multi_without_file).status, SoundpackValidationStatus::Valid);
+        assert_ne!(
+            validate_json(multi_without_file).status,
+            SoundpackValidationStatus::Valid
+        );
 
         let single = r#"{"name":"S","author":"A","config_version":"2","definition_method":"single","audio_file":"a.ogg","definitions":{"KeyA":{"audio_file":"a.ogg"}}}"#;
-        assert_ne!(validate_json(single).status, SoundpackValidationStatus::Valid);
+        assert_ne!(
+            validate_json(single).status,
+            SoundpackValidationStatus::Valid
+        );
     }
 
     /// An in-memory ZIP holding `entries` with small placeholder contents.
@@ -734,7 +809,9 @@ mod tests {
         use std::io::Write;
         let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         for name in entries {
-            writer.start_file(*name, zip::write::SimpleFileOptions::default()).expect("entry");
+            writer
+                .start_file(*name, zip::write::SimpleFileOptions::default())
+                .expect("entry");
             writer.write_all(br#"{"name":"x"}"#).expect("contents");
         }
         ZipArchive::new(writer.finish().expect("finish")).expect("archive")
@@ -742,12 +819,32 @@ mod tests {
 
     #[test]
     fn names_windows_cannot_store_are_not_portable() {
-        for name in ["sound.ogg", "Config.json", "con-sound.ogg", "LPT10.wav", "a b.ogg", "Âm thanh.ogg"] {
+        for name in [
+            "sound.ogg",
+            "Config.json",
+            "con-sound.ogg",
+            "LPT10.wav",
+            "a b.ogg",
+            "Âm thanh.ogg",
+        ] {
             assert!(is_portable_name(name), "{} must be allowed", name);
         }
         for name in [
-            "CON", "nul.txt", "Com1.wav", "aux", "a<b.ogg", "a|b", "what?.ogg", "x.", "x ", "a\u{1}b", "..", ".", "a/b",
-            "a\\b", "C:x",
+            "CON",
+            "nul.txt",
+            "Com1.wav",
+            "aux",
+            "a<b.ogg",
+            "a|b",
+            "what?.ogg",
+            "x.",
+            "x ",
+            "a\u{1}b",
+            "..",
+            ".",
+            "a/b",
+            "a\\b",
+            "C:x",
         ] {
             assert!(!is_portable_name(name), "{:?} must be refused", name);
         }
@@ -755,7 +852,13 @@ mod tests {
 
     #[test]
     fn archive_clutter_is_skipped() {
-        for name in ["__MACOSX/pack/._config.json", "pack/.DS_Store", "._sound.ogg", "Thumbs.db", "pack\\desktop.ini"] {
+        for name in [
+            "__MACOSX/pack/._config.json",
+            "pack/.DS_Store",
+            "._sound.ogg",
+            "Thumbs.db",
+            "pack\\desktop.ini",
+        ] {
             assert!(is_archive_noise(name), "{} is clutter", name);
             assert_eq!(entry_file_name(name), Ok(None));
         }
@@ -765,10 +868,22 @@ mod tests {
     #[test]
     fn only_a_file_named_config_json_is_the_config() {
         let mut archive = archive_of(&["pack/myconfig.json", "pack/sound.ogg"]);
-        assert!(locate_pack_config(&mut archive).is_err(), "myconfig.json is not config.json");
+        assert!(
+            locate_pack_config(&mut archive).is_err(),
+            "myconfig.json is not config.json"
+        );
 
-        let mut archive = archive_of(&["__MACOSX/pack/._config.json", "a/.DS_Store", ".DS_Store", "pack/config.json"]);
-        assert_eq!(locate_pack_config(&mut archive), Ok(3), "clutter is ignored, even when repeated");
+        let mut archive = archive_of(&[
+            "__MACOSX/pack/._config.json",
+            "a/.DS_Store",
+            ".DS_Store",
+            "pack/config.json",
+        ]);
+        assert_eq!(
+            locate_pack_config(&mut archive),
+            Ok(3),
+            "clutter is ignored, even when repeated"
+        );
     }
 
     /// Two entries that would land on one name, even differing only in case,
@@ -781,8 +896,14 @@ mod tests {
             ["a/sound.ogg", "b/SOUND.ogg"],
         ] {
             let mut archive = archive_of(&entries);
-            let error = locate_pack_config(&mut archive).expect_err("a name collision must be refused");
-            assert!(error.contains("more than one file named"), "{:?}: {}", entries, error);
+            let error =
+                locate_pack_config(&mut archive).expect_err("a name collision must be refused");
+            assert!(
+                error.contains("more than one file named"),
+                "{:?}: {}",
+                entries,
+                error
+            );
         }
     }
 
@@ -798,14 +919,23 @@ mod tests {
     #[test]
     fn the_validator_stops_at_the_config_size_limit() {
         use std::io::Write;
-        let path = std::env::temp_dir().join(format!("mechvibes-big-config-{}.zip", Uuid::new_v4()));
+        let path =
+            std::env::temp_dir().join(format!("mechvibes-big-config-{}.zip", Uuid::new_v4()));
         let mut writer = zip::ZipWriter::new(File::create(&path).expect("zip file"));
-        writer.start_file("config.json", zip::write::SimpleFileOptions::default()).expect("entry");
-        writer.write_all(&vec![b' '; (MAX_CONFIG_BYTES as usize) + 1]).expect("contents");
-        writer.start_file("sound.ogg", zip::write::SimpleFileOptions::default()).expect("audio");
+        writer
+            .start_file("config.json", zip::write::SimpleFileOptions::default())
+            .expect("entry");
+        writer
+            .write_all(&vec![b' '; (MAX_CONFIG_BYTES as usize) + 1])
+            .expect("contents");
+        writer
+            .start_file("sound.ogg", zip::write::SimpleFileOptions::default())
+            .expect("audio");
         writer.finish().expect("finish");
 
-        let runtime = tokio::runtime::Builder::new_current_thread().build().expect("runtime");
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("runtime");
         let result = runtime.block_on(validate_soundpack_structure(path.to_str().unwrap()));
         let _ = std::fs::remove_file(&path);
         assert!(result.expect_err("oversized config").contains("too large"));

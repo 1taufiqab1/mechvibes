@@ -1,13 +1,12 @@
 use crate::state::themes::ThemesConfig;
-use crate::utils::notice::{ self, NoticeKind };
+use crate::utils::notice::{self, NoticeKind};
 use dioxus::prelude::*;
 use once_cell::sync::Lazy;
 use std::rc::Rc;
-use std::sync::{ Arc, Mutex, MutexGuard };
+use std::sync::{Arc, Mutex, MutexGuard};
 
-static THEMES_CONFIG: Lazy<Arc<Mutex<ThemesConfig>>> = Lazy::new(||
-    Arc::new(Mutex::new(ThemesConfig::load()))
-);
+static THEMES_CONFIG: Lazy<Arc<Mutex<ThemesConfig>>> =
+    Lazy::new(|| Arc::new(Mutex::new(ThemesConfig::load())));
 
 /// Global signal to trigger refresh of all theme components
 static REFRESH_TRIGGER: GlobalSignal<u32> = Signal::global(|| 0);
@@ -38,7 +37,11 @@ pub fn use_themes() -> (Signal<ThemesConfig>, UpdateThemes) {
         let saved = apply_and_save(&mut themes_config(), updater, ThemesConfig::save);
         if let Err(e) = &saved {
             crate::always_eprint!("❌ Failed to save themes: {}", e);
-            notice::report(NoticeKind::Error, format!("Could not save your changes. {}", e), None);
+            notice::report(
+                NoticeKind::Error,
+                format!("Could not save your changes. {}", e),
+                None,
+            );
             return saved;
         }
         // Trigger refresh of all components using themes
@@ -56,7 +59,7 @@ pub fn use_themes() -> (Signal<ThemesConfig>, UpdateThemes) {
 fn apply_and_save(
     themes: &mut ThemesConfig,
     mutate: impl FnOnce(&mut ThemesConfig),
-    save: impl FnOnce(&ThemesConfig) -> Result<(), String>
+    save: impl FnOnce(&ThemesConfig) -> Result<(), String>,
 ) -> Result<(), String> {
     let before = themes.clone();
     mutate(themes);
@@ -88,7 +91,11 @@ pub fn change_themes_config<R>(mutate: impl FnOnce(&mut ThemesConfig) -> R) -> R
         if let Err(e) = themes.save() {
             *themes = before;
             crate::always_eprint!("❌ Failed to save themes: {}", e);
-            notice::report(NoticeKind::Error, format!("Could not save your changes. {}", e), None);
+            notice::report(
+                NoticeKind::Error,
+                format!("Could not save your changes. {}", e),
+                None,
+            );
             return Err(e);
         }
     }
@@ -102,15 +109,19 @@ mod tests {
     #[test]
     fn a_failed_save_leaves_the_list_as_it_was() {
         let mut themes = ThemesConfig::default();
-        themes.import_theme("Night", "--color-primary: red;").unwrap();
+        themes
+            .import_theme("Night", "--color-primary: red;")
+            .unwrap();
         let before = themes.clone();
 
         let result = apply_and_save(
             &mut themes,
             |themes| {
-                themes.import_theme("Day", "--color-primary: blue;").unwrap();
+                themes
+                    .import_theme("Day", "--color-primary: blue;")
+                    .unwrap();
             },
-            |_| Err("the disk is full".to_string())
+            |_| Err("the disk is full".to_string()),
         );
         assert_eq!(result, Err("the disk is full".to_string()));
         assert_eq!(themes, before);
@@ -118,9 +129,11 @@ mod tests {
         let result = apply_and_save(
             &mut themes,
             |themes| {
-                themes.import_theme("Day", "--color-primary: blue;").unwrap();
+                themes
+                    .import_theme("Day", "--color-primary: blue;")
+                    .unwrap();
             },
-            |_| Ok(())
+            |_| Ok(()),
         );
         assert_eq!(result, Ok(()));
         assert_eq!(themes.custom_themes.len(), 2);

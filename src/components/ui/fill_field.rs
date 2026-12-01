@@ -1,4 +1,4 @@
-use crate::components::ui::color_picker::{ ColorPicker, THEME_COLOR_OPTIONS };
+use crate::components::ui::color_picker::{ColorPicker, THEME_COLOR_OPTIONS};
 use crate::components::ui::image_picker::ImagePicker;
 use dioxus::prelude::*;
 
@@ -18,7 +18,13 @@ pub fn FillField(
     // Passed on to `ColorPicker`, which opens its list up or down by it.
     field: String,
 ) -> Element {
-    let choice = |active: bool| if active { "btn btn-sm join-item btn-active" } else { "btn btn-sm join-item" };
+    let choice = |active: bool| {
+        if active {
+            "btn btn-sm join-item btn-active"
+        } else {
+            "btn btn-sm join-item"
+        }
+    };
 
     rsx! {
         div { class: "space-y-2",

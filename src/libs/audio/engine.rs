@@ -1,9 +1,9 @@
-use crossbeam_channel::{ unbounded, Receiver, Sender };
+use crossbeam_channel::{Receiver, Sender, unbounded};
 use rodio::buffer::SamplesBuffer;
-use rodio::{ OutputStream, OutputStreamHandle, Sink };
+use rodio::{OutputStream, OutputStreamHandle, Sink};
 use std::collections::HashMap;
-use std::sync::{ Arc, OnceLock };
-use std::time::{ Duration, Instant };
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
 
 use crate::libs::device_manager::DeviceManager;
 
@@ -97,7 +97,7 @@ static UI_EVENT_RX: OnceLock<Receiver<UiEvent>> = OnceLock::new();
 pub fn spawn_engine(
     keyboard_rx: Receiver<String>,
     mouse_rx: Receiver<String>,
-    hotkey_rx: Receiver<String>
+    hotkey_rx: Receiver<String>,
 ) -> AudioEngineHandle {
     let (cmd_tx, cmd_rx) = unbounded::<AudioCommand>();
     let (event_tx, event_rx) = unbounded::<UiEvent>();
@@ -120,7 +120,10 @@ pub fn spawn_engine(
 /// Returns the engine handle. Panics if `spawn_engine` hasn't run yet -
 /// main.rs sets it up before the UI can possibly ask for it.
 pub fn engine_handle() -> AudioEngineHandle {
-    ENGINE_HANDLE.get().expect("Audio engine not started").clone()
+    ENGINE_HANDLE
+        .get()
+        .expect("Audio engine not started")
+        .clone()
 }
 
 /// Returns the `UiEvent` receiver for the UI's single poll loop.
@@ -173,27 +176,19 @@ pub(super) struct EngineState {
 /// falls back to default since there's no previous device to keep).
 fn open_stream(
     device_manager: &DeviceManager,
-    device_id: Option<&str>
+    device_id: Option<&str>,
 ) -> Result<(OutputStream, OutputStreamHandle, Option<String>), String> {
     match device_id {
-        Some(id) => {
-            match device_manager.get_output_device_by_id(id) {
-                Ok(Some(device)) => {
-                    rodio::OutputStream
-                        ::try_from_device(&device)
-                        .map(|(stream, handle)| (stream, handle, Some(id.to_string())))
-                        .map_err(|e| format!("Failed to open stream for device {}: {}", id, e))
-                }
-                Ok(None) => Err(format!("Device {} not found", id)),
-                Err(e) => Err(format!("Error accessing device {}: {}", id, e)),
-            }
-        }
-        None => {
-            rodio::OutputStream
-                ::try_default()
-                .map(|(stream, handle)| (stream, handle, None))
-                .map_err(|e| format!("Failed to open default audio output stream: {}", e))
-        }
+        Some(id) => match device_manager.get_output_device_by_id(id) {
+            Ok(Some(device)) => rodio::OutputStream::try_from_device(&device)
+                .map(|(stream, handle)| (stream, handle, Some(id.to_string())))
+                .map_err(|e| format!("Failed to open stream for device {}: {}", id, e)),
+            Ok(None) => Err(format!("Device {} not found", id)),
+            Err(e) => Err(format!("Error accessing device {}: {}", id, e)),
+        },
+        None => rodio::OutputStream::try_default()
+            .map(|(stream, handle)| (stream, handle, None))
+            .map_err(|e| format!("Failed to open default audio output stream: {}", e)),
     }
 }
 
@@ -204,8 +199,9 @@ impl EngineState {
 
         let (stream, stream_handle, opened_device_id) = open_stream(
             &device_manager,
-            config.selected_audio_device.as_deref()
-        ).unwrap_or_else(|e| {
+            config.selected_audio_device.as_deref(),
+        )
+        .unwrap_or_else(|e| {
             crate::always_eprint!("❌ [AudioEngine] {} - falling back to default", e);
             open_stream(&device_manager, None).expect("Failed to open default audio output stream")
         });
@@ -239,7 +235,11 @@ impl EngineState {
     }
 
     fn handle_key_event(&mut self, code: &str, down: bool) {
-        if !should_play(self.sound_enabled, self.mic_muted, self.keyboard_sound_enabled) {
+        if !should_play(
+            self.sound_enabled,
+            self.mic_muted,
+            self.keyboard_sound_enabled,
+        ) {
             return;
         }
         if !debounce_press(&mut self.key_pressed, code, down) {
@@ -253,7 +253,7 @@ impl EngineState {
                 start,
                 end,
                 self.volume,
-                &mut self.key_sinks
+                &mut self.key_sinks,
             );
         }
     }
@@ -268,7 +268,7 @@ impl EngineState {
             &mut self.last_wheel,
             code,
             down,
-            now
+            now,
         ) {
             return;
         }
@@ -280,7 +280,7 @@ impl EngineState {
                 start,
                 end,
                 self.mouse_volume,
-                &mut self.mouse_sinks
+                &mut self.mouse_sinks,
             );
         }
     }
@@ -289,23 +289,27 @@ impl EngineState {
         // On Err, `self` is left untouched entirely - the previous device
         // keeps playing, matching the "keep current sound, report error"
         // requirement (Phase 3 success criteria).
-        let (new_stream, new_handle, opened_device_id) = open_stream(
-            &self.device_manager,
-            device_id.as_deref()
-        )?;
+        let (new_stream, new_handle, opened_device_id) =
+            open_stream(&self.device_manager, device_id.as_deref())?;
 
         // Re-resample cached original samples to the new device's rate so
         // in-flight soundpacks keep playing correctly without a reload.
         let new_rate = self.device_manager.get_current_output_sample_rate();
         if let Some((orig_samples, channels, orig_rate)) = &self.keyboard_samples_original {
-            self.keyboard_samples = Some(
-                resample_if_needed(orig_samples, *channels, *orig_rate, new_rate)
-            );
+            self.keyboard_samples = Some(resample_if_needed(
+                orig_samples,
+                *channels,
+                *orig_rate,
+                new_rate,
+            ));
         }
         if let Some((orig_samples, channels, orig_rate)) = &self.mouse_samples_original {
-            self.mouse_samples = Some(
-                resample_if_needed(orig_samples, *channels, *orig_rate, new_rate)
-            );
+            self.mouse_samples = Some(resample_if_needed(
+                orig_samples,
+                *channels,
+                *orig_rate,
+                new_rate,
+            ));
         }
 
         // Drop old voices/stream only after the new one is confirmed open,
@@ -317,7 +321,10 @@ impl EngineState {
         self.device_rate = new_rate;
         self.current_device_id = opened_device_id.clone().or(device_id);
 
-        let label = self.current_device_id.clone().unwrap_or_else(|| "System Default".to_string());
+        let label = self
+            .current_device_id
+            .clone()
+            .unwrap_or_else(|| "System Default".to_string());
         Ok(label)
     }
 }
@@ -366,7 +373,7 @@ fn mouse_event_is_playable(
     last_wheel: &mut Option<Instant>,
     code: &str,
     down: bool,
-    now: Instant
+    now: Instant,
 ) -> bool {
     if is_wheel_code(code) {
         allow_wheel_impulse(last_wheel, now)
@@ -389,7 +396,11 @@ fn debounce_press(pressed: &mut HashMap<String, bool>, code: &str, down: bool) -
 /// Looks up the `[start, end]` (ms) pair for a keydown/keyup event from a
 /// soundpack's timing map. Mirrors the pre-Phase-3 `play_key_event_sound`
 /// logic in `sound_manager.rs`.
-fn lookup_timing(map: &HashMap<String, Vec<[f32; 2]>>, code: &str, down: bool) -> Option<(f32, f32)> {
+fn lookup_timing(
+    map: &HashMap<String, Vec<[f32; 2]>>,
+    code: &str,
+    down: bool,
+) -> Option<(f32, f32)> {
     match map.get(code) {
         Some(arr) if arr.len() == 2 => {
             let idx = if down { 0 } else { 1 };
@@ -412,7 +423,7 @@ fn play_segment(
     start_ms: f32,
     end_ms: f32,
     volume: f32,
-    sinks: &mut Vec<Sink>
+    sinks: &mut Vec<Sink>,
 ) {
     let Some((samples_arc, channels, sample_rate)) = samples else {
         return;
@@ -539,7 +550,7 @@ fn resample_if_needed(
     original_samples: &Arc<Vec<f32>>,
     channels: u16,
     original_rate: u32,
-    target_rate: Option<u32>
+    target_rate: Option<u32>,
 ) -> DecodedAudio {
     match target_rate {
         Some(target_rate) if target_rate != original_rate => {
@@ -547,7 +558,7 @@ fn resample_if_needed(
                 original_samples,
                 channels,
                 original_rate,
-                target_rate
+                target_rate,
             );
             (Arc::new(resampled), channels, target_rate)
         }
@@ -624,41 +635,58 @@ fn handle_command(state: &mut EngineState, event_tx: &Sender<UiEvent>, command: 
         AudioCommand::SetMicMuted(muted) => {
             state.mic_muted = muted;
         }
-        AudioCommand::LoadKeyboardPack { soundpack_id, update_cache_on_error } => {
+        AudioCommand::LoadKeyboardPack {
+            soundpack_id,
+            update_cache_on_error,
+        } => {
             let result = crate::libs::trace::time(
                 crate::libs::trace::Point::PackLoad,
                 &soundpack_id,
-                || super::soundpack_loader::load_keyboard_pack_into_engine(
-                    state,
-                    &soundpack_id,
-                    update_cache_on_error
-                )
+                || {
+                    super::soundpack_loader::load_keyboard_pack_into_engine(
+                        state,
+                        &soundpack_id,
+                        update_cache_on_error,
+                    )
+                },
             );
-            let _ = event_tx.send(UiEvent::PackLoaded { is_keyboard: true, result });
+            let _ = event_tx.send(UiEvent::PackLoaded {
+                is_keyboard: true,
+                result,
+            });
         }
-        AudioCommand::LoadMousePack { soundpack_id, update_cache_on_error } => {
+        AudioCommand::LoadMousePack {
+            soundpack_id,
+            update_cache_on_error,
+        } => {
             let result = crate::libs::trace::time(
                 crate::libs::trace::Point::PackLoad,
                 &soundpack_id,
-                || super::soundpack_loader::load_mouse_pack_into_engine(
-                    state,
-                    &soundpack_id,
-                    update_cache_on_error
-                )
+                || {
+                    super::soundpack_loader::load_mouse_pack_into_engine(
+                        state,
+                        &soundpack_id,
+                        update_cache_on_error,
+                    )
+                },
             );
-            let _ = event_tx.send(UiEvent::PackLoaded { is_keyboard: false, result });
+            let _ = event_tx.send(UiEvent::PackLoaded {
+                is_keyboard: false,
+                result,
+            });
         }
         AudioCommand::SwitchDevice(device_id) => {
             // User-initiated switch: on failure, keep the previous device
             // playing and just report the error - don't silently fall back
             // to default (that's reserved for the device-removed case,
             // where there's no "previous" device left to keep).
-            let label = device_id.clone().unwrap_or_else(|| "System Default".to_string());
-            let result = crate::libs::trace::time(
-                crate::libs::trace::Point::DeviceSwitch,
-                &label,
-                || state.switch_device(device_id)
-            );
+            let label = device_id
+                .clone()
+                .unwrap_or_else(|| "System Default".to_string());
+            let result =
+                crate::libs::trace::time(crate::libs::trace::Point::DeviceSwitch, &label, || {
+                    state.switch_device(device_id)
+                });
             let _ = event_tx.send(UiEvent::DeviceSwitched(result));
         }
     }
@@ -669,7 +697,7 @@ fn run_engine(
     event_tx: Sender<UiEvent>,
     keyboard_rx: Receiver<String>,
     mouse_rx: Receiver<String>,
-    hotkey_rx: Receiver<String>
+    hotkey_rx: Receiver<String>,
 ) {
     let mut state = EngineState::new();
 
@@ -679,17 +707,23 @@ fn run_engine(
         let result = super::soundpack_loader::load_keyboard_pack_into_engine(
             &mut state,
             &config.keyboard_soundpack,
-            false
+            false,
         );
-        let _ = event_tx.send(UiEvent::PackLoaded { is_keyboard: true, result });
+        let _ = event_tx.send(UiEvent::PackLoaded {
+            is_keyboard: true,
+            result,
+        });
     }
     if !config.mouse_soundpack.is_empty() {
         let result = super::soundpack_loader::load_mouse_pack_into_engine(
             &mut state,
             &config.mouse_soundpack,
-            false
+            false,
         );
-        let _ = event_tx.send(UiEvent::PackLoaded { is_keyboard: false, result });
+        let _ = event_tx.send(UiEvent::PackLoaded {
+            is_keyboard: false,
+            result,
+        });
     }
 
     // Mood hears about every app-wide mute (see `app_muted`). Sent once now, so
@@ -802,7 +836,10 @@ mod tests {
     /// module names the removed symbols in its own assertions, so searching
     /// the whole file for them would always match.
     fn runtime_source() -> &'static str {
-        ENGINE_SOURCE.split("#[cfg(test)]").next().expect("runtime code precedes the tests")
+        ENGINE_SOURCE
+            .split("#[cfg(test)]")
+            .next()
+            .expect("runtime code precedes the tests")
     }
 
     #[test]
@@ -817,7 +854,11 @@ mod tests {
             .nth(1)
             .expect("run_engine must exist");
 
-        for timed_arm in ["crossbeam_channel::at(", "crossbeam_channel::after(", "default("] {
+        for timed_arm in [
+            "crossbeam_channel::at(",
+            "crossbeam_channel::after(",
+            "default(",
+        ] {
             assert!(
                 !loop_body.contains(timed_arm),
                 "engine loop must have no timed arm ({timed_arm}) - periodic work here \
@@ -859,7 +900,10 @@ mod tests {
     fn global_mute_silences_both_input_types() {
         // The global flag wins regardless of the per-type flag - this is what
         // the home-page mute button and Ctrl+Alt+M both drive.
-        assert!(!should_play(false, false, true), "global mute must silence keyboard");
+        assert!(
+            !should_play(false, false, true),
+            "global mute must silence keyboard"
+        );
         assert!(!should_play(false, false, false));
     }
 
@@ -874,7 +918,10 @@ mod tests {
     #[test]
     fn microphone_mute_silences_and_releases_without_touching_the_users_mute() {
         // During a call the app goes quiet even with sound on.
-        assert!(!should_play(true, true, true), "mic in use must silence the app");
+        assert!(
+            !should_play(true, true, true),
+            "mic in use must silence the app"
+        );
 
         // After the call, whatever the user chose before is what plays: sound
         // on comes back, a Ctrl+Alt+M mute made during the call stays muted.
@@ -896,8 +943,14 @@ mod tests {
             }
         }
         assert!(!mic_muted);
-        assert!(!should_play(sound_enabled, mic_muted, true), "the user's mute must survive the call");
-        assert!(should_play(true, mic_muted, true), "sound on must come back after the call");
+        assert!(
+            !should_play(sound_enabled, mic_muted, true),
+            "the user's mute must survive the call"
+        );
+        assert!(
+            should_play(true, mic_muted, true),
+            "sound on must come back after the call"
+        );
     }
 
     #[test]
@@ -962,7 +1015,10 @@ mod tests {
 
     #[test]
     fn mood_hears_about_the_app_mute_once_at_start_then_only_on_change() {
-        assert!(app_muted_changed(None, false), "the first value is always sent");
+        assert!(
+            app_muted_changed(None, false),
+            "the first value is always sent"
+        );
         assert!(app_muted_changed(None, true));
         assert!(!app_muted_changed(Some(true), true));
         assert!(app_muted_changed(Some(true), false));
@@ -976,7 +1032,13 @@ mod tests {
         let mut last_wheel = None;
         let t0 = Instant::now();
 
-        assert!(mouse_event_is_playable(&mut pressed, &mut last_wheel, "MouseWheelUp", true, t0));
+        assert!(mouse_event_is_playable(
+            &mut pressed,
+            &mut last_wheel,
+            "MouseWheelUp",
+            true,
+            t0
+        ));
         assert!(
             !mouse_event_is_playable(
                 &mut pressed,
@@ -995,7 +1057,13 @@ mod tests {
         let mut last_wheel = None;
         let t0 = Instant::now();
 
-        assert!(mouse_event_is_playable(&mut pressed, &mut last_wheel, "MouseWheelDown", true, t0));
+        assert!(mouse_event_is_playable(
+            &mut pressed,
+            &mut last_wheel,
+            "MouseWheelDown",
+            true,
+            t0
+        ));
         assert!(
             mouse_event_is_playable(
                 &mut pressed,
@@ -1016,7 +1084,13 @@ mod tests {
         let mut last_wheel = None;
         let t0 = Instant::now();
 
-        assert!(mouse_event_is_playable(&mut pressed, &mut last_wheel, "MouseWheelUp", true, t0));
+        assert!(mouse_event_is_playable(
+            &mut pressed,
+            &mut last_wheel,
+            "MouseWheelUp",
+            true,
+            t0
+        ));
         assert!(
             !mouse_event_is_playable(
                 &mut pressed,
@@ -1038,7 +1112,13 @@ mod tests {
         let mut last_wheel = None;
         let t0 = Instant::now();
 
-        assert!(mouse_event_is_playable(&mut pressed, &mut last_wheel, "MouseWheelUp", true, t0));
+        assert!(mouse_event_is_playable(
+            &mut pressed,
+            &mut last_wheel,
+            "MouseWheelUp",
+            true,
+            t0
+        ));
         assert!(
             !pressed.contains_key("MouseWheelUp"),
             "wheel impulse must not leave a latched press behind"
@@ -1064,39 +1144,42 @@ mod tests {
         let mut last_wheel = None;
         let t0 = Instant::now();
 
-        assert!(mouse_event_is_playable(&mut pressed, &mut last_wheel, "MouseLeft", true, t0));
-        assert!(
-            !mouse_event_is_playable(
-                &mut pressed,
-                &mut last_wheel,
-                "MouseLeft",
-                true,
-                t0 + Duration::from_secs(1)
-            )
-        );
-        assert!(
-            mouse_event_is_playable(
-                &mut pressed,
-                &mut last_wheel,
-                "MouseLeft",
-                false,
-                t0 + Duration::from_secs(2)
-            )
-        );
-        assert!(
-            mouse_event_is_playable(
-                &mut pressed,
-                &mut last_wheel,
-                "MouseLeft",
-                true,
-                t0 + Duration::from_secs(3)
-            )
-        );
+        assert!(mouse_event_is_playable(
+            &mut pressed,
+            &mut last_wheel,
+            "MouseLeft",
+            true,
+            t0
+        ));
+        assert!(!mouse_event_is_playable(
+            &mut pressed,
+            &mut last_wheel,
+            "MouseLeft",
+            true,
+            t0 + Duration::from_secs(1)
+        ));
+        assert!(mouse_event_is_playable(
+            &mut pressed,
+            &mut last_wheel,
+            "MouseLeft",
+            false,
+            t0 + Duration::from_secs(2)
+        ));
+        assert!(mouse_event_is_playable(
+            &mut pressed,
+            &mut last_wheel,
+            "MouseLeft",
+            true,
+            t0 + Duration::from_secs(3)
+        ));
     }
 
     /// Builds a mouse timing map from literal `[start, end]` pairs.
     fn mouse_map(entries: &[(&str, Vec<[f32; 2]>)]) -> HashMap<String, Vec<[f32; 2]>> {
-        entries.iter().map(|(code, timing)| (code.to_string(), timing.clone())).collect()
+        entries
+            .iter()
+            .map(|(code, timing)| (code.to_string(), timing.clone()))
+            .collect()
     }
 
     #[test]
@@ -1110,7 +1193,13 @@ mod tests {
             ("MouseRight", vec![[50.0, 60.0], [70.0, 80.0]]),
         ]);
 
-        for code in ["MouseMiddle", "MouseWheelUp", "MouseWheelDown", "Mouse4", "Mouse5"] {
+        for code in [
+            "MouseMiddle",
+            "MouseWheelUp",
+            "MouseWheelDown",
+            "Mouse4",
+            "Mouse5",
+        ] {
             assert_eq!(lookup_timing(&map, code, true), None, "{code} press");
             assert_eq!(lookup_timing(&map, code, false), None, "{code} release");
         }
@@ -1127,8 +1216,14 @@ mod tests {
         ]);
 
         assert_eq!(lookup_timing(&map, "MouseMiddle", true), Some((50.0, 60.0)));
-        assert_eq!(lookup_timing(&map, "MouseMiddle", false), Some((70.0, 80.0)));
-        assert_eq!(lookup_timing(&map, "MouseWheelUp", true), Some((90.0, 100.0)));
+        assert_eq!(
+            lookup_timing(&map, "MouseMiddle", false),
+            Some((70.0, 80.0))
+        );
+        assert_eq!(
+            lookup_timing(&map, "MouseWheelUp", true),
+            Some((90.0, 100.0))
+        );
     }
 
     #[test]

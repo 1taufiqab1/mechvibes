@@ -27,8 +27,7 @@ impl SoundpackSort {
 }
 
 fn now_secs() -> u64 {
-    std::time::SystemTime
-        ::now()
+    std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs()
@@ -57,7 +56,7 @@ pub fn mark_added(added_at: &mut HashMap<String, u64>, folder_path: &str) -> boo
 pub fn backfill_existing(
     added_at: &mut HashMap<String, u64>,
     seen: &mut Vec<String>,
-    known_folder_paths: &[String]
+    known_folder_paths: &[String],
 ) -> bool {
     let stamp = now_secs();
     let mut changed = false;
@@ -187,11 +186,8 @@ mod tests {
         mark_added(&mut added, "keyboard/new-arrival");
         let stamped = added["keyboard/new-arrival"];
 
-        let changed = backfill_existing(
-            &mut added,
-            &mut seen,
-            &["keyboard/new-arrival".to_string()]
-        );
+        let changed =
+            backfill_existing(&mut added, &mut seen, &["keyboard/new-arrival".to_string()]);
 
         // It was imported through the normal path, so it keeps both its
         // timestamp and its badge.
@@ -230,8 +226,14 @@ mod tests {
         let builtin = ids(&["keyboard/red", "mouse/chat"]);
         let stored = ids(&["keyboard/downloaded"]);
         assert!(is_starred(&stored, &builtin, "keyboard/downloaded"));
-        assert!(!is_starred(&stored, &builtin, "keyboard/red"), "keyboard has its own stars now");
-        assert!(is_starred(&stored, &builtin, "mouse/chat"), "mouse still has none of its own");
+        assert!(
+            !is_starred(&stored, &builtin, "keyboard/red"),
+            "keyboard has its own stars now"
+        );
+        assert!(
+            is_starred(&stored, &builtin, "mouse/chat"),
+            "mouse still has none of its own"
+        );
     }
 
     #[test]
@@ -240,14 +242,20 @@ mod tests {
         let mut stored = Vec::new();
 
         toggle_star(&mut stored, &builtin, "keyboard/downloaded");
-        assert_eq!(stored, ids(&["keyboard/red", "keyboard/blue", "keyboard/downloaded"]));
+        assert_eq!(
+            stored,
+            ids(&["keyboard/red", "keyboard/blue", "keyboard/downloaded"])
+        );
 
         // Taking a star off a built-in pack only removes that one.
         let mut stored = Vec::new();
         toggle_star(&mut stored, &builtin, "keyboard/red");
         assert_eq!(stored, ids(&["keyboard/blue"]));
         assert!(!is_starred(&stored, &builtin, "keyboard/red"));
-        assert!(is_starred(&stored, &builtin, "mouse/chat"), "the mouse list is untouched");
+        assert!(
+            is_starred(&stored, &builtin, "mouse/chat"),
+            "the mouse list is untouched"
+        );
     }
 
     #[test]

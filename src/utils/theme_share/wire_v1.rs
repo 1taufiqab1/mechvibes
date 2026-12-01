@@ -11,8 +11,8 @@
 
 use super::SharedColors;
 use crate::libs::theme::BuiltInTheme;
-use crate::state::config::{ BackgroundCustomization, LogoCustomization };
-use serde::{ Deserialize, Serialize };
+use crate::state::config::{BackgroundCustomization, LogoCustomization};
+use serde::{Deserialize, Serialize};
 
 /// `theme.json`. The logo and background image fields name files inside the
 /// `.mvtheme`; a part is left out when the person sharing has it switched off.
@@ -39,9 +39,7 @@ pub(super) struct ManifestV1 {
 #[serde(rename_all = "snake_case")]
 pub(super) enum ColorsV1 {
     BuiltIn(String),
-    Custom {
-        css: String,
-    },
+    Custom { css: String },
 }
 
 /// Same names, types and order as `LogoCustomization` had in 3.3. The image
@@ -147,7 +145,11 @@ impl LogoV1 {
 impl BackgroundV1 {
     /// Written without `..` on purpose, as `LogoV1::from_config` is.
     pub fn from_config(background: &BackgroundCustomization) -> Self {
-        let BackgroundCustomization { background_color, background_image, use_image } = background;
+        let BackgroundCustomization {
+            background_color,
+            background_image,
+            use_image,
+        } = background;
         Self {
             background_color: background_color.clone(),
             background_image: background_image.clone(),
@@ -175,11 +177,42 @@ mod tests {
     /// than read from the enum, so renaming or dropping a variant shows up
     /// here instead of in people's files.
     const V3_3_BUILT_IN_NAMES: [&str; 36] = [
-        "Light", "Dark", "System", "Cupcake", "Bumblebee", "Emerald", "Corporate", "Synthwave",
-        "Retro", "Cyberpunk", "Valentine", "Halloween", "Garden", "Forest", "Aqua", "Lofi",
-        "Pastel", "Fantasy", "Wireframe", "Black", "Luxury", "Dracula", "Cmyk", "Autumn",
-        "Business", "Acid", "Lemonade", "Night", "Coffee", "Winter", "Dim", "Nord", "Sunset",
-        "Abyss", "Silk", "Caramellatte",
+        "Light",
+        "Dark",
+        "System",
+        "Cupcake",
+        "Bumblebee",
+        "Emerald",
+        "Corporate",
+        "Synthwave",
+        "Retro",
+        "Cyberpunk",
+        "Valentine",
+        "Halloween",
+        "Garden",
+        "Forest",
+        "Aqua",
+        "Lofi",
+        "Pastel",
+        "Fantasy",
+        "Wireframe",
+        "Black",
+        "Luxury",
+        "Dracula",
+        "Cmyk",
+        "Autumn",
+        "Business",
+        "Acid",
+        "Lemonade",
+        "Night",
+        "Coffee",
+        "Winter",
+        "Dim",
+        "Nord",
+        "Sunset",
+        "Abyss",
+        "Silk",
+        "Caramellatte",
     ];
 
     #[test]
@@ -189,7 +222,11 @@ mod tests {
                 .into_shared()
                 .unwrap_or_else(|| panic!("'{}' no longer reads", name));
             match ColorsV1::from_shared(&colors) {
-                ColorsV1::BuiltIn(written) => assert_eq!(written, name, "'{}' is written back under another name", name),
+                ColorsV1::BuiltIn(written) => assert_eq!(
+                    written, name,
+                    "'{}' is written back under another name",
+                    name
+                ),
                 ColorsV1::Custom { .. } => panic!("'{}' is written back as custom colors", name),
             }
         }

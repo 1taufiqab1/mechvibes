@@ -20,7 +20,7 @@ use std::path::PathBuf;
 #[cfg(target_os = "linux")]
 use std::thread;
 #[cfg(target_os = "linux")]
-use std::time::{ Duration, Instant };
+use std::time::{Duration, Instant};
 
 /// Where the kernel exposes input devices.
 #[cfg(target_os = "linux")]
@@ -51,7 +51,11 @@ struct EventRouter {
 
 #[cfg(target_os = "linux")]
 impl EventRouter {
-    fn new(keyboard_tx: Sender<String>, mouse_tx: Sender<String>, hotkey_tx: Sender<String>) -> Self {
+    fn new(
+        keyboard_tx: Sender<String>,
+        mouse_tx: Sender<String>,
+        hotkey_tx: Sender<String>,
+    ) -> Self {
         Self {
             keyboard_tx,
             mouse_tx,
@@ -113,7 +117,9 @@ impl EventRouter {
                         self.alt_pressed = true;
                     }
                     "KeyM" if self.ctrl_pressed && self.alt_pressed => {
-                        crate::always_print!("🔥 [evdev] Hotkey detected: Ctrl+Alt+M - Toggling global sound");
+                        crate::always_print!(
+                            "🔥 [evdev] Hotkey detected: Ctrl+Alt+M - Toggling global sound"
+                        );
                         let _ = self.hotkey_tx.send("TOGGLE_SOUND".to_string());
                         // Not a regular key event.
                         return;
@@ -204,7 +210,10 @@ fn scan_devices(state: &mut DeviceScanState, devices: &mut Vec<OpenDevice>) -> u
     state.warned.retain(|path| nodes.contains(path));
 
     let mut added = 0;
-    let mut fresh: Vec<PathBuf> = nodes.into_iter().filter(|path| !state.seen.contains(path)).collect();
+    let mut fresh: Vec<PathBuf> = nodes
+        .into_iter()
+        .filter(|path| !state.seen.contains(path))
+        .collect();
     fresh.sort();
 
     for path in fresh {
@@ -222,7 +231,11 @@ fn scan_devices(state: &mut DeviceScanState, devices: &mut Vec<OpenDevice>) -> u
                 // Non-blocking so one idle device never stalls the others.
                 // Not marked seen on failure, so the next scan tries again.
                 if let Err(error) = device.set_nonblocking(true) {
-                    crate::always_eprint!("⚠️ [evdev] Failed to set non-blocking mode for {:?}: {}", path.display(), error);
+                    crate::always_eprint!(
+                        "⚠️ [evdev] Failed to set non-blocking mode for {:?}: {}",
+                        path.display(),
+                        error
+                    );
                     continue;
                 }
                 state.seen.insert(path.clone());
@@ -271,11 +284,13 @@ pub fn has_readable_input_device() -> bool {
 pub fn start_evdev_input_listener(
     keyboard_tx: Sender<String>,
     mouse_tx: Sender<String>,
-    hotkey_tx: Sender<String>
+    hotkey_tx: Sender<String>,
 ) {
     crate::always_print!("🔍 [evdev] start_evdev_input_listener() called - spawning thread");
     thread::spawn(move || {
-        crate::always_print!("🔍 [evdev] Starting Linux input listener (reads /dev/input directly, X11 and Wayland)");
+        crate::always_print!(
+            "🔍 [evdev] Starting Linux input listener (reads /dev/input directly, X11 and Wayland)"
+        );
 
         let mut router = EventRouter::new(keyboard_tx, mouse_tx, hotkey_tx);
         let mut state = DeviceScanState::default();
@@ -283,15 +298,23 @@ pub fn start_evdev_input_listener(
 
         scan_devices(&mut state, &mut devices);
         if devices.is_empty() {
-            crate::always_eprint!("❌ [evdev] No readable keyboard devices found under {}", INPUT_DIR);
+            crate::always_eprint!(
+                "❌ [evdev] No readable keyboard devices found under {}",
+                INPUT_DIR
+            );
             crate::always_eprint!("💡 [evdev] Troubleshooting steps:");
             crate::always_eprint!("   1. Check if you're in the 'input' group: groups $USER");
-            crate::always_eprint!("   2. Add yourself to input group: sudo usermod -a -G input $USER");
+            crate::always_eprint!(
+                "   2. Add yourself to input group: sudo usermod -a -G input $USER"
+            );
             crate::always_eprint!("   3. Log out and log back in for group changes to take effect");
             crate::always_eprint!("   4. Check /dev/input permissions: ls -la /dev/input/event*");
             crate::always_eprint!("   Still watching for devices that appear later.");
         } else {
-            crate::always_print!("✅ [evdev] Successfully initialized {} input device(s)", devices.len());
+            crate::always_print!(
+                "✅ [evdev] Successfully initialized {} input device(s)",
+                devices.len()
+            );
         }
 
         let mut first_event_logged = false;
@@ -302,7 +325,11 @@ pub fn start_evdev_input_listener(
                 last_scan = Instant::now();
                 let added = scan_devices(&mut state, &mut devices);
                 if added > 0 {
-                    crate::always_print!("🔍 [evdev] {} new input device(s), {} total", added, devices.len());
+                    crate::always_print!(
+                        "🔍 [evdev] {} new input device(s), {} total",
+                        added,
+                        devices.len()
+                    );
                 }
             }
 
@@ -315,13 +342,14 @@ pub fn start_evdev_input_listener(
                         for event in events {
                             if event.event_type() == evdev::EventType::KEY {
                                 if !first_event_logged {
-                                    crate::always_print!("✅ [evdev] First keyboard event detected!");
+                                    crate::always_print!(
+                                        "✅ [evdev] First keyboard event detected!"
+                                    );
                                     first_event_logged = true;
                                 }
                                 router.handle_key_event(event.code(), event.value());
-                            } else if
-                                event.event_type() == evdev::EventType::RELATIVE &&
-                                event.code() == evdev::RelativeAxisCode::REL_WHEEL.0
+                            } else if event.event_type() == evdev::EventType::RELATIVE
+                                && event.code() == evdev::RelativeAxisCode::REL_WHEEL.0
                             {
                                 router.handle_wheel_event(event.value());
                             }
@@ -335,7 +363,11 @@ pub fn start_evdev_input_listener(
                         gone.push(index);
                     }
                     Err(error) => {
-                        crate::always_eprint!("⚠️ [evdev] Error fetching events from {:?}: {}", open.path.display(), error);
+                        crate::always_eprint!(
+                            "⚠️ [evdev] Error fetching events from {:?}: {}",
+                            open.path.display(),
+                            error
+                        );
                         gone.push(index);
                     }
                 }
@@ -347,7 +379,10 @@ pub fn start_evdev_input_listener(
             // Highest index first so swap_remove leaves the rest in place.
             for index in gone.into_iter().rev() {
                 let removed = devices.swap_remove(index);
-                crate::always_print!("🔍 [evdev] Input device {:?} went away", removed.path.display());
+                crate::always_print!(
+                    "🔍 [evdev] Input device {:?} went away",
+                    removed.path.display()
+                );
                 // Let the next scan reopen it if the node still exists.
                 state.seen.remove(&removed.path);
             }
@@ -410,23 +445,58 @@ fn map_evdev_keycode(key: evdev::KeyCode) -> &'static str {
 
     match key {
         // Letters
-        KeyCode::KEY_A => "KeyA", KeyCode::KEY_B => "KeyB", KeyCode::KEY_C => "KeyC", KeyCode::KEY_D => "KeyD",
-        KeyCode::KEY_E => "KeyE", KeyCode::KEY_F => "KeyF", KeyCode::KEY_G => "KeyG", KeyCode::KEY_H => "KeyH",
-        KeyCode::KEY_I => "KeyI", KeyCode::KEY_J => "KeyJ", KeyCode::KEY_K => "KeyK", KeyCode::KEY_L => "KeyL",
-        KeyCode::KEY_M => "KeyM", KeyCode::KEY_N => "KeyN", KeyCode::KEY_O => "KeyO", KeyCode::KEY_P => "KeyP",
-        KeyCode::KEY_Q => "KeyQ", KeyCode::KEY_R => "KeyR", KeyCode::KEY_S => "KeyS", KeyCode::KEY_T => "KeyT",
-        KeyCode::KEY_U => "KeyU", KeyCode::KEY_V => "KeyV", KeyCode::KEY_W => "KeyW", KeyCode::KEY_X => "KeyX",
-        KeyCode::KEY_Y => "KeyY", KeyCode::KEY_Z => "KeyZ",
+        KeyCode::KEY_A => "KeyA",
+        KeyCode::KEY_B => "KeyB",
+        KeyCode::KEY_C => "KeyC",
+        KeyCode::KEY_D => "KeyD",
+        KeyCode::KEY_E => "KeyE",
+        KeyCode::KEY_F => "KeyF",
+        KeyCode::KEY_G => "KeyG",
+        KeyCode::KEY_H => "KeyH",
+        KeyCode::KEY_I => "KeyI",
+        KeyCode::KEY_J => "KeyJ",
+        KeyCode::KEY_K => "KeyK",
+        KeyCode::KEY_L => "KeyL",
+        KeyCode::KEY_M => "KeyM",
+        KeyCode::KEY_N => "KeyN",
+        KeyCode::KEY_O => "KeyO",
+        KeyCode::KEY_P => "KeyP",
+        KeyCode::KEY_Q => "KeyQ",
+        KeyCode::KEY_R => "KeyR",
+        KeyCode::KEY_S => "KeyS",
+        KeyCode::KEY_T => "KeyT",
+        KeyCode::KEY_U => "KeyU",
+        KeyCode::KEY_V => "KeyV",
+        KeyCode::KEY_W => "KeyW",
+        KeyCode::KEY_X => "KeyX",
+        KeyCode::KEY_Y => "KeyY",
+        KeyCode::KEY_Z => "KeyZ",
 
         // Numbers
-        KeyCode::KEY_1 => "Digit1", KeyCode::KEY_2 => "Digit2", KeyCode::KEY_3 => "Digit3", KeyCode::KEY_4 => "Digit4",
-        KeyCode::KEY_5 => "Digit5", KeyCode::KEY_6 => "Digit6", KeyCode::KEY_7 => "Digit7", KeyCode::KEY_8 => "Digit8",
-        KeyCode::KEY_9 => "Digit9", KeyCode::KEY_0 => "Digit0",
+        KeyCode::KEY_1 => "Digit1",
+        KeyCode::KEY_2 => "Digit2",
+        KeyCode::KEY_3 => "Digit3",
+        KeyCode::KEY_4 => "Digit4",
+        KeyCode::KEY_5 => "Digit5",
+        KeyCode::KEY_6 => "Digit6",
+        KeyCode::KEY_7 => "Digit7",
+        KeyCode::KEY_8 => "Digit8",
+        KeyCode::KEY_9 => "Digit9",
+        KeyCode::KEY_0 => "Digit0",
 
         // Function keys
-        KeyCode::KEY_F1 => "F1", KeyCode::KEY_F2 => "F2", KeyCode::KEY_F3 => "F3", KeyCode::KEY_F4 => "F4",
-        KeyCode::KEY_F5 => "F5", KeyCode::KEY_F6 => "F6", KeyCode::KEY_F7 => "F7", KeyCode::KEY_F8 => "F8",
-        KeyCode::KEY_F9 => "F9", KeyCode::KEY_F10 => "F10", KeyCode::KEY_F11 => "F11", KeyCode::KEY_F12 => "F12",
+        KeyCode::KEY_F1 => "F1",
+        KeyCode::KEY_F2 => "F2",
+        KeyCode::KEY_F3 => "F3",
+        KeyCode::KEY_F4 => "F4",
+        KeyCode::KEY_F5 => "F5",
+        KeyCode::KEY_F6 => "F6",
+        KeyCode::KEY_F7 => "F7",
+        KeyCode::KEY_F8 => "F8",
+        KeyCode::KEY_F9 => "F9",
+        KeyCode::KEY_F10 => "F10",
+        KeyCode::KEY_F11 => "F11",
+        KeyCode::KEY_F12 => "F12",
 
         // Special keys
         KeyCode::KEY_SPACE => "Space",
@@ -470,7 +540,7 @@ fn map_evdev_keycode(key: evdev::KeyCode) -> &'static str {
         KeyCode::KEY_COMMA => "Comma",
         KeyCode::KEY_DOT => "Period",
         KeyCode::KEY_SLASH => "Slash",
-        
+
         // Numpad and the system/edition keys around it.
         //
         // The strings are copied from `map_key_to_code` in `input_listener.rs`
@@ -509,15 +579,25 @@ fn map_evdev_keycode(key: evdev::KeyCode) -> &'static str {
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
-    use crossbeam_channel::{ unbounded, Receiver };
+    use crossbeam_channel::{Receiver, unbounded};
     use evdev::KeyCode;
 
     /// A router wired to three channels the test can read back.
-    fn router() -> (EventRouter, Receiver<String>, Receiver<String>, Receiver<String>) {
+    fn router() -> (
+        EventRouter,
+        Receiver<String>,
+        Receiver<String>,
+        Receiver<String>,
+    ) {
         let (keyboard_tx, keyboard_rx) = unbounded();
         let (mouse_tx, mouse_rx) = unbounded();
         let (hotkey_tx, hotkey_rx) = unbounded();
-        (EventRouter::new(keyboard_tx, mouse_tx, hotkey_tx), keyboard_rx, mouse_rx, hotkey_rx)
+        (
+            EventRouter::new(keyboard_tx, mouse_tx, hotkey_tx),
+            keyboard_rx,
+            mouse_rx,
+            hotkey_rx,
+        )
     }
 
     fn drain(rx: &Receiver<String>) -> Vec<String> {
