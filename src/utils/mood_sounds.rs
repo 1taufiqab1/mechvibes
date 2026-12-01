@@ -288,7 +288,7 @@ mod tests {
     /// `MOOD_SOUND_SAMPLES` at a folder holding `sample.<ext>` for each one,
     /// then run with `--ignored`.
     #[test]
-    #[ignore]
+    #[ignore = "requires local sample files for each supported audio format"]
     fn every_offered_kind_of_file_decodes() {
         let samples =
             PathBuf::from(std::env::var("MOOD_SOUND_SAMPLES").expect("MOOD_SOUND_SAMPLES is set"));
