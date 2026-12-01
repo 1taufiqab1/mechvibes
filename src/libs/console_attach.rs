@@ -63,6 +63,13 @@ fn has_usable_stdout() -> bool {
     // startup information and touches no memory we own.
     let handle =
         unsafe { winapi::um::processenv::GetStdHandle(winapi::um::winbase::STD_OUTPUT_HANDLE) };
+    is_usable_stdout_handle(handle)
+}
+
+/// Whether a standard handle is present rather than one of Win32's two
+/// "not available" sentinels. Kept separate so this decision can be tested
+/// without relying on the test process having an inherited OS stdout handle.
+fn is_usable_stdout_handle(handle: winapi::um::winnt::HANDLE) -> bool {
     !handle.is_null() && handle != winapi::um::handleapi::INVALID_HANDLE_VALUE
 }
 
@@ -115,31 +122,46 @@ fn stderr_stream() -> *mut std::ffi::c_void {
 mod tests {
     use super::*;
 
-    /// A process that already has working stdout must be left strictly alone.
-    ///
-    /// This is not a hypothetical: an earlier version attached unconditionally
-    /// and `freopen`'d `CONOUT$` over the test harness's capture pipe, which
-    /// killed the whole `cargo test` run mid-output. The same mechanism would
-    /// silently discard the output of `mechvibes --headless > log.txt`.
     #[test]
-    fn a_process_with_working_stdout_is_left_alone() {
-        assert!(
-            has_usable_stdout(),
-            "the test harness always provides stdout - if this fails the guard \
-             below is not being exercised"
-        );
+    fn stdout_handle_detection_rejects_missing_sentinels() {
+        assert!(!is_usable_stdout_handle(std::ptr::null_mut()));
+        assert!(!is_usable_stdout_handle(
+            winapi::um::handleapi::INVALID_HANDLE_VALUE
+        ));
 
-        // Reaching the end proves the guard held: stdout still belongs to the
-        // harness, and the lines below are still captured by it.
-        attach_to_parent_console();
-        println!("stdout still works after attach_to_parent_console()");
+        let non_null = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+        assert!(is_usable_stdout_handle(non_null));
     }
 
-    /// The `Once` guard means repeated calls cost nothing and cannot reopen
-    /// the streams a second time.
+    /// A GUI-subsystem test executable may have no Win32 stdout handle even
+    /// though libtest captures Rust's println! output. Exercise the real
+    /// attach guard only when this process actually inherited an OS handle;
+    /// the pure sentinel decision is covered above on every run.
     #[test]
-    fn attaching_is_idempotent_and_never_panics() {
+    fn a_process_with_working_stdout_is_left_alone_when_present() {
+        let before = unsafe {
+            winapi::um::processenv::GetStdHandle(winapi::um::winbase::STD_OUTPUT_HANDLE)
+        };
+
+        if !is_usable_stdout_handle(before) {
+            return;
+        }
+
         attach_to_parent_console();
+
+        let after = unsafe {
+            winapi::um::processenv::GetStdHandle(winapi::um::winbase::STD_OUTPUT_HANDLE)
+        };
+        assert_eq!(
+            after, before,
+            "attaching must not replace an already-working stdout handle"
+        );
+
+        // The Once guard must also make repeat calls harmless.
         attach_to_parent_console();
+        let after_second_call = unsafe {
+            winapi::um::processenv::GetStdHandle(winapi::um::winbase::STD_OUTPUT_HANDLE)
+        };
+        assert_eq!(after_second_call, before);
     }
 }
