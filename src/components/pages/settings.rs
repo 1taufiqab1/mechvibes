@@ -6,11 +6,8 @@ use crate::libs::theme::{ use_theme, BuiltInTheme, Theme };
 use crate::libs::tray_service::request_tray_update;
 use crate::utils::config::use_config;
 use crate::utils::constants::{ APP_NAME_DISPLAY, APP_NAME };
-use crate::utils::auto_updater::{ check_for_updates_simple, UpdateInfo };
-use crate::state::app::use_update_info_setter;
-use crate::utils::time::format_relative_time;
 use dioxus::prelude::*;
-use lucide_dioxus::{ Heart, PartyPopper, Settings };
+use lucide_dioxus::{ Heart, Settings };
 use std::sync::Arc;
 
 /// Where the app's icon lives while its window is hidden.
@@ -36,22 +33,7 @@ pub fn SettingsPage() -> Element {
     let mute_while_mic_in_use = use_memo(move || config().mute_while_mic_in_use);
     let mute_mood_with_sounds = use_memo(move || config().mute_mood_with_sounds);
     let enable_telemetry = use_memo(move || config().enable_telemetry);
-    let auto_update_config = use_memo(move || config().auto_update.clone());
 
-    // Update states
-    let mut update_info = use_signal(|| None::<UpdateInfo>);
-    let mut is_checking_updates = use_signal(|| false);
-    let mut check_error = use_signal(|| None::<String>);
-    let update_info_setter = use_update_info_setter();
-
-    // Load saved update info on component mount
-    use_effect(move || {
-        if let Some(saved_update) = crate::utils::auto_updater::get_saved_update_info() {
-            update_info.set(Some(saved_update));
-        }
-    });
-
-    // Get current version for display
     let current_version = crate::utils::constants::APP_VERSION;
 
     // Theme state - use theme context (initialized in Layout component)
@@ -307,173 +289,6 @@ pub fn SettingsPage() -> Element {
                 }
               }
             },
-          }
-          // Auto-Update Section (only present in builds with the opt-in feature)
-          if cfg!(feature = "auto-update") {
-            Collapse {
-            title: "Updates".to_string(),
-            group_name: "setting-accordion".to_string(),
-            content_class: "collapse-content text-sm",
-            children: rsx! {
-              div { class: "space-y-4",
-                p { class: "text-sm text-base-content/70",
-                  if crate::utils::update_installer::silent_update_supported() {
-                    "Update checking runs every 24 hours. Nothing is downloaded until you choose to install."
-                  } else {
-                    "Update checking runs every 24 hours in the background. Updates are installed manually from the releases page."
-                  }
-                }
-                div { class: "flex items-center gap-3",
-                  button {
-                    class: "btn btn-soft btn-sm",
-                    disabled: is_checking_updates(),
-                    onclick: move |_| {
-                        crate::always_print!("Manual update check requested");
-                        is_checking_updates.set(true);
-                        check_error.set(None);
-                        let mut update_info = update_info.clone();
-                        let mut is_checking_updates = is_checking_updates.clone();
-                        let mut check_error = check_error.clone();
-                        let update_info_setter = update_info_setter.clone();
-                        spawn(async move {
-                            match check_for_updates_simple().await {
-                                Ok(info) => {
-                                    update_info.set(Some(info.clone()));
-                                    // Only this check's own fields are written.
-                                    // The network round trip above gave the
-                                    // user time to change anything else, and a
-                                    // mutation cannot carry a config across it.
-                                    let available = info.update_available.then(|| (
-                                        info.latest_version.clone(),
-                                        info.download_url.clone(),
-                                    ));
-                                    let checked_at = std::time::SystemTime::now()
-                                        .duration_since(std::time::SystemTime::UNIX_EPOCH)
-                                        .unwrap_or_default()
-                                        .as_secs();
-                                    crate::state::config_writer::apply(move |config| {
-                                        config.auto_update.last_check = Some(checked_at);
-                                        match available {
-                                            Some((version, download_url)) => {
-                                                config.auto_update.available_version = Some(version);
-                                                config.auto_update.available_download_url =
-                                                    download_url;
-                                            }
-                                            None => {
-                                                config.auto_update.available_version = None;
-                                                config.auto_update.available_download_url = None;
-                                            }
-                                        }
-                                    });
-                                    if info.update_available {
-                                        update_info_setter.call(Some(info));
-                                    } else {
-                                        update_info_setter.call(None);
-                                    }
-                                    check_error.set(None);
-                                }
-                                Err(e) => {
-                                    check_error.set(Some(format!("Failed to check for updates: {}", e)));
-                                    update_info.set(None);
-                                    update_info_setter.call(None);
-                                }
-                            }
-                            is_checking_updates.set(false);
-                        });
-                    },
-                    if is_checking_updates() {
-                      span { class: "loading loading-spinner loading-xs mr-1" }
-                    }
-                    if is_checking_updates() {
-                      "Checking..."
-                    } else {
-                      "Check for Updates"
-                    }
-                  } // Display last check time
-                  if let Some(last_check) = auto_update_config().last_check {
-                    div { class: "text-xs text-base-content/60",
-                      "Last checked: {format_relative_time(last_check)}"
-                    }
-                  } else {
-                    div { class: "text-xs text-base-content/60", "Never checked" }
-                  }
-                }
-                // Display update status
-                if let Some(error) = check_error() {
-                  div { class: "alert alert-error text-sm", "❌ {error}" }
-                } else if let Some(info) = update_info() {
-                  if info.update_available {
-                    // Not a DaisyUI `alert` on purpose: its grid layout packs
-                    // the icon, text, button and link into one flow and lets
-                    // the link wrap around the button. A plain box with
-                    // explicit rows keeps the spacing predictable.
-                    div { class: "rounded-box border border-success/30 bg-success/10 p-4 space-y-3 text-sm",
-                      div { class: "flex items-center gap-2 font-medium text-success",
-                        PartyPopper { class: "w-5 h-5 shrink-0" }
-                        span { "Update available: v{info.latest_version}" }
-                      }
-                      // Stacked on purpose: the settings column is ~400px and
-                      // the install button alone nearly fills it, so anything
-                      // placed beside the button is permanently cramped.
-                      div { class: "space-y-2",
-                        // Owns the whole download -> verify -> restart
-                        // sequence, including its own error states.
-                        crate::components::update_button::UpdateInstallButton {
-                          info: info.clone(),
-                        }
-                        if let Some(release_url) = &info.release_notes {
-                          div {
-                            a {
-                              href: "{release_url}",
-                              target: "_blank",
-                              class: "link link-hover text-xs text-base-content/70",
-                              "View release notes"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  } else {
-                    div { class: "alert alert-success alert-soft ",
-                      "You're running the latest version (v{info.current_version})"
-                    }
-                  }
-                } else {
-                  // A saved update from a previous session. Read through
-                  // get_saved_update_info(), never straight off the config:
-                  // it drops any entry that is not actually newer than the
-                  // running build. Reading the raw field here is what once
-                  // made an upgraded app advertise an update to itself.
-                  if let Some(saved) = crate::utils::auto_updater::get_saved_update_info() {
-                    // Same structure as the fresh-check card above, so the
-                    // two states are visually identical.
-                    div { class: "rounded-box border border-success/30 bg-success/10 p-4 space-y-3 text-sm",
-                      div { class: "flex items-center gap-2 font-medium text-success",
-                        PartyPopper { class: "w-5 h-5 shrink-0" }
-                        span { "Update available: v{saved.latest_version}" }
-                      }
-                      div { class: "space-y-2",
-                        crate::components::update_button::UpdateInstallButton {
-                          info: saved.clone(),
-                        }
-                        div {
-                          a {
-                            href: "https://github.com/hainguyents13/mechvibes/releases/tag/v{saved.latest_version}",
-                            target: "_blank",
-                            class: "link link-hover text-xs text-base-content/70",
-                            "View release notes"
-                          }
-                        }
-                      }
-                      p { class: "text-xs text-base-content/60",
-                        "Current version: v{current_version}"
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            }
           }
           // Privacy Section (only present in telemetry-enabled builds)
           if cfg!(feature = "telemetry") {

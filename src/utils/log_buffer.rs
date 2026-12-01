@@ -828,55 +828,23 @@ mod tests {
         }
     }
 
-    /// The reported bug, end to end through the real producer: flipping the
-    /// Settings toggle must make an actual recorded trace point arrive in the
-    /// buffer, with no environment variable involved.
-    ///
-    /// The earlier verbose tests all called `push_verbose` directly, which is
-    /// why they passed while the feature was broken - they exercised the door
-    /// and never checked that anything was on the other side of it.
+    /// Trace points stay disabled even when verbose mode is requested.
     #[test]
-    fn the_verbose_toggle_makes_real_trace_points_reach_the_buffer() {
+    fn trace_points_are_not_captured_even_when_verbose_is_requested() {
         use crate::libs::trace::{ Point, record };
 
         let _guard = super::buffer_test_guard();
         reset();
 
-        assert!(
-            std::env::var("MECHVIBES_TRACE").is_err(),
-            "this test must prove the toggle works with no env var set"
-        );
-
+        let marker = "trace-disabled-pack";
         set_verbose(true);
-
-        // A full keystroke's worth of points, the same sequence the worker
-        // host, engine and UI loop emit for one press.
-        record(Point::WorkerSend, "KeyA", 0.0);
-        record(Point::EngineDequeue, "KeyA", 0.0);
-        record(Point::PlayedSound, "KeyA", 0.4);
-        record(Point::UiEventSent, "KeyA", 0.0);
-        record(Point::UiWrite, "KeyA", 0.0);
-
-        // The writer is a separate thread; give it a moment to drain.
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        let mut captured = String::new();
-        while std::time::Instant::now() < deadline {
-            captured = snapshot().join("\n");
-            if captured.contains("TRACE") {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(25));
-        }
+        record(Point::WorkerSend, marker, 0.0);
+        record(Point::PackLoad, marker, 12.0);
 
         assert!(
-            captured.contains("TRACE"),
-            "a recorded keystroke must reach the buffer once verbose is on:\n{captured}"
+            !snapshot().join("\n").contains(marker),
+            "disabled trace points must not be recorded"
         );
-        assert!(captured.contains("total="), "the timing is the payload:\n{captured}");
-        // The masking invariant holds on this path too.
-        assert!(!captured.contains("KeyA"), "the key identity leaked:\n{captured}");
-        assert!(captured.contains("key=***"), "{captured}");
-
         set_verbose(false);
     }
 

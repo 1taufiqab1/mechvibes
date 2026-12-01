@@ -1,16 +1,14 @@
 use crate::libs::window_manager::WINDOW_MANAGER;
 use crate::utils::constants::APP_NAME;
-use crate::state::app::use_update_info;
 use dioxus::desktop::use_window;
 use dioxus::prelude::*;
-use lucide_dioxus::{ Minus, X, EyeClosed, Download };
+use lucide_dioxus::{ Minus, X, EyeClosed };
 
 /// A custom title bar component that allows for window dragging and includes minimize/close buttons
 #[component]
 pub fn TitleBar() -> Element {
     let window = use_window();
     let window_drag = window.clone();
-    let update_info = use_update_info();
 
     // Get current version for display
     let current_version = crate::utils::constants::APP_VERSION;
@@ -54,28 +52,6 @@ pub fn TitleBar() -> Element {
 
         // Right side - window controls
         div { class: "flex items-center space-x-2 px-3 py-2 pl-0",
-          // Update notification (separate from draggable area)
-          if let Some(update) = update_info.clone() {
-            if update.update_available {
-              div {
-                class: "tooltip tooltip-bottom ml-2",
-                "data-tip": "New version {update.latest_version} available!",
-                button {
-                  class: "btn btn-success btn-xs",
-                  // Notification only: this routes to Settings, where the
-                  // single install control lives. It deliberately no longer
-                  // opens the raw .exe in a browser - that would bypass the
-                  // SHA256 verification the in-app path performs, and on
-                  // Linux/macOS there is no installable asset to open at all.
-                  onclick: move |_| {
-                    crate::libs::routes::navigate("/settings");
-                  },
-                  Download { class: "w-3 h-3" }
-                  "{update.latest_version}"
-                }
-              }
-            }
-          }
           // Minimize to taskbar button
           div {
             class: "tooltip tooltip-bottom",

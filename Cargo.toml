@@ -140,8 +140,6 @@ winresource = "0.1"
 [features]
 default = ["dioxus/desktop"]
 desktop = ["dioxus/desktop"]
-# Background and manual application updates are opt-in.
-auto-update = []
 # Launch telemetry is opt-in and excluded from normal builds.
 telemetry = []
 

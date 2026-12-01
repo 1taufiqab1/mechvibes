@@ -19,7 +19,6 @@
 //! mounts this component on expand and drops it (and this future) on collapse.
 //! Removing that flag would silently leave the poll running for every user.
 
-use crate::components::ui::Toggler;
 use crate::utils::delay;
 use crate::utils::log_buffer;
 use dioxus::prelude::*;
@@ -34,7 +33,6 @@ pub fn DebugLogViewer() -> Element {
     // per line, so a burst of output costs one re-render rather than one per
     // line.
     let mut lines = use_signal(|| log_buffer::recent(log_buffer::VIEWER_LINES));
-    let mut verbose = use_signal(log_buffer::verbose_enabled);
     let mut export_status = use_signal(|| None::<Result<String, String>>);
 
     // Live tail. Mounted only while the section is open (see module docs).
@@ -53,7 +51,7 @@ pub fn DebugLogViewer() -> Element {
     rsx! {
       div { class: "space-y-4",
         p { class: "text-sm text-base-content/70",
-          "Recent activity from the app, kept in memory only. Installed builds have no console, so this is where log lines go. Nothing is written to disk and nothing leaves your device unless you press Export."
+          "Recent app diagnostics are kept in memory only. Per-keystroke tracing is disabled. Nothing is written to disk and nothing leaves your device unless you press Export."
         }
 
         // The terminal-style tail.
@@ -122,20 +120,6 @@ pub fn DebugLogViewer() -> Element {
           }
         }
 
-        div { class: "pt-2 border-t border-base-300",
-          Toggler {
-            title: "Verbose logging".to_string(),
-            description: Some(
-                "Adds per-keystroke timing lines, useful for latency reports. Key identities are always masked. Resets to off every time the app starts."
-                    .to_string(),
-            ),
-            checked: verbose(),
-            on_change: move |new_value: bool| {
-                verbose.set(new_value);
-                log_buffer::set_verbose(new_value);
-            },
-          }
-        }
       }
     }
 }

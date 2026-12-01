@@ -1,5 +1,4 @@
 pub mod auto_startup;
-pub mod auto_updater;
 pub mod config;
 pub mod config_converter;
 pub mod constants;
@@ -26,4 +25,3 @@ pub mod theme;
 pub mod theme_library;
 pub mod theme_share;
 pub mod time;
-pub mod update_installer;

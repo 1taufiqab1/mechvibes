@@ -259,15 +259,6 @@ fn main() {
 
     // Initialize global app state before rendering
     state::app::init_app_state();
-    state::app::init_update_state();
-
-    // Update state is only restored in builds that explicitly opt into the updater.
-    #[cfg(feature = "auto-update")]
-    {
-        utils::auto_updater::clear_stale_available_version();
-        utils::auto_updater::restore_staged_update();
-    }
-
     // Telemetry is absent from normal builds; it must be explicitly enabled at compile time.
     #[cfg(feature = "telemetry")]
     utils::telemetry::report_app_started(state::config_writer::current().enable_telemetry);
