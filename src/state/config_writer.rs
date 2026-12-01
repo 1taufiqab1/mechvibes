@@ -4,11 +4,10 @@
 //!
 //! `AppConfig::save()` serialises the *whole* struct. Any writer that read a
 //! config, did something slow, and then saved that copy silently reverted every
-//! field another subsystem changed in between. That defect shipped three times
-//! from three unrelated call sites (the startup update check, the long-lived
-//! `UpdateService` snapshot, and a debounced volume write), and each was patched
-//! on its own. Patching writers one at a time cannot work: the mistake is
-//! available to every new writer by default.
+//! field another subsystem changed in between. That defect appeared in several
+//! independent call sites, and each was patched on its own. Patching writers
+//! one at a time cannot work: the mistake is available to every new writer by
+//! default.
 //!
 //! So the *shape* is what changed. `save()` is no longer reachable from outside
 //! `crate::state`; the only way to write is [`apply`], which takes a mutation
@@ -263,9 +262,9 @@ mod tests {
         authority.apply(|config| {
             config.enable_sound = false;
         });
-        // A tokio task records an update check, knowing nothing about either.
+        // A separate settings writer changes an independent field.
         authority.apply(|config| {
-            config.auto_update.last_check = Some(1_700_000_000);
+            config.start_hidden = true;
         });
 
         assert_eq!(
@@ -277,28 +276,24 @@ mod tests {
             !authority.config.enable_sound,
             "the engine's field must survive the tokio write"
         );
-        assert_eq!(
-            authority.config.auto_update.last_check,
-            Some(1_700_000_000),
-            "and the tokio task's own field must be recorded"
+        assert!(
+            authority.config.start_hidden,
+            "and the independent settings writer's field must be recorded"
         );
     }
 
-    /// The startup-update-check shape: a writer that begins its work, is slow
-    /// (a network round trip), and finishes after the user has changed
-    /// something. Under the old read-modify-save API the pre-request struct was
-    /// written back. A mutation cannot carry state across that gap, so the late
-    /// write touches only its own field.
+    /// A delayed background writer finishes after the user changes other
+    /// settings. It carries only the field it intends to write, never a stale
+    /// copy of the whole configuration.
     #[test]
     fn a_slow_writer_finishing_late_does_not_revert_a_concurrent_change() {
         let mut authority = Authority::new();
 
-        // The check starts here. All it may carry across the await is the value
-        // it intends to write - there is no config to hold.
-        let recorded_check_time = 1_700_000_000;
+        // The delayed writer carries only its own setting across the wait.
+        let should_start_hidden = true;
 
-        // While the request is in flight the user drags the volume slider and
-        // picks a theme.
+        // While the background operation is pending, the user changes the
+        // volume and picks a theme.
         authority.apply(|config| {
             config.volume = 0.35;
         });
@@ -306,9 +301,9 @@ mod tests {
             config.theme = Theme::BuiltIn(BuiltInTheme::Dark);
         });
 
-        // The request returns and the check writes its result.
+        // The delayed writer finishes and changes only its own setting.
         authority.apply(|config| {
-            config.auto_update.last_check = Some(recorded_check_time);
+            config.start_hidden = should_start_hidden;
         });
 
         assert_eq!(
@@ -320,38 +315,41 @@ mod tests {
             Theme::BuiltIn(BuiltInTheme::Dark),
             "and so must the theme"
         );
-        assert_eq!(
-            authority.config.auto_update.last_check,
-            Some(recorded_check_time),
-            "while the check still records its own result"
+        assert!(
+            authority.config.start_hidden,
+            "the delayed writer must still record its own setting"
         );
     }
 
-    /// The `UpdateService` shape: a writer that lives for the whole session and
-    /// writes repeatedly. Its first write must not restore the state the app
-    /// launched with, and neither must its tenth.
+    /// A long-lived background writer updates its own setting repeatedly.
+    /// None of those writes may restore a setting the user changed after launch.
     #[test]
     fn a_long_lived_writer_does_not_restore_launch_state() {
         let mut authority = Authority::new();
         let launch_volume = authority.config.volume;
 
-        // The service starts at launch. It captures no config.
+        // The background writer starts without capturing a config snapshot.
         // The user immediately changes the volume.
         authority.apply(|config| {
             config.volume = 0.88;
         });
         assert_ne!(launch_volume, 0.88, "the test must actually move the value");
 
-        // Every periodic tick for the rest of the session.
+        // Every periodic tick updates only the independent background setting.
         for tick in 0..10 {
             authority.apply(|config| {
-                config.auto_update.last_check = Some(1_700_000_000 + tick);
+                config.ambiance_global_volume = tick as f32 / 10.0;
             });
             assert_eq!(
                 authority.config.volume, 0.88,
                 "tick {tick} must not restore the launch-time volume"
             );
         }
+        assert_eq!(
+            authority.config.ambiance_global_volume,
+            0.9,
+            "the background writer's most recent setting must be retained"
+        );
     }
 
     /// The debounce shape: a deferred write that lands after the user has moved
@@ -480,7 +478,7 @@ mod tests {
                                 config.landscape_mode = true;
                             }),
                             4 => apply(|config| {
-                                config.auto_update.last_check = Some(1_700_000_000 + round);
+                                config.ambiance_global_volume = round as f32 / iterations as f32;
                             }),
                             5 => apply(|config| {
                                 config.custom_css = "body{}".to_string();
@@ -520,9 +518,9 @@ mod tests {
         assert!(!final_config.enable_sound, "and the mute writer's");
         assert!(final_config.landscape_mode, "and the layout writer's");
         assert_eq!(
-            final_config.auto_update.last_check,
-            Some(1_700_000_000 + (iterations - 1)),
-            "and the update checker's"
+            final_config.ambiance_global_volume,
+            (iterations - 1) as f32 / iterations as f32,
+            "and the background settings writer's"
         );
         assert_eq!(
             final_config.custom_css, "body{}",
@@ -573,7 +571,7 @@ mod tests {
 
         for round in 0..200 {
             apply(|config| {
-                config.auto_update.last_check = Some(1_700_000_000 + round);
+                config.custom_css = format!("reader-round-{round}");
             });
         }
 
