@@ -1005,68 +1005,6 @@ mod tests {
         );
     }
 
-    /// Diagnostic demonstration of the test-only verbose buffer boundary.
-    /// It does not enable tracing in the shipped application.
-    /// Run with `cargo test --release -- --ignored --nocapture demonstrate_verbose_toggle`.
-    #[test]
-    #[ignore = "diagnostic: demonstrates the verbose toggle end to end"]
-    fn demonstrate_verbose_toggle() {
-        let _guard = super::buffer_test_guard();
-        reset();
-
-        println!("--- verbose OFF: simulated timing lines are dropped ---");
-        for _ in 0..50 {
-            push_verbose("TRACE key=KeyA total=2.0ms");
-        }
-        println!("buffer lines captured: {} (expected 0)", len());
-
-        println!("\n--- verbose ON: timing is retained, key identity is masked ---");
-        set_verbose(true);
-        for key in ["KeyA", "KeyS", "KeyD"] {
-            push_verbose(&format!("TRACE key={} total=2.0ms", key));
-        }
-        for line in snapshot() {
-            println!("  {}", line);
-        }
-
-        println!("\n--- verbose OFF again: further timing lines are dropped ---");
-        set_verbose(false);
-        let after_off = len();
-        for _ in 0..50 {
-            push_verbose("TRACE key=KeyA total=2.0ms");
-        }
-        println!(
-            "lines at toggle-off: {}, lines now: {} (must be equal)",
-            after_off,
-            len()
-        );
-    }
-
-    /// Prints a real export to stdout so the shipped format can be read by a
-    /// human rather than inferred from assertions. Ignored by default; run
-    /// with `cargo test -- --ignored --nocapture show_a_real_export`.
-    #[test]
-    #[ignore = "diagnostic: prints a sample export"]
-    fn show_a_real_export() {
-        let _guard = super::buffer_test_guard();
-        reset();
-
-        push("🐛 Debug logging enabled");
-        push("🚀 Initializing Mechvibes...");
-        push("📂 App root (from exe): D:\\mechvibes\\target\\release");
-        push("🎧 Audio engine thread started");
-        push("🎮 Starting Raw Input worker process...");
-        VERBOSE.store(true, Ordering::Relaxed);
-        push_verbose("🔬 TRACE key=KeyA         total=     3.1ms  worker->engine=0.2ms");
-
-        let path = export_to_file().expect("export must succeed");
-        println!("--- exported to: {} ---", path.display());
-        println!("{}", std::fs::read_to_string(&path).unwrap());
-        println!("--- end ---");
-
-        VERBOSE.store(false, Ordering::Relaxed);
-    }
-
     #[test]
     fn exporting_writes_a_readable_file_containing_the_buffer() {
         let _guard = super::buffer_test_guard();
