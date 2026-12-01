@@ -19,7 +19,11 @@ use winapi::um::winuser::{
 pub const TRUE: i32 = 1;
 pub const FALSE: i32 = 0;
 
-pub static mut HOOK: HHOOK = null_mut();
+// Low-level hook callbacks run on the thread that installed the hook.
+// Keep each thread's handle in thread-local storage instead of a mutable global.
+std::thread_local! {
+    pub(crate) static HOOK: std::cell::Cell<HHOOK> = std::cell::Cell::new(null_mut());
+}
 lazy_static! {
     pub(crate) static ref KEYBOARD: Mutex<Keyboard> = Mutex::new(Keyboard::new().unwrap());
 }
@@ -112,7 +116,7 @@ pub unsafe fn set_key_hook(callback: RawCallback) -> Result<(), HookError> {
         let error = GetLastError();
         return Err(HookError::Key(error));
     }
-    HOOK = hook;
+    HOOK.with(|current| current.set(hook));
     Ok(())
 }
 
@@ -122,6 +126,6 @@ pub unsafe fn set_mouse_hook(callback: RawCallback) -> Result<(), HookError> {
         let error = GetLastError();
         return Err(HookError::Mouse(error));
     }
-    HOOK = hook;
+    HOOK.with(|current| current.set(hook));
     Ok(())
 }
