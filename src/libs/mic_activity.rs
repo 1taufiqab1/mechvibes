@@ -104,6 +104,4 @@ mod tests {
             Some(AudioCommand::SetMicMuted(false))
         ));
     }
-
-
 }

@@ -356,7 +356,9 @@ mod local_http_tests {
             "unexpected request line: {headers}"
         );
         assert!(
-            headers.to_ascii_lowercase().contains("content-type: application/json"),
+            headers
+                .to_ascii_lowercase()
+                .contains("content-type: application/json"),
             "request must carry JSON: {headers}"
         );
 

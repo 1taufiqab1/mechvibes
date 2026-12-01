@@ -421,8 +421,6 @@ impl DeviceManager {
                 CACHED_OUTPUT_DEVICES.get_or_init(|| Mutex::new(Vec::new()));
             }
         }
-
-
     }
 
     /// Get cached output devices (no enumeration - instant)
@@ -470,7 +468,6 @@ impl DeviceManager {
                 return Err(e);
             }
         }
-
 
         Ok(())
     }
