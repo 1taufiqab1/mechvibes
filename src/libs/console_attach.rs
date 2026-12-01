@@ -129,7 +129,7 @@ mod tests {
             winapi::um::handleapi::INVALID_HANDLE_VALUE
         ));
 
-        let non_null = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+        let non_null = std::ptr::NonNull::<winapi::ctypes::c_void>::dangling().as_ptr();
         assert!(is_usable_stdout_handle(non_null));
     }
 
