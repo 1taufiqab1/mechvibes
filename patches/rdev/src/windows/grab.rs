@@ -43,12 +43,11 @@ unsafe extern "system" fn raw_callback(code: i32, param: usize, lpdata: isize) -
                 // https://stackoverflow.com/questions/42756284/blocking-windows-mouse-click-using-setwindowshookex
                 // https://android.developreference.com/article/14560004/Blocking+windows+mouse+click+using+SetWindowsHookEx()
                 // https://cboard.cprogramming.com/windows-programming/99678-setwindowshookex-wm_keyboard_ll.html
-                // let _result = HOOK.with(|hook| CallNextHookEx(hook.get(), code, param, lpdata));
                 return 1;
             }
         }
     }
-    CallNextHookEx(HOOK, code, param, lpdata)
+    HOOK.with(|hook| CallNextHookEx(hook.get(), code, param, lpdata))
 }
 impl From<HookError> for GrabError {
     fn from(error: HookError) -> Self {
