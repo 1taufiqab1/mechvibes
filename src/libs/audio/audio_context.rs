@@ -3,8 +3,7 @@ use std::sync::Mutex;
 
 use super::engine::{AudioCommand, AudioEngineHandle, engine_handle};
 
-
-// Cached config flags to avoid loading config on every keypress
+// Cached app-wide sound state for the tray toggle.
 static ENABLE_SOUND: std::sync::OnceLock<Mutex<bool>> = std::sync::OnceLock::new();
 
 /// Submits a field-level mutation to the single config writer.
