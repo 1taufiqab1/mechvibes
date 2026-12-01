@@ -285,40 +285,86 @@ mod tests {
 }
 
 #[cfg(test)]
-mod live_tests {
+mod local_http_tests {
     use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
 
-    /// Sends a real ping through the real code path. Ignored by default so
-    /// the normal suite never touches the network. This test forces `debug: true`
-    /// even under `--release`, so the site answers without counting it.
+    /// Exercises the real HTTP client against loopback instead of posting
+    /// machine information to the production website during a test run.
     #[test]
-    #[ignore = "requires network; posts a real ping to mechvibes.com"]
-    fn live_launch_pings_are_accepted() {
+    fn launch_ping_uses_the_expected_http_contract() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind a loopback port");
+        let address = listener.local_addr().expect("listener has an address");
+
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept the launch request");
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .expect("set a bounded request timeout");
+
+            let mut request = Vec::new();
+            let mut chunk = [0u8; 4096];
+            let header_end = loop {
+                let read = stream.read(&mut chunk).expect("read the HTTP request");
+                assert_ne!(read, 0, "the client closed before sending a full request");
+                request.extend_from_slice(&chunk[..read]);
+
+                if let Some(end) = request.windows(4).position(|part| part == b"\r\n\r\n") {
+                    let headers = String::from_utf8_lossy(&request[..end]);
+                    let content_length = headers
+                        .lines()
+                        .skip(1)
+                        .find_map(|line| {
+                            let (name, value) = line.split_once(':')?;
+                            name.eq_ignore_ascii_case("content-length")
+                                .then(|| value.trim().parse::<usize>().ok())
+                                .flatten()
+                        })
+                        .expect("JSON request must include Content-Length");
+
+                    if request.len() >= end + 4 + content_length {
+                        break end;
+                    }
+                }
+            };
+
+            stream
+                .write_all(
+                    b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                )
+                .expect("send the accepted response");
+
+            let request = String::from_utf8(request).expect("request must be UTF-8");
+            (request, header_end)
+        });
+
         let mut launch = build_launch();
-        // Test pings must remain uncounted even when running cargo test --release.
         launch.debug = true;
-        println!(
-            "payload: {}",
-            serde_json::to_string_pretty(&launch).unwrap()
+        let url = format!("http://{address}/api/app/launch");
+        let status = send_blocking(&url, &launch).expect("loopback request must complete");
+        assert_eq!(status, 204);
+
+        let (request, header_end) = server.join().expect("server thread must finish");
+        let (headers, body_with_crlf) = request.split_at(header_end);
+        let body = body_with_crlf
+            .strip_prefix("\r\n\r\n")
+            .expect("headers must end before the JSON body");
+
+        assert!(
+            headers.starts_with("POST /api/app/launch HTTP/1.1"),
+            "unexpected request line: {headers}"
+        );
+        assert!(
+            headers.to_ascii_lowercase().contains("content-type: application/json"),
+            "request must carry JSON: {headers}"
         );
 
-        // Blank fields would reach the dashboard as empty rows, so assert the
-        // ones this app exists to measure are actually populated.
-        assert!(
-            !launch.os_version.is_empty(),
-            "OS version must resolve on this host"
-        );
-        assert!(
-            !launch.locale.is_empty(),
-            "locale must resolve on this host"
-        );
-
-        let status = send_blocking(&launch_url(), &launch).expect("request must complete");
-        println!("-> HTTP {status}");
-        assert_eq!(
-            status, 204,
-            "the website must accept the ping this app actually builds"
-        );
+        let json: serde_json::Value =
+            serde_json::from_str(body).expect("request body must be valid JSON");
+        assert_eq!(json["debug"], true);
+        assert_eq!(json["appVersion"], APP_VERSION);
+        assert_eq!(json["os"], os_name());
     }
 }
 
