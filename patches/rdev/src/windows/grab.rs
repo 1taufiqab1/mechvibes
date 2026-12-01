@@ -4,7 +4,14 @@ use std::ptr::null_mut;
 use std::time::SystemTime;
 use winapi::um::winuser::{CallNextHookEx, GetMessageA, HC_ACTION};
 
-static mut GLOBAL_CALLBACK: Option<Box<dyn FnMut(Event) -> Option<Event>>> = None;
+// WH_KEYBOARD_LL and WH_MOUSE_LL callbacks are dispatched on the thread
+// that installed the hook, which is also the thread running GetMessageA below.
+// Keep the callback thread-local: the hook never needs cross-thread access, and
+// this avoids aliasing a mutable global from an OS callback.
+std::thread_local! {
+    static GLOBAL_CALLBACK: std::cell::RefCell<Option<Box<dyn FnMut(Event) -> Option<Event>>>> =
+        std::cell::RefCell::new(None);
+}
 
 unsafe extern "system" fn raw_callback(code: i32, param: usize, lpdata: isize) -> isize {
     if code == HC_ACTION {
@@ -22,14 +29,22 @@ unsafe extern "system" fn raw_callback(code: i32, param: usize, lpdata: isize) -
                 time: SystemTime::now(),
                 name,
             };
-            if let Some(callback) = &mut GLOBAL_CALLBACK {
-                if callback(event).is_none() {
-                    // https://stackoverflow.com/questions/42756284/blocking-windows-mouse-click-using-setwindowshookex
-                    // https://android.developreference.com/article/14560004/Blocking+windows+mouse+click+using+SetWindowsHookEx()
-                    // https://cboard.cprogramming.com/windows-programming/99678-setwindowshookex-wm_keyboard_ll.html
-                    // let _result = CallNextHookEx(HOOK, code, param, lpdata);
-                    return 1;
+            let should_block = GLOBAL_CALLBACK.with(|global| {
+                let Ok(mut slot) = global.try_borrow_mut() else {
+                    // A re-entrant hook must not panic across the FFI boundary.
+                    return false;
+                };
+                match slot.as_mut() {
+                    Some(callback) => callback(event).is_none(),
+                    None => false,
                 }
+            });
+            if should_block {
+                // https://stackoverflow.com/questions/42756284/blocking-windows-mouse-click-using-setwindowshookex
+                // https://android.developreference.com/article/14560004/Blocking+windows+mouse+click+using+SetWindowsHookEx()
+                // https://cboard.cprogramming.com/windows-programming/99678-setwindowshookex-wm_keyboard_ll.html
+                // let _result = CallNextHookEx(HOOK, code, param, lpdata);
+                return 1;
             }
         }
     }
@@ -48,8 +63,11 @@ pub fn grab<T>(callback: T) -> Result<(), GrabError>
 where
     T: FnMut(Event) -> Option<Event> + 'static,
 {
+    GLOBAL_CALLBACK.with(|global| {
+        *global.borrow_mut() = Some(Box::new(callback));
+    });
+
     unsafe {
-        GLOBAL_CALLBACK = Some(Box::new(callback));
         set_key_hook(raw_callback)?;
         set_mouse_hook(raw_callback)?;
 
