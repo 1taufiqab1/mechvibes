@@ -940,56 +940,54 @@ mod tests {
         snapshot().iter().any(|line| line.contains(marker))
     }
 
-    /// And the other direction: once off, further recorded points must not
-    /// reach the buffer at all.
-    ///
-    /// Measured by this test's own pack name, never by `generation()`: the
-    /// counter is bumped by every push in the process, and while this test
-    /// waits for the writer, tests in other modules keep logging through
-    /// `always_print!` (theme saves, image sweeps and the like) without
-    /// holding `buffer_test_guard`. The buffer is cleared just before the
-    /// disabled phase and every push adds at least one line, so the trace
-    /// writer moving the generation would leave a line with the marker here.
+    /// The verbose capture boundary is controlled by the explicit toggle.
+    /// Trace instrumentation itself is a no-op in this build, so this test
+    /// exercises push_verbose directly rather than expecting trace::record
+    /// to produce data.
     #[test]
     fn turning_verbose_off_stops_the_flow() {
-        use crate::libs::trace::{Point, record};
-
         let _guard = super::buffer_test_guard();
         reset();
 
         let marker = "verbose-off-flow-pack";
 
         set_verbose(true);
-        record(Point::PackLoad, marker, 12.0);
+        push_verbose(&format!(
+            "TRACE pack={} key=KeyA total=12.0ms",
+            marker
+        ));
 
-        // Wait for the enabled phase's line to actually land rather than for
-        // a fixed time. That proves the producer is live, so the silence
-        // checked below means something, and it guarantees the writer has
-        // finished that push before the buffer is cleared.
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while !buffer_mentions(marker) && std::time::Instant::now() < deadline {
-            std::thread::sleep(std::time::Duration::from_millis(25));
-        }
+        let lines = snapshot();
+        let ours = lines
+            .iter()
+            .find(|line| line.contains(marker))
+            .unwrap_or_else(|| panic!("with verbose on, a verbose line must reach the buffer: {:?}", lines));
+
         assert!(
-            buffer_mentions(marker),
-            "with verbose on, a recorded point must reach the buffer: {:?}",
-            snapshot()
+            ours.contains("key=***"),
+            "the verbose capture boundary must mask key identities: {}",
+            ours
+        );
+        assert!(
+            !ours.contains("KeyA"),
+            "raw key identity must never reach the buffer: {}",
+            ours
         );
 
         set_verbose(false);
-        // Clear everything the enabled phase left, including the toggle's own
-        // "verbose OFF" line, so what follows is measured from empty.
+        // Clear the enabled line and the toggle's own "verbose OFF" line.
         buffer().lock().unwrap().clear();
 
         for _ in 0..200 {
-            record(Point::PackLoad, marker, 12.0);
+            push_verbose(&format!(
+                "TRACE pack={} key=KeyA total=12.0ms",
+                marker
+            ));
         }
-        // Give the writer time to deliver anything that did get through.
-        std::thread::sleep(std::time::Duration::from_millis(300));
 
         assert!(
             !buffer_mentions(marker),
-            "verbose off must capture nothing, or an idle app would move the generation: {:?}",
+            "verbose off must capture nothing: {:?}",
             snapshot()
         );
     }
