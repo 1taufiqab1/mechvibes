@@ -346,8 +346,7 @@ mod tests {
             );
         }
         assert_eq!(
-            authority.config.ambiance_global_volume,
-            0.9,
+            authority.config.ambiance_global_volume, 0.9,
             "the background writer's most recent setting must be retained"
         );
     }
