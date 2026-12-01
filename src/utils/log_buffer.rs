@@ -13,10 +13,9 @@
 //! - **Nothing is written to disk** until the user presses Export. The buffer
 //!   is memory-only and fixed size, so an app left running for a week costs
 //!   the same as one just launched.
-//! - **No key identities, ever.** Verbose mode routes per-keystroke timing
-//!   lines here with the key masked (see [`mask_key_identities`]). Timing is
-//!   what latency reports need; which key was struck is not, and a log the
-//!   user is about to mail somewhere must never carry it.
+//! - **No key identities, ever.** Per-key trace collection is disabled in the
+//!   shipped build, so key identities never enter this buffer. Test-only
+//!   capture helpers also verify that any simulated verbose line is masked.
 //!
 //! # Cost on the logging path
 //!
@@ -145,19 +144,11 @@ pub fn verbose_enabled() -> bool {
     VERBOSE.load(Ordering::Relaxed)
 }
 
-/// Turns verbose capture on or off. Not persisted anywhere.
-///
-/// Opening this door is only half the job: the per-keystroke timing lines come
-/// from the trace facility, whose points are inert unless tracing is enabled.
-/// Before this call also drove `trace::set_runtime_tracing`, turning the toggle
-/// on produced nothing at all unless the user had launched the app with
-/// `MECHVIBES_TRACE=1` - which an installed build gives them no way to do.
+/// Test-only switch for exercising the verbose buffer boundary. The shipped
+/// build has no code path that enables per-key trace collection.
+#[cfg(test)]
 pub fn set_verbose(on: bool) {
     VERBOSE.store(on, Ordering::Relaxed);
-    // Order matters on the way up: the producer must be live before the first
-    // line can arrive, and on the way down the flag above has already closed
-    // `push_verbose`, so nothing slips through while the producer stops.
-    crate::libs::trace::set_runtime_tracing(on);
     push(if on {
         "🔊 Verbose logging ON - per-keystroke timings will be captured with key identities masked"
     } else {
@@ -170,6 +161,7 @@ pub fn set_verbose(on: bool) {
 /// This is the only door verbose lines come through, so the masking cannot be
 /// bypassed by a caller that forgets: [`mask_key_identities`] runs here rather
 /// than at the call site.
+#[cfg(test)]
 pub fn push_verbose(line: &str) {
     if !verbose_enabled() {
         return;
@@ -185,6 +177,7 @@ pub fn push_verbose(line: &str) {
 ///
 /// Handles the trace module's own format (`key=KeyA` padded to a column) as
 /// well as the bare `key=X` a future call site might produce.
+#[cfg(test)]
 pub fn mask_key_identities(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     let mut rest = line;
@@ -1014,57 +1007,36 @@ mod tests {
         );
     }
 
-    /// End-to-end demonstration against the real producer, printing what a
-    /// user would see in the Debug section. Ignored by default; run with
-    /// `cargo test --release -- --ignored --nocapture demonstrate_verbose_toggle`.
-    ///
-    /// Exists because the original bug was invisible to assertions that only
-    /// exercised `push_verbose`: this drives `trace::record` exactly as the
-    /// worker host, engine and UI loop do, with no environment variable.
+    /// Diagnostic demonstration of the test-only verbose buffer boundary.
+    /// It does not enable tracing in the shipped application.
+    /// Run with `cargo test --release -- --ignored --nocapture demonstrate_verbose_toggle`.
     #[test]
     #[ignore = "diagnostic: demonstrates the verbose toggle end to end"]
     fn demonstrate_verbose_toggle() {
-        use crate::libs::trace::{Point, record};
-
         let _guard = super::buffer_test_guard();
         reset();
 
-        println!(
-            "MECHVIBES_TRACE env var: {:?}",
-            std::env::var("MECHVIBES_TRACE").unwrap_or_else(|_| "<unset>".to_string())
-        );
-
-        println!("\n--- toggle OFF, simulating 50 keystrokes ---");
+        println!("--- verbose OFF: simulated timing lines are dropped ---");
         for _ in 0..50 {
-            record(Point::WorkerSend, "KeyA", 0.0);
-            record(Point::UiWrite, "KeyA", 0.0);
+            push_verbose("TRACE key=KeyA total=2.0ms");
         }
-        std::thread::sleep(std::time::Duration::from_millis(300));
         println!("buffer lines captured: {} (expected 0)", len());
 
-        println!("\n--- toggle ON, simulating 3 keystrokes ---");
+        println!("\n--- verbose ON: timing is retained, key identity is masked ---");
         set_verbose(true);
         for key in ["KeyA", "KeyS", "KeyD"] {
-            record(Point::WorkerSend, key, 0.0);
-            record(Point::EngineDequeue, key, 0.0);
-            record(Point::PlayedSound, key, 0.4);
-            record(Point::UiEventSent, key, 0.0);
-            record(Point::UiWrite, key, 0.0);
+            push_verbose(&format!("TRACE key={} total=2.0ms", key));
         }
-        std::thread::sleep(std::time::Duration::from_millis(500));
-        println!("buffer now holds {} line(s):", len());
         for line in snapshot() {
             println!("  {}", line);
         }
 
-        println!("\n--- toggle OFF again, simulating 50 more keystrokes ---");
+        println!("\n--- verbose OFF again: further timing lines are dropped ---");
         set_verbose(false);
         let after_off = len();
         for _ in 0..50 {
-            record(Point::WorkerSend, "KeyA", 0.0);
-            record(Point::UiWrite, "KeyA", 0.0);
+            push_verbose("TRACE key=KeyA total=2.0ms");
         }
-        std::thread::sleep(std::time::Duration::from_millis(300));
         println!(
             "lines at toggle-off: {}, lines now: {} (must be equal)",
             after_off,
