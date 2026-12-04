@@ -12,16 +12,16 @@
 ## Checklist
 
 - `[x]` = entire file content was fetched and read.
-- `[~]` = file was only partly read, or output was truncated.
-- `[ ]` = not yet read. Binary assets are also left unchecked unless their contents were actually inspected.
+- `[ ]` = file was only partly read, or output was truncated.
+- `[ ]` = not read completely. This includes files whose contents were only partly read or whose output was truncated. Binary assets are also left unchecked unless their contents were actually inspected.
 
-**Current status: 19 complete, 16 partial, 281 not read.** This is not a completed full-repository audit. Files marked `[ ]` or `[~]` are not cleared as safe. The checklist reflects only what was verifiably read during this audit session.
+**Current status: 19 complete, 297 not read completely.** This is not a completed full-repository audit. Only files marked `[x]` were read in full; every `[ ]` file remains unaudited or incompletely read. The checklist reflects only what was verifiably read during this audit session.
 
 ## Temuan yang berdampak pada pengguna biasa
 
 ### 1. Belum ada malicious payload yang terverifikasi pada jalur yang sudah dibaca
 
-Pada file runtime yang sudah dibaca lengkap atau sebagian, belum ditemukan pengiriman isi ketikan, perekaman audio mikrofon, penyalinan file pribadi ke server, atau pemasangan update tanpa tindakan pengguna. Kesimpulan ini terbatas pada file yang ditandai `[x]` dan bagian yang benar-benar terlihat dari file `[~]`; file lain belum diperiksa.
+Pada file runtime yang sudah dibaca lengkap atau sebagian, belum ditemukan pengiriman isi ketikan, perekaman audio mikrofon, penyalinan file pribadi ke server, atau pemasangan update tanpa tindakan pengguna. Kesimpulan ini terbatas pada file yang ditandai `[x]`; file lainnya belum dibaca secara utuh dan tidak dianggap lolos pemeriksaan.
 
 ### 2. Pemantauan keyboard dan mouse global memang bagian dari fungsi aplikasi
 
@@ -56,7 +56,7 @@ Kode validator/installer yang sempat diperiksa menerapkan validasi path, penolak
 
 ## Batasan audit
 
-Audit belum selesai karena 281 file belum dibaca dan 16 file baru dibaca sebagian. Tidak ada klaim bahwa file yang belum diperiksa aman. Belum dilakukan build ulang, eksekusi dinamis, atau pemindaian malware pada binary. Untuk tujuan build sekali lalu dipakai lama, jangan anggap dokumen ini sebagai jaminan keamanan penuh sebelum semua checklist `[ ]` dan `[~]` selesai diperiksa.
+Audit belum selesai karena 297 file belum dibaca secara utuh. File yang sempat terbaca sebagian juga sengaja ditandai `[ ]` dan dihitung sebagai belum diaudit. Tidak ada klaim bahwa file yang belum diperiksa aman. Belum dilakukan build ulang, eksekusi dinamis, atau pemindaian malware pada binary. Untuk tujuan build sekali lalu dipakai lama, jangan anggap dokumen ini sebagai jaminan keamanan penuh sebelum semua checklist `[ ]` selesai diperiksa.
 
 ## Complete file tree
 
@@ -79,7 +79,7 @@ mechvibes/
 ├── [ ] .mise.toml
 ├── [ ] .prettierrc.json
 ├── [ ] .repomixignore
-├── [~] AppImageBuilder.yml
+├── [ ] AppImageBuilder.yml
 ├── assets/
 │   ├── [ ] app.manifest
 │   ├── [ ] favicon.ico
@@ -119,7 +119,7 @@ mechvibes/
 ├── [ ] build.rs
 ├── [ ] Cargo.lock
 ├── [ ] Cargo.lock.backup
-├── [~] Cargo.toml
+├── [ ] Cargo.toml
 ├── [ ] CHANGELOG.md
 ├── [ ] CLAUDE.md
 ├── [ ] Dioxus.toml
@@ -168,7 +168,7 @@ mechvibes/
 │       ├── [ ] README.tpl
 │       ├── [ ] rustfmt.toml
 │       ├── src/
-│       │   ├── [~] lib.rs
+│       │   ├── [ ] lib.rs
 │       │   ├── linux/
 │       │   │   ├── [ ] common.rs
 │       │   │   ├── [ ] display.rs
@@ -187,7 +187,7 @@ mechvibes/
 │       │   │   ├── [x] listen.rs
 │       │   │   ├── [ ] mod.rs
 │       │   │   └── [ ] simulate.rs
-│       │   ├── [~] rdev.rs
+│       │   ├── [ ] rdev.rs
 │       │   └── windows/
 │       │       ├── [x] common.rs
 │       │       ├── [ ] display.rs
@@ -303,7 +303,7 @@ mechvibes/
 │   │   │   ├── [ ] home.rs
 │   │   │   ├── [ ] mod.rs
 │   │   │   ├── [ ] mood.rs
-│   │   │   ├── [~] settings.rs
+│   │   │   ├── [ ] settings.rs
 │   │   │   └── [ ] soundpacks.rs
 │   │   ├── [ ] soundpack_selector.rs
 │   │   ├── [ ] theme_share.rs
@@ -333,7 +333,7 @@ mechvibes/
 │   ├── libs/
 │   │   ├── audio/
 │   │   │   ├── [ ] audio_context.rs
-│   │   │   ├── [~] engine.rs
+│   │   │   ├── [ ] engine.rs
 │   │   │   ├── [ ] mod.rs
 │   │   │   ├── [ ] resampler.rs
 │   │   │   └── [ ] soundpack_loader.rs
@@ -345,7 +345,7 @@ mechvibes/
 │   │   ├── [ ] file_server.rs
 │   │   ├── [x] focused_input_listener.rs
 │   │   ├── [ ] headless.rs
-│   │   ├── [~] input_device_manager.rs
+│   │   ├── [ ] input_device_manager.rs
 │   │   ├── [x] input_listener.rs
 │   │   ├── [ ] input_manager.rs
 │   │   ├── [ ] input_worker_host.rs
@@ -367,7 +367,7 @@ mechvibes/
 │   │   ├── [ ] trace.rs
 │   │   ├── [ ] tray_service.rs
 │   │   ├── [ ] tray.rs
-│   │   ├── [~] ui.rs
+│   │   ├── [ ] ui.rs
 │   │   ├── [ ] window_bounds.rs
 │   │   └── [ ] window_manager.rs
 │   ├── [x] main.rs
@@ -379,7 +379,7 @@ mechvibes/
 │   │   ├── [ ] keyboard.rs
 │   │   ├── [ ] manifest.rs
 │   │   ├── [ ] mod.rs
-│   │   ├── [~] paths.rs
+│   │   ├── [ ] paths.rs
 │   │   ├── [ ] rodio_music.rs
 │   │   ├── [ ] saved_themes.rs
 │   │   ├── [ ] soundpack_library.rs
@@ -387,12 +387,12 @@ mechvibes/
 │   │   └── [ ] themes.rs
 │   └── utils/
 │       ├── [ ] auto_startup.rs
-│       ├── [~] auto_updater.rs
+│       ├── [ ] auto_updater.rs
 │       ├── [ ] checksum.rs
 │       ├── [ ] config_converter.rs
 │       ├── [ ] config.rs
 │       ├── [ ] constants.rs
-│       ├── [~] custom_images.rs
+│       ├── [ ] custom_images.rs
 │       ├── [x] data.rs
 │       ├── [ ] deep_link.rs
 │       ├── [ ] delay.rs
@@ -402,12 +402,12 @@ mechvibes/
 │       ├── [ ] logger.rs
 │       ├── [ ] look_undo.rs
 │       ├── [ ] mod.rs
-│       ├── [~] mood_sounds.rs
+│       ├── [ ] mood_sounds.rs
 │       ├── [ ] notice.rs
 │       ├── [ ] path.rs
 │       ├── [ ] platform.rs
-│       ├── [~] soundpack_installer.rs
-│       ├── [~] soundpack_validator.rs
+│       ├── [ ] soundpack_installer.rs
+│       ├── [ ] soundpack_validator.rs
 │       ├── [x] soundpack.rs
 │       ├── [ ] spacing.rs
 │       ├── [ ] starter_themes.rs
@@ -434,7 +434,7 @@ mechvibes/
 │       │   │       └── [ ] unknown-fields.mvtheme
 │       │   ├── [ ] preview.rs
 │       │   └── [ ] wire_v1.rs
-│       ├── [~] theme_share.rs
+│       ├── [ ] theme_share.rs
 │       ├── [ ] theme.rs
 │       ├── [ ] time.rs
 │       └── [ ] update_installer.rs
