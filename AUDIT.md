@@ -21,7 +21,7 @@
 
 ### 1. Belum ada malicious payload yang terverifikasi pada jalur yang sudah dibaca
 
-Pada file runtime yang sudah dibaca lengkap atau sebagian, belum ditemukan pengiriman isi ketikan, perekaman audio mikrofon, penyalinan file pribadi ke server, atau pemasangan update tanpa tindakan pengguna. Kesimpulan ini terbatas pada file yang ditandai `[x]`; file lainnya belum dibaca secara utuh dan tidak dianggap lolos pemeriksaan.
+Pada bagian kode runtime yang sempat ditinjau, belum ditemukan pengiriman isi ketikan, perekaman audio mikrofon, penyalinan file pribadi ke server, atau pemasangan update tanpa tindakan pengguna. Kesimpulan ini terbatas pada file yang ditandai `[x]`; file lainnya belum dibaca secara utuh dan tidak dianggap lolos pemeriksaan.
 
 ### 2. Pemantauan keyboard dan mouse global memang bagian dari fungsi aplikasi
 
