@@ -15,7 +15,7 @@
 - `[ ]` = file was only partly read, or output was truncated.
 - `[ ]` = not read completely. This includes files whose contents were only partly read or whose output was truncated. Binary assets are also left unchecked unless their contents were actually inspected.
 
-**Current status: 19 complete, 297 not read completely.** This is not a completed full-repository audit. Only files marked `[x]` were read in full; every `[ ]` file remains unaudited or incompletely read. The checklist reflects only what was verifiably read during this audit session.
+**Current status: 23 complete, 293 not read completely.** This is not a completed full-repository audit. Only files marked `[x]` were read in full; every `[ ]` file remains unaudited or incompletely read. The checklist reflects only what was verifiably read during this audit session.
 
 ## Temuan yang berdampak pada pengguna biasa
 
@@ -337,7 +337,7 @@ mechvibes/
 │   │   │   ├── [ ] mod.rs
 │   │   │   ├── [ ] resampler.rs
 │   │   │   └── [ ] soundpack_loader.rs
-│   │   ├── [ ] bootstrap.rs
+│   │   ├── [x] bootstrap.rs
 │   │   ├── [ ] cli_args.rs
 │   │   ├── [ ] console_attach.rs
 │   │   ├── [x] device_manager.rs
@@ -347,9 +347,9 @@ mechvibes/
 │   │   ├── [ ] headless.rs
 │   │   ├── [ ] input_device_manager.rs
 │   │   ├── [x] input_listener.rs
-│   │   ├── [ ] input_manager.rs
+│   │   ├── [x] input_manager.rs
 │   │   ├── [ ] input_worker_host.rs
-│   │   ├── [ ] input_worker.rs
+│   │   ├── [x] input_worker.rs
 │   │   ├── mic_activity/
 │   │   │   ├── [ ] linux.rs
 │   │   │   ├── [ ] macos.rs
@@ -373,7 +373,7 @@ mechvibes/
 │   ├── [x] main.rs
 │   ├── state/
 │   │   ├── [x] ambiance.rs
-│   │   ├── [ ] app.rs
+│   │   ├── [x] app.rs
 │   │   ├── [ ] config_writer.rs
 │   │   ├── [ ] config.rs
 │   │   ├── [ ] keyboard.rs
