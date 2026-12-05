@@ -304,6 +304,16 @@
 | `src/utils/theme_share/fixtures/v1/library-rewritten.expected.json` | 105 | 3100 | `""` |
 | `src/utils/theme_share/fixtures/v1/logo-colors-only.expected.json` | 89 | 2556 | `""` |
 
+| `src/utils/theme_share/fixtures/v1/older-empty-colors.expected.json` | 98 | 2929 | `""` |
+| `src/utils/theme_share/fixtures/v1/README.md` | 56 | 5143 | `""` |
+| `src/utils/theme_share/fixtures/v1/unknown-fields.expected.json` | 102 | 2936 | `""` |
+| `src/utils/theme_share/preview.rs` | 385 | 13521 | `""` |
+| `src/utils/theme_share/wire_v1.rs` | 234 | 8025 | `""` |
+| `src/utils/theme.rs` | 141 | 4776 | `""` |
+| `src/utils/time.rs` | 58 | 1679 | `""` |
+| `style.css` | 20 | 251 | `""` |
+| `tailwind.config.js` | 21 | 436 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
