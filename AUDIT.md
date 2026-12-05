@@ -117,6 +117,23 @@
 | `mechvibes.desktop` | 13 | 344 | `""` |
 | `package.json` | 9 | 342 | `""` |
 
+| `packaging/linux/mechvibes.xml` | 18 | 858 | `""` |
+| `patches/rdev/.cargo_vcs_info.json` | 6 | 94 | `"}"` |
+| `patches/rdev/.cargo-ok` | 1 | 7 | `"{\"v\":1}"` |
+| `patches/rdev/.github/workflows/rust.yml` | 48 | 1467 | `""` |
+| `patches/rdev/.gitignore` | 2 | 19 | `""` |
+| `patches/rdev/Cargo.toml` | 129 | 2830 | `""` |
+| `patches/rdev/Cargo.toml.orig` | 64 | 1951 | `""` |
+| `patches/rdev/examples/channel.rs` | 22 | 560 | `""` |
+| `patches/rdev/examples/display.rs` | 6 | 129 | `""` |
+| `patches/rdev/examples/grab.rs` | 19 | 428 | `""` |
+| `patches/rdev/examples/keyboard_state.rs` | 18 | 734 | `""` |
+| `patches/rdev/examples/listen.rs` | 12 | 226 | `""` |
+| `patches/rdev/examples/serialize.rs` | 18 | 513 | `""` |
+| `patches/rdev/examples/simulate.rs` | 28 | 794 | `""` |
+| `patches/rdev/examples/tokio_channel.rs` | 22 | 552 | `""` |
+| `patches/rdev/LICENSE` | 21 | 1070 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
