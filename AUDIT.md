@@ -151,6 +151,23 @@
 | `patches/rdev/src/macos/grab.rs` | 65 | 2012 | `""` |
 | `patches/rdev/src/macos/keyboard.rs` | 232 | 7858 | `""` |
 
+| `patches/rdev/src/macos/keycodes.rs` | 267 | 8140 | `""` |
+| `patches/rdev/src/macos/listen.rs` | 65 | 1974 | `""` |
+| `patches/rdev/src/macos/mod.rs` | 15 | 359 | `""` |
+| `patches/rdev/src/macos/simulate.rs` | 97 | 3262 | `""` |
+| `patches/rdev/src/rdev.rs` | 291 | 7224 | `""` |
+| `patches/rdev/src/windows/common.rs` | 131 | 4867 | `""` |
+| `patches/rdev/src/windows/display.rs` | 17 | 501 | `""` |
+| `patches/rdev/src/windows/grab.rs` | 76 | 2912 | `""` |
+| `patches/rdev/src/windows/keyboard.rs` | 175 | 5999 | `""` |
+| `patches/rdev/src/windows/keycodes.rs` | 152 | 3044 | `""` |
+| `patches/rdev/src/windows/listen.rs` | 72 | 2451 | `""` |
+| `patches/rdev/src/windows/mod.rs` | 17 | 391 | `""` |
+| `patches/rdev/src/windows/simulate.rs` | 133 | 4661 | `""` |
+| `patches/rdev/tests/grab.rs` | 72 | 2236 | `""` |
+| `patches/rdev/tests/listen_and_simulate.rs` | 74 | 2197 | `""` |
+| `pnpm-workspace.yaml` | 2 | 51 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
