@@ -202,6 +202,23 @@
 | `src/components/customize/current_theme_row.rs` | 108 | 4167 | `""` |
 | `src/components/customize/customize_tabs.rs` | 64 | 1927 | `""` |
 
+| `src/components/customize/logo_tab.rs` | 171 | 6733 | `""` |
+| `src/components/customize/look_editor.rs` | 651 | 23989 | `""` |
+| `src/components/customize/mod.rs` | 18 | 486 | `""` |
+| `src/components/customize/part_panel.rs` | 155 | 4713 | `""` |
+| `src/components/customize/rename_modal.rs` | 99 | 3084 | `""` |
+| `src/components/customize/theme_card.rs` | 329 | 12054 | `""` |
+| `src/components/customize/themes_tab.rs` | 343 | 12528 | `""` |
+| `src/components/debug_log_viewer.rs` | 125 | 5419 | `""` |
+| `src/components/device_selector.rs` | 658 | 28824 | `""` |
+| `src/components/dock.rs` | 72 | 2828 | `""` |
+| `src/components/header.rs` | 259 | 9304 | `""` |
+| `src/components/logo.rs` | 229 | 9357 | `""` |
+| `src/components/mod.rs` | 14 | 276 | `""` |
+| `src/components/pages/customize.rs` | 41 | 1131 | `""` |
+| `src/components/pages/home.rs` | 203 | 8696 | `""` |
+| `src/components/pages/mod.rs` | 11 | 232 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
