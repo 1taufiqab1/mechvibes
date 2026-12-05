@@ -253,6 +253,23 @@
 | `src/libs/console_attach.rs` | 164 | 6760 | `""` |
 | `src/libs/device_manager.rs` | 524 | 19564 | `""` |
 
+| `src/libs/file_server.rs` | 0 | 0 | `""` |
+| `src/libs/headless.rs` | 389 | 14800 | `""` |
+| `src/libs/input_device_manager.rs` | 543 | 19101 | `""` |
+| `src/libs/input_manager.rs` | 42 | 1868 | `""` |
+| `src/libs/mod.rs` | 50 | 1299 | `""` |
+| `src/libs/native_window.rs` | 200 | 7912 | `""` |
+| `src/libs/protocol.rs` | 306 | 11197 | `""` |
+| `src/libs/routes.rs` | 445 | 15978 | `""` |
+| `src/libs/single_instance_linux.rs` | 156 | 5668 | `""` |
+| `src/libs/single_instance.rs` | 580 | 22806 | `""` |
+| `src/libs/theme.rs` | 94 | 2183 | `""` |
+| `src/libs/trace.rs` | 57 | 1365 | `""` |
+| `src/libs/tray_service.rs` | 49 | 1418 | `""` |
+| `src/libs/tray.rs` | 639 | 24160 | `""` |
+| `src/libs/ui.rs` | 642 | 28468 | `""` |
+| `src/libs/window_bounds.rs` | 424 | 17340 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
