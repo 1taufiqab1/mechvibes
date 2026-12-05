@@ -270,6 +270,23 @@
 | `src/libs/ui.rs` | 642 | 28468 | `""` |
 | `src/libs/window_bounds.rs` | 424 | 17340 | `""` |
 
+| `src/libs/window_manager.rs` | 78 | 2563 | `""` |
+| `src/state/app.rs` | 190 | 6596 | `""` |
+| `src/state/keyboard.rs` | 23 | 686 | `""` |
+| `src/state/manifest.rs` | 145 | 5025 | `""` |
+| `src/state/mod.rs` | 11 | 205 | `""` |
+| `src/state/paths.rs` | 1655 | 66530 | `""` |
+| `src/state/rodio_music.rs` | 0 | 0 | `""` |
+| `src/state/saved_themes.rs` | 1152 | 41988 | `""` |
+| `src/state/soundpack_library.rs` | 270 | 9413 | `""` |
+| `src/state/soundpack.rs` | 447 | 15554 | `""` |
+| `src/state/themes.rs` | 437 | 16032 | `""` |
+| `src/utils/checksum.rs` | 46 | 1109 | `""` |
+| `src/utils/config_converter.rs` | 1958 | 82538 | `""` |
+| `src/utils/config.rs` | 323 | 12765 | `""` |
+| `src/utils/constants.rs` | 34 | 1358 | `""` |
+| `src/utils/data.rs` | 77 | 3085 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
