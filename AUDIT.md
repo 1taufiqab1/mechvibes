@@ -185,6 +185,23 @@
 | `soundpacks/keyboard/cherrymx-brown-abs/config.json` | 641 | 14914 | `""` |
 | `soundpacks/keyboard/cherrymx-brown-pbt/config.json` | 641 | 14923 | `""` |
 
+| `soundpacks/keyboard/cherrymx-red-abs/config.json` | 641 | 14928 | `""` |
+| `soundpacks/keyboard/eg-crystal-purple/config.json` | 640 | 14778 | `""` |
+| `soundpacks/keyboard/eg-oreo-classic/config.json` | 852 | 17209 | `"}"` |
+| `soundpacks/keyboard/eg-oreo/config.json` | 641 | 14760 | `""` |
+| `soundpacks/keyboard/topre-purple-hybrid-pbt/config.json` | 641 | 14987 | `""` |
+| `soundpacks/mouse/chat/config.json` | 28 | 624 | `""` |
+| `soundpacks/mouse/ping/config.json` | 28 | 624 | `""` |
+| `soundpacks/mouse/vibrate/config.json` | 28 | 633 | `""` |
+| `soundpacks/mouse/wooden/config.json` | 28 | 632 | `""` |
+| `src/build_support/old_webkit_colors.rs` | 192 | 6635 | `""` |
+| `src/components/app_info.rs` | 118 | 3789 | `""` |
+| `src/components/customize/background_tab.rs` | 92 | 3342 | `""` |
+| `src/components/customize/colors_editor_modal.rs` | 261 | 9013 | `""` |
+| `src/components/customize/colors_tab.rs` | 226 | 9445 | `""` |
+| `src/components/customize/current_theme_row.rs` | 108 | 4167 | `""` |
+| `src/components/customize/customize_tabs.rs` | 64 | 1927 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
