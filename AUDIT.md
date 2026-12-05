@@ -236,6 +236,23 @@
 | `src/components/ui/pack_cover.rs` | 106 | 3858 | `""` |
 | `src/components/ui/page_header.rs` | 31 | 847 | `""` |
 
+| `src/components/ui/popover_dropdown.rs` | 0 | 0 | `""` |
+| `src/components/ui/progress_step.rs` | 101 | 3340 | `""` |
+| `src/components/ui/soundpack_manager.rs` | 227 | 10596 | `""` |
+| `src/components/ui/soundpack_table.rs` | 468 | 17886 | `""` |
+| `src/components/ui/theme_import_modal.rs` | 707 | 26587 | `""` |
+| `src/components/ui/toast.rs` | 104 | 3940 | `""` |
+| `src/components/ui/toggler.rs` | 58 | 1741 | `""` |
+| `src/components/update_button.rs` | 192 | 7399 | `""` |
+| `src/components/volume_slider.rs` | 179 | 6233 | `""` |
+| `src/components/window_controller.rs` | 487 | 22523 | `""` |
+| `src/libs/audio/audio_context.rs` | 125 | 4479 | `""` |
+| `src/libs/audio/mod.rs` | 8 | 267 | `""` |
+| `src/libs/audio/resampler.rs` | 223 | 7799 | `""` |
+| `src/libs/cli_args.rs` | 273 | 9533 | `""` |
+| `src/libs/console_attach.rs` | 164 | 6760 | `""` |
+| `src/libs/device_manager.rs` | 524 | 19564 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
