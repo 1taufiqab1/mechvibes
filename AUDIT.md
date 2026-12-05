@@ -100,6 +100,23 @@
 | `build.rs` | 166 | 5993 | `""` |
 | `Cargo.lock` | 8096 | 198397 | `""` |
 
+| `Cargo.lock.backup` | 8105 | 198617 | `""` |
+| `Cargo.toml` | 200 | 7309 | `""` |
+| `CHANGELOG.md` | 470 | 60884 | `""` |
+| `CLAUDE.md` | 44 | 2132 | `"**IMPORTANT:** *MUST READ* and *MUST COMPLY* all *INSTRUCTIONS* in project \`./CLAUDE.md\`, especially *WORKFLOWS* section is *CRITICALLY IMPORTANT*, this rule is *MANDATORY. NON-NEGOTIABLE. NO EXCEPTIONS. MUST REMEMBER AT ALL TIMES!!!*"` |
+| `Dioxus.toml` | 43 | 1264 | `""` |
+| `docs/260731-input-audio-refactor-plan.md` | 158 | 10290 | `""` |
+| `docs/codebase-summary.md` | 561 | 28647 | `""` |
+| `docs/deployment-guide.md` | 247 | 31992 | `""` |
+| `docs/soundpack-config-v2.md` | 630 | 24935 | `""` |
+| `docs/soundpack-config-v2.schema.json` | 92 | 3563 | `""` |
+| `docs/system-architecture.md` | 498 | 33044 | `""` |
+| `docs/theme-file-format.md` | 154 | 15792 | `""` |
+| `installer/windows/mechvibes-setup.iss` | 334 | 14860 | `""` |
+| `LICENSE` | 21 | 1067 | `""` |
+| `mechvibes.desktop` | 13 | 344 | `""` |
+| `package.json` | 9 | 342 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
