@@ -7,7 +7,7 @@
 - File teks/source non-biner dibaca penuh: 253/253. Setiap file diambil utuh, SHA cocok dengan entry blob snapshot, lalu isi dikeluarkan ke konteks sebagai output utuh atau chunk berurutan.
 - Aset biner yang tidak dibaca sebagai source text: 63; tetap ditampilkan tanpa tanda selesai.
 - `[x]` menandakan file teks/source dibaca penuh dan SHA cocok; `[ ]` menandakan aset biner yang tidak ditafsirkan sebagai source.
-- Catatan metrik rinci berikut menampilkan file runtime dan file besar yang relevan dengan keamanan/privasi. Tree tetap mencantumkan setiap path serta blob SHA.
+- Tabel metrik berikut mencakup seluruh file non-biner yang dibaca. Kutipan `""` pada baris terakhir menandakan file berakhir dengan newline sehingga baris fisik setelah pemisah terakhir kosong. Tree mencantumkan semua path dan blob SHA.
 - `AUDIT.md` dibuat sesudah snapshot dan tidak termasuk dalam tree dasar ini. Branch `main` tidak diperiksa.
 
 ## Temuan yang relevan untuk pengguna sehari-hari
