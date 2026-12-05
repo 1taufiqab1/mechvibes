@@ -15,7 +15,7 @@
 - `[ ]` = file was only partly read, or output was truncated.
 - `[ ]` = not read completely. This includes files whose contents were only partly read or whose output was truncated. Binary assets are also left unchecked unless their contents were actually inspected.
 
-**Current status: 26 complete, 290 not read completely.** This is not a completed full-repository audit. Only files marked `[x]` were read in full; every `[ ]` file remains unaudited or incompletely read. The checklist reflects only what was verifiably read during this audit session.
+**Current status: 29 complete, 287 not read completely.** This is not a completed full-repository audit. Only files marked `[x]` were read in full; every `[ ]` file remains unaudited or incompletely read. The checklist reflects only what was verifiably read during this audit session.
 
 ## Temuan yang berdampak pada pengguna biasa
 
@@ -352,9 +352,9 @@ mechvibes/
 │   │   ├── [x] input_worker.rs
 │   │   ├── mic_activity/
 │   │   │   ├── [ ] linux.rs
-│   │   │   ├── [ ] macos.rs
-│   │   │   └── [ ] windows.rs
-│   │   ├── [ ] mic_activity.rs
+│   │   │   ├── [x] macos.rs
+│   │   │   └── [x] windows.rs
+│   │   ├── [x] mic_activity.rs
 │   │   ├── [ ] mod.rs
 │   │   ├── [ ] native_window.rs
 │   │   ├── [ ] permissions.rs
