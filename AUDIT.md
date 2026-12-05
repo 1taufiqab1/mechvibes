@@ -168,6 +168,23 @@
 | `patches/rdev/tests/listen_and_simulate.rs` | 74 | 2197 | `""` |
 | `pnpm-workspace.yaml` | 2 | 51 | `""` |
 
+| `postcss.config.js` | 5 | 70 | `""` |
+| `README-macos.txt` | 110 | 3886 | `""` |
+| `README.md` | 279 | 17321 | `""` |
+| `scripts/build-linux-appimage.sh` | 351 | 16629 | `""` |
+| `scripts/build-macos-app.sh` | 272 | 11222 | `""` |
+| `scripts/build-windows-installer.ps1` | 236 | 9588 | `""` |
+| `scripts/bump-version.ps1` | 148 | 5674 | `""` |
+| `scripts/ci-check.sh` | 38 | 1420 | `""` |
+| `scripts/extract-changelog.ps1` | 67 | 2129 | `""` |
+| `scripts/lib/common.sh` | 141 | 5137 | `""` |
+| `soundpacks/keyboard/cherrymx-black-abs/config.json` | 641 | 14942 | `""` |
+| `soundpacks/keyboard/cherrymx-black-pbt/config.json` | 641 | 14922 | `""` |
+| `soundpacks/keyboard/cherrymx-blue-abs/config.json` | 641 | 14927 | `""` |
+| `soundpacks/keyboard/cherrymx-blue-pbt/config.json` | 641 | 14931 | `""` |
+| `soundpacks/keyboard/cherrymx-brown-abs/config.json` | 641 | 14914 | `""` |
+| `soundpacks/keyboard/cherrymx-brown-pbt/config.json` | 641 | 14923 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
