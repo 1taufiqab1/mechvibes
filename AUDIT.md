@@ -83,6 +83,23 @@
 | `assets/style.css` | 6117 | 192572 | `}` |
 | `pnpm-lock.yaml` | 1102 | 36721 | `  yallist@5.0.0: {}` |
 
+| `.githooks/pre-commit` | 11 | 425 | `""` |
+| `.githooks/pre-push` | 11 | 415 | `""` |
+| `.github/actions/linux-system-deps/action.yml` | 31 | 1206 | `""` |
+| `.github/workflows/announce-release.yml` | 153 | 7943 | `""` |
+| `.github/workflows/ci.yml` | 392 | 18456 | `""` |
+| `.github/workflows/winget.yml` | 41 | 1666 | `""` |
+| `.gitignore` | 54 | 1120 | `".vs/"` |
+| `.mise.toml` | 6 | 258 | `""` |
+| `.prettierrc.json` | 11 | 200 | `""` |
+| `.repomixignore` | 22 | 209 | `".venv/*"` |
+| `AppImageBuilder.yml` | 50 | 1206 | `""` |
+| `assets/app.manifest` | 35 | 1433 | `""` |
+| `assets/starter-themes/.gitattributes` | 2 | 79 | `""` |
+| `assets/starter-themes/CREDITS.md` | 21 | 1324 | `""` |
+| `build.rs` | 166 | 5993 | `""` |
+| `Cargo.lock` | 8096 | 198397 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
