@@ -134,6 +134,23 @@
 | `patches/rdev/examples/tokio_channel.rs` | 22 | 552 | `""` |
 | `patches/rdev/LICENSE` | 21 | 1070 | `""` |
 
+| `patches/rdev/README.md` | 220 | 7834 | `""` |
+| `patches/rdev/README.tpl` | 8 | 235 | `""` |
+| `patches/rdev/rustfmt.toml` | 1 | 16 | `"edition = \"2018\""` |
+| `patches/rdev/src/lib.rs` | 410 | 14526 | `""` |
+| `patches/rdev/src/linux/common.rs` | 138 | 4013 | `""` |
+| `patches/rdev/src/linux/display.rs` | 7 | 249 | `""` |
+| `patches/rdev/src/linux/grab.rs` | 529 | 17030 | `""` |
+| `patches/rdev/src/linux/keyboard.rs` | 269 | 8001 | `""` |
+| `patches/rdev/src/linux/keycodes.rs` | 149 | 2749 | `""` |
+| `patches/rdev/src/linux/listen.rs` | 114 | 3567 | `""` |
+| `patches/rdev/src/linux/mod.rs` | 18 | 397 | `""` |
+| `patches/rdev/src/linux/simulate.rs` | 99 | 3653 | `""` |
+| `patches/rdev/src/macos/common.rs` | 152 | 5519 | `""` |
+| `patches/rdev/src/macos/display.rs` | 7 | 216 | `""` |
+| `patches/rdev/src/macos/grab.rs` | 65 | 2012 | `""` |
+| `patches/rdev/src/macos/keyboard.rs` | 232 | 7858 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
