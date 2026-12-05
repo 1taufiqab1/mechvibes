@@ -219,6 +219,23 @@
 | `src/components/pages/home.rs` | 203 | 8696 | `""` |
 | `src/components/pages/mod.rs` | 11 | 232 | `""` |
 
+| `src/components/pages/mood.rs` | 395 | 16500 | `""` |
+| `src/components/pages/settings.rs` | 425 | 19541 | `""` |
+| `src/components/pages/soundpacks.rs` | 148 | 5307 | `""` |
+| `src/components/soundpack_selector.rs` | 482 | 19364 | `""` |
+| `src/components/theme_share.rs` | 265 | 9679 | `""` |
+| `src/components/titlebar.rs` | 87 | 3037 | `""` |
+| `src/components/ui/collapse.rs` | 132 | 5291 | `""` |
+| `src/components/ui/color_picker.rs` | 465 | 14159 | `""` |
+| `src/components/ui/confirm_delete_modal.rs` | 58 | 2013 | `""` |
+| `src/components/ui/confirm_modal.rs` | 30 | 987 | `""` |
+| `src/components/ui/fill_field.rs` | 64 | 2179 | `""` |
+| `src/components/ui/image_picker.rs` | 77 | 3928 | `""` |
+| `src/components/ui/library_install_modal.rs` | 261 | 10174 | `""` |
+| `src/components/ui/mod.rs` | 33 | 1002 | `""` |
+| `src/components/ui/pack_cover.rs` | 106 | 3858 | `""` |
+| `src/components/ui/page_header.rs` | 31 | 847 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
