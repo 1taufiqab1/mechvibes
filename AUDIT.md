@@ -287,6 +287,23 @@
 | `src/utils/constants.rs` | 34 | 1358 | `""` |
 | `src/utils/data.rs` | 77 | 3085 | `""` |
 
+| `src/utils/delay.rs` | 14 | 402 | `""` |
+| `src/utils/legacy_migration.rs` | 469 | 17578 | `""` |
+| `src/utils/look_undo.rs` | 187 | 7029 | `""` |
+| `src/utils/mod.rs` | 29 | 586 | `""` |
+| `src/utils/notice.rs` | 101 | 3151 | `""` |
+| `src/utils/path.rs` | 100 | 3231 | `""` |
+| `src/utils/platform.rs` | 41 | 1057 | `""` |
+| `src/utils/soundpack.rs` | 259 | 11289 | `""` |
+| `src/utils/spacing.rs` | 21 | 566 | `""` |
+| `src/utils/starter_themes.rs` | 363 | 11858 | `""` |
+| `src/utils/theme_share/fixtures/.gitattributes` | 3 | 107 | `""` |
+| `src/utils/theme_share/fixtures/v1/background-color-only.expected.json` | 79 | 2153 | `""` |
+| `src/utils/theme_share/fixtures/v1/built-in-plain.expected.json` | 66 | 1737 | `""` |
+| `src/utils/theme_share/fixtures/v1/custom-full.expected.json` | 106 | 5020 | `""` |
+| `src/utils/theme_share/fixtures/v1/library-rewritten.expected.json` | 105 | 3100 | `""` |
+| `src/utils/theme_share/fixtures/v1/logo-colors-only.expected.json` | 89 | 2556 | `""` |
+
 ## Tree lengkap pada snapshot branch
 
 ```text
